@@ -14,3 +14,7 @@ _book
 *.epub
 *.mobi
 *.pdf
+
+# Docker-volumes
+volumes/ollama
+volumes/open-webui

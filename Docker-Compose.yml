@@ -1,0 +1,30 @@
+services:
+  backend:
+    build:
+      context: ./fastapi_server
+      dockerfile: Dockerfile
+    container_name: fastapi_server
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=development
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  frontend:
+    build:
+      context: ./react_ui
+      dockerfile: Dockerfile
+    container_name: react_ui
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
