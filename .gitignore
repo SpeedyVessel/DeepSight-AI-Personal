@@ -19,3 +19,5 @@ _book
 volumes/ollama
 volumes/open-webui
 maritime_data.db
+rag_sqlite_app.zip
+llm_int_nocomments
