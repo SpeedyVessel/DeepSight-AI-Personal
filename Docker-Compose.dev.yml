@@ -1,0 +1,27 @@
+services:
+  webscraper:
+    build: 
+      context: ./data_collector
+      dockerfile: Dockerfile
+    container_name: webscraper-dev
+    volumes:
+      - ./volumes/dev/webscraper/data:/app/storage/webdata
+      - ./volumes/dev/webscraper/logs:/app/storage/logs
+    environment:
+      - SCRAPER_DELAY_MIN=2  # Faster for dev
+      - SCRAPER_DELAY_MAX=5
+      - SCRAPE_INTERVAL_SECONDS=60  # 1 minute between cycles for testing
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./data_collector/src
+          target: /app/src
+        - action: rebuild
+          path: ./data_collector/requirements.txt
+    command: ["python", "-u", "src/webscraper.py"]  # -u for unbuffered output
+    networks: 
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge

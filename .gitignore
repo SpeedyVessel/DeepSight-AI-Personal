@@ -1,3 +1,13 @@
+# Python
+__pycache__/
+*.__pycache__
+*.Python
+*.pyd
+*.so
+.env
+.venv/
+
+
 # Node rules:
 ## Grunt intermediate storage (http://gruntjs.com/creating-plugins#storing-task-files)
 .grunt
@@ -6,6 +16,9 @@
 ## Commenting this out is preferred by some people, see
 ## https://docs.npmjs.com/misc/faq#should-i-check-my-node_modules-folder-into-git
 node_modules
+npm-debug.log*
+build/
+dist/
 
 # Book build output
 _book
@@ -15,6 +28,21 @@ _book
 *.mobi
 *.pdf
 
-# Docker-volumes
+# Docker
+.dockerignore
+
+# IDEs
+.vscode/
+
+# Storage Volumes
+
 volumes/ollama
 volumes/open-webui
+volumes/*/*/logs/*
+volumes/*/*/data/*
+
+# data_collector
+data_collector/storage/data/*
+data_collector/storage/logs/*
+!data_collector/storage/data/.gitkeep
+!data_collector/storage/logs/.gitkeep

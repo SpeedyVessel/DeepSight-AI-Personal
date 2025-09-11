@@ -1,5 +1,6 @@
 services:
-  backend:
+  api-server:
+    profiles: ["api", "full"]
     build:
       context: ./fastapi_server
       dockerfile: Dockerfile
@@ -13,6 +14,7 @@ services:
       - app-network
 
   frontend:
+    profiles: ["ui", "full"]
     build:
       context: ./react_ui
       dockerfile: Dockerfile
@@ -20,10 +22,41 @@ services:
     ports:
       - "5173:5173"
     depends_on:
-      - backend
+      - api-server
     restart: unless-stopped
     networks:
       - app-network
+
+  webscraper:
+    profiles: ["webscraper", "full"]
+    build: 
+      context: ./data_collector
+      dockerfile: Dockerfile
+    container_name: webscraper
+    volumes: 
+      - ./volumes/prod/webscraper/data:/app/storage/webdata
+      - ./volumes/prod/webscraper/logs:/app/storage/logs 
+    environment:
+      - PYTHONUNBUFFERED=1  # Real-time logs
+      - DATA_DIR=/app/storage/webdata  
+    restart: unless-stopped
+    networks: 
+      - app-network
+    # Resource limits for scraping workloads
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 networks:
   app-network:
