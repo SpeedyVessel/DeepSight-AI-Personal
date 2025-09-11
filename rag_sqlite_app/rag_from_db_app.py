@@ -71,7 +71,6 @@ except Exception as e:
 # --- 5. DEFINE THE PROMPT TEMPLATE ---
 prompt = ChatPromptTemplate.from_template("""
 Answer the following question based only on the provided context.
-Think step by step. Be concise.
 If you don't know the answer, just say that you don't know.
 <context>
 {context}
