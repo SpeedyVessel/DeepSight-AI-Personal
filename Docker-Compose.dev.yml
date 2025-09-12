@@ -5,11 +5,11 @@ services:
       dockerfile: Dockerfile
     container_name: webscraper-dev
     volumes:
-      - ./volumes/dev/webscraper/data:/app/storage/webdata
-      - ./volumes/dev/webscraper/logs:/app/storage/logs
+      - ./volumes/dev/webscraper/webdata:/app/webdata
+      - ./volumes/dev/webscraper/logs:/app/logs
     environment:
-      - SCRAPER_DELAY_MIN=2  # Faster for dev
-      - SCRAPER_DELAY_MAX=5
+      - WEB_SCRAPER_DELAY_MIN=2  # Faster for dev
+      - WEB_SCRAPER_DELAY_MAX=5
       - SCRAPE_INTERVAL_SECONDS=60  # 1 minute between cycles for testing
     develop:
       watch:

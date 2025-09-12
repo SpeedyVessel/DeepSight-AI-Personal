@@ -34,11 +34,12 @@ services:
       dockerfile: Dockerfile
     container_name: webscraper
     volumes: 
-      - ./volumes/prod/webscraper/data:/app/storage/webdata
-      - ./volumes/prod/webscraper/logs:/app/storage/logs 
+      - ./volumes/webscraper/webdata:/app/webdata
+      - ./volumes/webscraper/logs:/app/logs 
     environment:
       - PYTHONUNBUFFERED=1  # Real-time logs
-      - DATA_DIR=/app/storage/webdata  
+      - DATA_DIR=/app/webdata
+      - LOG_DIR=/app/logs
     restart: unless-stopped
     networks: 
       - app-network

@@ -49,13 +49,11 @@ _book
 volumes/ollama
 volumes/open-webui
 volumes/*/*/logs/*
-volumes/*/*/data/*
+volumes/*/*/webdata/*
 
 # data_collector
-data_collector/storage/data/*
+data_collector/storage/webdata/*
 data_collector/storage/logs/*
-!data_collector/storage/data/.gitkeep
-!data_collector/storage/logs/.gitkeep
 
 ## react_ui
 # Logs
