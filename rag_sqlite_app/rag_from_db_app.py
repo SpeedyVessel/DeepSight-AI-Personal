@@ -86,7 +86,10 @@ retrieval_chain = create_retrieval_chain(retriever, document_chain)
 print("RAG chain created successfully.")
 
 # --- 7. INVOKE THE CHAIN AND GET A RESPONSE ---
-question = "What should I know about pirate activity?"
+#question = "What should I know about pirate activity?"
+question = "What should I know about car activity?"
+#question="What is my name?"
+#question="What are some risks near Somalia?"
 print(f"\nSending the following question to the RAG chain: '{question}'")
 
 try:
