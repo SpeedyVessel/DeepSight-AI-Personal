@@ -1,75 +1,113 @@
 services:
-  ollama:
-
-    volumes:
-
-      - ./volumes/ollama:/root/.ollama
-
-    container_name: ollama
-
-    pull_policy: always
-
-    tty: true
-
-    restart: unless-stopped
-
-    image: ollama/ollama:latest
-
-    ports:
-
-      - 11434:11434
-
-  #  deploy:
-
-   #   resources:
-
-    #    reservations:
-
-     #     devices:
-
-      #      - driver: nvidia
-
-       #       count: 1
-
-        #      capabilities: [gpu]
- 
-  open-webui:
-
+  api-server:
+    profiles: ["api", "full"]
     build:
-
-      context: ./open-webui
-
-      args:
-
-        OLLAMA_BASE_URL: '/ollama'
-
+      context: ./fastapi_server
       dockerfile: Dockerfile
-
-    image: ghcr.io/open-webui/open-webui:${WEBUI_DOCKER_TAG-main}
-
-    container_name: open-webui
-
-    volumes:
-
-      - ./volumes/open-webui:/app/backend/data
-
-    depends_on:
-
-      - ollama
-
+    container_name: fastapi_server
     ports:
-
-      - ${OPEN_WEBUI_PORT-3000}:8080
-
+      - "8000:8000"
     environment:
-
-      - 'OLLAMA_BASE_URL=http://ollama:11434'
-
-      - 'WEBUI_SECRET_KEY='
-
-    extra_hosts:
-
-      - host.docker.internal:host-gateway
-
+      - ENVIRONMENT=development
     restart: unless-stopped
- 
+    networks:
+      - app-network
+
+  frontend:
+    profiles: ["ui", "full"]
+    build:
+      context: ./react_ui
+      dockerfile: Dockerfile
+    container_name: react_ui
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api-server
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  webscraper:
+    profiles: ["webscraper", "full"]
+    build: 
+      context: ./data_collector
+      dockerfile: Dockerfile
+    container_name: webscraper
+    volumes: 
+      - ./volumes/webscraper/webdata:/app/webdata
+      - ./volumes/webscraper/logs:/app/logs 
+    environment:
+      - PYTHONUNBUFFERED=1  # Real-time logs
+      - DATA_DIR=/app/webdata
+      - LOG_DIR=/app/logs
+    restart: unless-stopped
+    networks: 
+      - app-network
+    # Resource limits for scraping workloads
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  ollama:
+    profiles: [rag, llm-test, full]
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - app-network
+
+  rag-app:
+    profiles: ["rag", "full"]
+    build:
+      context: ./rag_sqlite_app
+      dockerfile: Dockerfile
+    container_name: rag-app
+    volumes:
+      - rag_data:/app/data
+    depends_on:
+      - ollama
+    networks:
+      - app-network
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+
+  rag-setup:
+    profiles: ["rag-setup"]
+    build:
+      context: ./rag_sqlite_app
+      dockerfile: Dockerfile
+    container_name: rag-setup
+    volumes:
+      - rag_data:/app/data
+    networks:
+      - app-network
+    command: ["python", "setup_database.py"]
+
+volumes:
+  ollama_data:
+  rag_data:
+
+networks:
+  app-network:
+    driver: bridge

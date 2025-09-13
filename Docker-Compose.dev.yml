@@ -1,0 +1,88 @@
+services:
+  webscraper:
+    build: 
+      context: ./data_collector
+      dockerfile: Dockerfile
+    container_name: webscraper-dev
+    volumes:
+      - ./volumes/dev/webscraper/webdata:/app/webdata
+      - ./volumes/dev/webscraper/logs:/app/logs
+    environment:
+      - WEB_SCRAPER_DELAY_MIN=2  # Faster for dev
+      - WEB_SCRAPER_DELAY_MAX=5
+      - SCRAPE_INTERVAL_SECONDS=60  # 1 minute between cycles for testing
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./data_collector/src
+          target: /app/src
+        - action: rebuild
+          path: ./data_collector/requirements.txt
+    command: ["python", "-u", "src/webscraper.py"]  # -u for unbuffered output
+    networks: 
+      - app-network
+
+  frontend:
+    volumes:
+      - ./react_ui:/app    # ← Bind mount for live reloading
+      - /app/node_modules  # ← Prevent overwriting node_modules
+    depends_on:
+      api-server:
+        condition: service_started
+        required: false 
+
+  ollama:
+    # GPU configuration for development
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    # Any other dev-specific overrides
+    volumes:
+      - ollama_data:/root/.ollama
+    # Development logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+        
+  rag-app:
+    volumes:
+      - rag_data:/app/data
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - DB_PATH=/app/data/maritime_data.db
+      - PYTHONPATH=/app:/app/
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./rag_sqlite_app
+          target: /app
+          ignore:
+            - __pycache__/
+            - "*.db"
+
+  llm-test:
+    build:
+      context: ./rag_sqlite_app
+      dockerfile: Dockerfile
+    container_name: llm-test
+    volumes:
+      - ./shared:/app/shared:ro
+    depends_on:
+      - ollama  
+    networks:
+      - app-network
+    profiles: ["llm-test"]
+    command: ["python", "/app/shared/llm_interaction_langchain.py"]
+      
+networks:
+  app-network:
+    driver: bridge

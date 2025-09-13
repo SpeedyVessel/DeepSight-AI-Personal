@@ -1,3 +1,13 @@
+# Python
+__pycache__/
+*.__pycache__
+*.Python
+*.pyd
+*.so
+.env
+.venv/
+
+
 # Node rules:
 ## Grunt intermediate storage (http://gruntjs.com/creating-plugins#storing-task-files)
 .grunt
@@ -6,6 +16,11 @@
 ## Commenting this out is preferred by some people, see
 ## https://docs.npmjs.com/misc/faq#should-i-check-my-node_modules-folder-into-git
 node_modules
+npm-debug.log*
+build/
+dist/
+dist-ssr
+*.local
 
 # Book build output
 _book
@@ -15,9 +30,46 @@ _book
 *.mobi
 *.pdf
 
-# volumes
+# Docker
+.dockerignore
+
+# IDEs
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Storage Volumes
+
 volumes/ollama
 volumes/open-webui
+<<<<<<< HEAD
 maritime_data.db
 rag_sqlite_app.zip
 llm_int_nocomments
+=======
+volumes/*/*/logs/*
+volumes/*/*/webdata/*
+maritime_data.db
+
+# data_collector
+data_collector/storage/webdata/*
+data_collector/storage/logs/*
+
+## react_ui
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+llm_int_nocomments
+rag_sqlite_app.zip
+>>>>>>> merge-test
