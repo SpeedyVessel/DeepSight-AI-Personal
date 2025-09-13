@@ -72,7 +72,6 @@ except Exception as e:
 # --- 5. DEFINE THE PROMPT TEMPLATE ---
 prompt = ChatPromptTemplate.from_template("""
 Answer the following question based only on the provided context.
-Think step by step. Be concise.
 If you don't know the answer, just say that you don't know.
 <context>
 {context}
@@ -88,7 +87,10 @@ retrieval_chain = create_retrieval_chain(retriever, document_chain)
 print("RAG chain created successfully.")
 
 # --- 7. INVOKE THE CHAIN AND GET A RESPONSE ---
-question = "What should I know about pirate activity?"
+#question = "What should I know about pirate activity?"
+question = "What should I know about car activity?"
+#question="What is my name?"
+#question="What are some risks near Somalia?"
 print(f"\nSending the following question to the RAG chain: '{question}'")
 
 try:
