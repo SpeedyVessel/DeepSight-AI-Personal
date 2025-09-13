@@ -1,7 +1,7 @@
 import sqlite3
 import os
 
-DB_FILE = "maritime_data.db"
+DB_FILE = os.getenv('DB_PATH', '/app/data/maritime_data.db')
 
 def create_database():
     """Creates the SQLite database and a 'reports' table if they don't exist."""

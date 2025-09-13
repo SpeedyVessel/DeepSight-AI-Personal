@@ -9,10 +9,11 @@ from langchain.chains.combine_documents import create_stuff_documents_chain
 from langchain.chains import create_retrieval_chain
 from langchain_core.prompts import ChatPromptTemplate
 
+ollama_host = os.getenv('OLLAMA_HOST', 'http://localhost:11434')
 # --- 1. SETUP THE LLM ---
 # Initialize the Ollama LLM with the 'mistral' model.
 try:
-    llm = Ollama(model="mistral")
+    llm = Ollama(model="mistral", base_url=ollama_host)
     print("Successfully connected to the Mistral model with Ollama.")
 except Exception as e:
     print("Failed to connect to the Ollama model. Please ensure Ollama is running.")
@@ -20,7 +21,7 @@ except Exception as e:
     exit()
 
 # --- 2. LOAD DATA FROM THE RELATIONAL DATABASE ---
-DB_FILE = "maritime_data.db"
+DB_FILE = os.getenv('DB_PATH', '/app/data/maritime_data.db')
 if not os.path.exists(DB_FILE):
     print(f"Error: Database file '{DB_FILE}' not found.")
     print("Please run the 'setup_database.py' script first to create it.")
@@ -60,7 +61,7 @@ print(f"Processed the data into {len(docs)} chunks for the vector store.")
 
 # --- 4. CREATE EMBEDDINGS AND VECTOR STORE ---
 print("Creating embeddings and building the vector store...")
-embeddings = OllamaEmbeddings(model="mistral")
+embeddings = OllamaEmbeddings(model="mistral", base_url=ollama_host)
 try:
     vector = FAISS.from_documents(docs, embeddings)
     print("Vector store created successfully.")

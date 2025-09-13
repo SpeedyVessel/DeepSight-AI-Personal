@@ -23,13 +23,65 @@ services:
       - app-network
 
   frontend:
+    volumes:
+      - ./react_ui:/app    # ← Bind mount for live reloading
+      - /app/node_modules  # ← Prevent overwriting node_modules
     depends_on:
       api-server:
         condition: service_started
         required: false 
+
+  ollama:
+    # GPU configuration for development
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    # Any other dev-specific overrides
     volumes:
-      - ./react_ui:/app    # ← Bind mount for live reloading
-      - /app/node_modules  # ← Prevent overwriting node_modules
+      - ollama_data:/root/.ollama
+    # Development logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+        
+  rag-app:
+    volumes:
+      - rag_data:/app/data
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - DB_PATH=/app/data/maritime_data.db
+      - PYTHONPATH=/app:/app/
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./rag_sqlite_app
+          target: /app
+          ignore:
+            - __pycache__/
+            - "*.db"
+
+  llm-test:
+    build:
+      context: ./rag_sqlite_app
+      dockerfile: Dockerfile
+    container_name: llm-test
+    volumes:
+      - ./shared:/app/shared:ro
+    depends_on:
+      - ollama  
+    networks:
+      - app-network
+    profiles: ["llm-test"]
+    command: ["python", "/app/shared/llm_interaction_langchain.py"]
       
 networks:
   app-network:

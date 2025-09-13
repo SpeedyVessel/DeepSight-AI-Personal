@@ -59,6 +59,55 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  ollama:
+    profiles: [rag, llm-test, full]
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - app-network
+
+  rag-app:
+    profiles: ["rag", "full"]
+    build:
+      context: ./rag_sqlite_app
+      dockerfile: Dockerfile
+    container_name: rag-app
+    volumes:
+      - rag_data:/app/data
+    depends_on:
+      - ollama
+    networks:
+      - app-network
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+
+  rag-setup:
+    profiles: ["rag-setup"]
+    build:
+      context: ./rag_sqlite_app
+      dockerfile: Dockerfile
+    container_name: rag-setup
+    volumes:
+      - rag_data:/app/data
+    networks:
+      - app-network
+    command: ["python", "setup_database.py"]
+
+volumes:
+  ollama_data:
+  rag_data:
+
 networks:
   app-network:
     driver: bridge
