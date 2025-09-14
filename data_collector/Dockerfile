@@ -17,8 +17,8 @@ RUN chown -R scraper:scraper /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy your code LAST
-COPY . .
+# Copy only source code
+COPY src/ ./src/
 
 # Switch to non-root user
 USER scraper

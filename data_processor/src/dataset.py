@@ -1,12 +1,10 @@
 import psycopg2
 import csv
+import os
+from dotenv import load_dotenv
 
-DB_NAME = "deepsightai_db"
-DB_USER = "postgres"
-DB_PASSWORD = "547" 
-DB_HOST = "localhost"
-DB_PORT = "5432"
-CSV_FILEPATH = 'sampledata.csv'
+load_dotenv('../../.env')
+
 
 def get_or_create_id(cur, table, pk_column, unique_column, unique_value, other_columns, other_values):
     
@@ -23,18 +21,26 @@ def get_or_create_id(cur, table, pk_column, unique_column, unique_value, other_c
 
 def main():
     conn = None
+    print(f"Connecting with:")
+    print(f"  DB_NAME: {os.getenv('DB_NAME')}")
+    print(f"  DB_USER: {os.getenv('DB_USER')}")  
+    print(f"  DB_HOST: {os.getenv('DB_HOST')}")
+    print(f"  DB_PORT: {os.getenv('DB_PORT')}")
+    
     try:
         conn = psycopg2.connect(
-            dbname=DB_NAME, user=DB_USER, password=DB_PASSWORD, host=DB_HOST, port=DB_PORT
+            dbname=os.getenv('DB_NAME'), user=os.getenv('DB_USER'), password=os.getenv('DB_PASSWORD'), host=os.getenv('DB_HOST'), port=os.getenv('DB_PORT')
         )
         cur = conn.cursor()
 
         # Run the new 3-table schema file
         with open('Tables.sql', 'r') as f:
             cur.execute(f.read())
+
+        csvFilepath = os.getenv('CSV_FILEPATH')
         
-        print(f"Opening CSV file: {CSV_FILEPATH}")
-        with open(CSV_FILEPATH, 'r', encoding='utf-8') as f:
+        print(f"Opening CSV file: {csvFilepath}")
+        with open(csvFilepath, 'r', encoding='utf-8') as f:
             reader = csv.DictReader(f)
             
             print("Starting data load from CSV...")

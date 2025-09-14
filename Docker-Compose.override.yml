@@ -1,8 +1,25 @@
 services:
+#======================================================================
+# APPLICATION CORE SERVICES  
+#======================================================================
+  api_server:
+    container_name: fastapi_server-dev
+    volumes:
+      - ./fastapi_server:/app
+    environment:
+      - ENVIRONMENT=development
+
+  frontend:
+    container_name: react_ui-dev
+    volumes:
+      - ./react_ui:/app    # ← Bind mount for live reloading
+      - /app/node_modules  # ← Prevent overwriting node_modules
+    depends_on:
+      api_server:
+        condition: service_started
+        required: false 
+
   webscraper:
-    build: 
-      context: ./data_collector
-      dockerfile: Dockerfile
     container_name: webscraper-dev
     volumes:
       - ./volumes/dev/webscraper/webdata:/app/webdata
@@ -19,20 +36,34 @@ services:
         - action: rebuild
           path: ./data_collector/requirements.txt
     command: ["python", "-u", "src/webscraper.py"]  # -u for unbuffered output
-    networks: 
-      - app-network
 
-  frontend:
-    volumes:
-      - ./react_ui:/app    # ← Bind mount for live reloading
-      - /app/node_modules  # ← Prevent overwriting node_modules
-    depends_on:
-      api-server:
-        condition: service_started
-        required: false 
+  data_processor:
+    container_name: data_processor-dev
 
+#======================================================================
+# INFRASTRUCTURE SERVICES  
+#======================================================================
+  postgres:
+    container_name: postgres_db-dev
+    ports:
+      - "5432:5432"
+
+  rmq_broker:
+    container_name: rabbit_mq-dev
+    ports: 
+      - "5672:5672"
+      - "15672:15672"
+
+#======================================================================
+# AI SERVICES  
+#======================================================================
   ollama:
-    # GPU configuration for development
+    container_name: ollama-dev
+    ports:
+      - "11434:11434"
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
     deploy:
       resources:
         reservations:
@@ -40,24 +71,18 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
-    environment:
-      - NVIDIA_VISIBLE_DEVICES=all
-      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
-    # Any other dev-specific overrides
-    volumes:
-      - ollama_data:/root/.ollama
     # Development logging
     logging:
       driver: "json-file"
       options:
         max-size: "10m"
         max-file: "3"
+    # GPU configuration for development
         
   rag-app:
+    container_name: rag_app-dev
     volumes:
-      - rag_data:/app/data
     environment:
-      - OLLAMA_HOST=http://ollama:11434
       - DB_PATH=/app/data/maritime_data.db
       - PYTHONPATH=/app:/app/
     develop:
@@ -82,7 +107,3 @@ services:
       - app-network
     profiles: ["llm-test"]
     command: ["python", "/app/shared/llm_interaction_langchain.py"]
-      
-networks:
-  app-network:
-    driver: bridge
