@@ -39,6 +39,9 @@ services:
       - PYTHONUNBUFFERED=1  # Real-time logs
       - DATA_DIR=/app/webdata
       - LOG_DIR=/app/logs
+    volumes:
+      - webscraper_data:/app/webdata
+      - webscraper_logs:/app/logs
     restart: unless-stopped
     networks: 
       - app-network
@@ -171,6 +174,8 @@ volumes:
   rag_data:
   rmq_data:
   postgres_data:
+  webscraper_data:
+  webscraper_logs:
 
 #======================================================================
 # NETWORK CONFIGURATION  

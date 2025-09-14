@@ -11,16 +11,19 @@ WORKDIR /app
 
 # Create non-root user for security
 RUN groupadd -r scraper && useradd -r -g scraper scraper
-RUN chown -R scraper:scraper /app
 
 # Copy requirements FIRST (separate from your code)
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Create directories that will be mounted as volumes
+RUN mkdir -p /app/webdata /app/logs
+
 # Copy only source code
 COPY src/ ./src/
 
 # Switch to non-root user
+RUN chown -R scraper:scraper /app
 USER scraper
 
 # Add healthcheck

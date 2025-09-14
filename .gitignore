@@ -51,13 +51,11 @@ volumes/open-webui
 maritime_data.db
 rag_sqlite_app.zip
 llm_int_nocomments
-volumes/*/*/logs/*
-volumes/*/*/webdata/*
 maritime_data.db
 
+
 # data_collector
-data_collector/storage/webdata/*
-data_collector/storage/logs/*
+data_collector/dev_output/
 
 ## react_ui
 # Logs
