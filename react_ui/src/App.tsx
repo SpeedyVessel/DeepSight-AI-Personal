@@ -37,7 +37,7 @@ export default function App(){
 
   function onSubmit(e: React.FormEvent){
     e.preventDefault();
-    if(!grid && !query) return; //nothing will happen if both boxes are not filled out.
+    if(!grid && !query) return; //nothing will happen if both boxes are empty.
 
     const userMSG: Msg ={
       role: "user",
