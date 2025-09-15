@@ -48,13 +48,9 @@ _book
 
 volumes/ollama
 volumes/open-webui
-<<<<<<< HEAD
 maritime_data.db
 rag_sqlite_app.zip
 llm_int_nocomments
-=======
-volumes/*/*/logs/*
-volumes/*/*/webdata/*
 maritime_data.db
 
 # data_collector
@@ -72,4 +68,3 @@ pnpm-debug.log*
 lerna-debug.log*
 llm_int_nocomments
 rag_sqlite_app.zip
->>>>>>> merge-test
