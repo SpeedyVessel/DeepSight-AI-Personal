@@ -101,7 +101,7 @@ services:
       - app-network
 
   rmq_broker:
-    profiles: ["comms", "full"]
+    profiles: ["comms", "demo", "full"]
     image: rabbitmq:3-management
     container_name: rabbit_mq
     environment:
@@ -117,6 +117,45 @@ services:
       start_period: 30s
     networks:
       - app-network
+
+  rabbitmq_receiver:
+    profiles: ["comms", "full"] 
+    build:
+      context: ./rabbitmq_receiver
+      dockerfile: Dockerfile
+    container_name: rabbitmq_receiver
+    environment:
+      - RABBITMQ_HOST=rabbit_mq-dev
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=${RABBITMQ_USER:-guest}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+    command: ["python", "-u", "src/receive.py"]
+    depends_on:
+      rmq_broker:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  rabbitmq_sender:
+    profiles: ["comms", "demo", "full"]
+    build:
+      context: ./rabbitmq_sender
+      dockerfile: Dockerfile
+    container_name: rabbitmq_sender
+    environment:
+      - RABBITMQ_HOST=rabbit_mq-dev
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=${RABBITMQ_USER:-guest}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+    command: ["python", "-u", "src/send.py"]
+    depends_on:
+      rmq_broker:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  
+
 
 #======================================================================
 # AI SERVICES  
