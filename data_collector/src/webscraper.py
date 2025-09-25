@@ -6,7 +6,7 @@ import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from config import Config
+from data_collector.config import Config
 
 # logging setup
 # docs.python.org/3/howto/logging.html

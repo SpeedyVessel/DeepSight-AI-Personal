@@ -1,0 +1,71 @@
+      <style type="text/css">
+                
+        /*p { margin: 0 0 15px 0; }*/
+        /*
+        #p:first-child { background: #fffcde; padding: 10px; }
+        #sidebar ul { background: #eee; padding: 10px; }
+        li { margin: 0 0 0 20px; }
+        #main { width: 390px; float: left; }
+
+        #sidebar { background: white; width: 800px; position: fixed; left: 17%; top: 120px; margin: 0 0 0 210px; }
+        
+        #loading {
+             /* background:#000 url(img/loader.gif) no-repeat center center; */
+             height: 200px;
+             width: 200px;
+             position: fixed;
+             left: 50%;
+             top: 50%;
+             margin: -25px 0 0 -25px;
+             z-index: 1000;
+        }
+       
+        img.abimg{ 
+            max-width: 100%;
+            height: auto; 
+        }
+      </style>
+<script language="javascript" type="text/javascript">
+  $(window).on("load",function(){
+     jQuery('#loading').fadeOut(3000);
+  });
+
+
+  var rssurl = "/jtwc/rss/jtwc.rss?" + (new Date()).getTime();
+  //alert("rssurl: "+rssurl);
+  $.get(rssurl, function(data) {
+      var $xml = $(data);
+      var rssinfo = "";
+      $xml.find("item").each(function() {
+          var $this = $(this),
+              item = {
+                title: $this.find("title").text(),
+                link: $this.find("link").text(),
+                description: $this.find("description").text(),
+                pubDate: $this.find("pubDate").text(),
+                author: $this.find("author").text()
+          }
+          //Do something with item here...
+          //alert(item.description);
+          rssinfo = rssinfo + "<h4><u>" + item.title + "</u></h4>" + item.description;
+      });
+          //$("#title").html(item.title + item.description);
+          $("#content").html(rssinfo);
+  });
+</script>
+
+<div style="display: inline-flex;">
+<div style="float: left; border: 1px solid black;overflow: hidden;">
+<img class="abimg" src="/jtwc/products/abpwsair.jpg">
+</div>
+<div style="float: left; overflow: hidden; min-width: 300px; padding: 15px; border: 1px solid black;">
+<h3>JTWC Tropical Warnings </h3>
+<div id="loading" > </div>
+<div id="content"></div>
+</div>
+</div>
+<div style="clear: both; width: 75%; text-align: center; border: 1px solid #043b87; padding: 6px 6px 6px 6px; margin: 4px 2px 4px 2px;">
+                        Products on this website are intended for use by U.S. government agencies.  This website is the only official public source for JTWC tropical cyclone products.  Please consult your national
+                meteorological agency or the appropriate World Meteorological Organization Regional Specialized Meteorological
+                Center for tropical cyclone products pertinent to your country, region and/or local area.
+</div>

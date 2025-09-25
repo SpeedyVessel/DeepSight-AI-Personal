@@ -58,7 +58,7 @@ def main():
     try:
         # Connect to postgreSQL database
         conn = psycopg2.connect(
-            dbname=DB_NAME, user=DB_USER, password=DB_PASSWORD, host=DB_HOST, port=DB_PORT
+            dbname=os.getenv("DB_NAME"), user=os.getenv("DB_USER"), password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
         )
         cur = conn.cursor()
 
@@ -67,7 +67,7 @@ def main():
             cur.execute(f.read())
         
         # Open and read the CSV file
-        with open(CSV_FILEPATH, 'r', encoding='utf-8') as f:
+        with open(os.getenv("CSV_FILEPATH"), 'r', encoding='utf-8') as f:
             reader = csv.DictReader(f)
             
             print("Starting data load from CSV...")
