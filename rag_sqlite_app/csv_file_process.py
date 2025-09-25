@@ -105,18 +105,30 @@ Question: {input}
 
 # --- 6. CREATE THE RAG CHAIN ---
 document_chain = create_stuff_documents_chain(llm, prompt)
-retriever = vector.as_retriever()
+retriever = vector.as_retriever(search_kwargs={"k":8})
 retrieval_chain = create_retrieval_chain(retriever, document_chain)
 print("RAG chain created successfully.")
 
 # --- 7. INVOKE THE CHAIN AND GET A RESPONSE ---
 # Example question relevant to the new dataset.
-#uestion = "What was the wind speed in Mobile, Alabama on January 3, 2016?"
+#question = "What was the wind speed in Mobile, Alabama on January 3, 2016?"
 #question = "What were the weather conditions in Anchorage, Alaska on January 3, 2016?"
 #question = "What was the max temperature in Phoenix, AZ?"
-question="What are some risks near Somalia?"
+#question="What are some risks near Somalia?"
+question = "Tell me about the weather in Anchorage"
+
 
 print(f"\nSending the following question to the RAG chain: '{question}'")
+
+# === START DEBUGGING CODE ===
+# print what the retriever finds on its own
+retrieved_docs = retriever.invoke(question)
+print("\n--- Documents Found by Retriever ---")
+for i, doc in enumerate(retrieved_docs):
+    print(f"DOC {i+1}: {doc.page_content}")
+    print(f"METADATA: {doc.metadata}\n")
+print("----------------------------------\n")
+# === END DEBUGGING CODE ===
 
 try:
     response = retrieval_chain.invoke({"input": question})
@@ -126,3 +138,6 @@ try:
 
 except Exception as e:
     print(f"An error occurred while invoking the RAG chain: {e}")
+
+
+
