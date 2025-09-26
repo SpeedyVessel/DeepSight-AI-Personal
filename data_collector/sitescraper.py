@@ -47,8 +47,13 @@ class SiteScraper:
             self.max_retries = Config.MAX_RETRIES
 
         # Set headers to mimic a real browser, helps to avoid bot detection.
+        BASE = "https://www.metoc.navy.mil"
+        FRAG_URL = f"{BASE}/jtwc/html/tropical.html"
+
         headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Referer": f"{BASE}/jtwc/jtwc.html",
         }
 
         for attempt in range(self.max_retries):
@@ -58,27 +63,62 @@ class SiteScraper:
                 self.logger.info(f"Waiting {delay:.2f} seconds before request...")
                 time.sleep(delay)
 
+                with sync_playwright() as p:
+                    browser = p.chromium.launch(headless=True)
+                    context = browser.new_context(
+                        user_agent=("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                            "AppleWebKit/537.36 (KHTML, like Gecko) "
+                            "Chrome/121.0.0.0 Safari/537.36"),
+                        viewport={"width": 1366, "height": 768},
+                        locale="en-US"
+                        )       
+                    context.set_extra_http_headers({
+                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                        "Accept-Language": "en-US,en;q=0.9",
+                        "Referer": "https://www.metoc.navy.mil/jtwc/jtwc.html",
+                    })
+        
+                    page = context.new_page()
+                    with page.expect_response("**/jtwc/rss/jtwc.rss*") as rss:
+                          page.goto(url, wait_until="domcontentloaded")
+                    
+                    rss.value.finished()
+
+                    html = page.content()
+
+                    soup = BeautifulSoup(html, 'html.parser')
+                    h3 = soup.select_one("h3")
+                    content = soup.select_one("#content")
+                    print(soup.prettify())
+                    print(content)
+
+
+                    page.wait_for_selector("h3:has-text('JTWC Tropical Warnings')")
+                    heading = page.locator("h3:has-text('JWTC Tropical Warnings')").inner_text
+
+                    page.wait_for_selector("#content")
+                    page.wait_for_function("document.querySelector('#content') && document.querySelector('#content').innerHTML.trim().length > 0", timeout=15000)
+
+                    content_html = page.locator('#content').inner_html()
+                    content_text = page.locator('#content').inner_text()
+
+                    browser.close()
+                    return 
+
                 # response from website
                 response = requests.get(url, headers=headers, timeout=Config.TIMEOUT)
 
                 # handle successful response or retry
                 if response.status_code == 200:
                     self.logger.info(f"Successfully scraped {url}")
-                    BASE = "https://www.metoc.navy.mil"
-                    FRAG_URL = f"{BASE}/jtwc/html/tropical.html"
-
-                    headers = {
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
-                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                        "Referer": f"{BASE}/jtwc/jtwc.html",
-                    }
+                    
 
                     r = requests.get(FRAG_URL, headers=headers, timeout=20)
                     print("HTTP:", r.status_code)
                     r.raise_for_status()
 
                     soup = BeautifulSoup(r.text, "html.parser")
-                    print(soup.prettify())
+                    # print(soup.prettify())
 
                     with open("tropical_fragment_direct.html", "w", encoding="utf-8") as f:
                         f.write(r.text)
@@ -173,7 +213,7 @@ class SiteScraper:
             # parse content with Beautiful soup
             # https://beautiful-soup-4.readthedocs.io/en/latest/#getting-help
             soup = BeautifulSoup(response.content, 'html.parser')
-            print(soup.prettify())
+            # print(soup.prettify())
             scraped_data = self.build_data_dict(soup)
             saved_files = self.save_scraped_data(scraped_data)
             self.logger.info(f"Scraping completed. Files saved: {saved_files}")
