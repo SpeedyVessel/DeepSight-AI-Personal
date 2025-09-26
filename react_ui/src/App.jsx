@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Formik } from "formik";
 import * as Yup from "yup";
+import SidebarPanels from "./SidebarPanels";
 import {
   ThemeProvider,
   createTheme,
@@ -97,89 +98,108 @@ export default function App() {
 
           {/* Query Row (Formik) */}
           <Formik
-            initialValues={{ grid: "", query: "" }}
-            validationSchema={formSchema}
-            validateOnBlur
-            validateOnChange
-            onSubmit={(values, helpers) => {
-              const grid = normalizeGrid(values.grid);
-              const query = values.query.trim();
+  initialValues={{ grid: "", query: "" }}
+  validationSchema={formSchema}
+  validateOnBlur
+  validateOnChange
+  onSubmit={(values, helpers) => {
+    const grid = normalizeGrid(values.grid);
+    const query = values.query.trim();
 
-              const userMSG = { role: "user", text: query, grid, ts: Date.now() };
-              const replyText = buildMockReply({ query: userMSG.text, grid });
+    const userMSG = { role: "user", text: query, grid, ts: Date.now() };
+    const replyText = buildMockReply({ query: userMSG.text, grid });
 
-              setMessages((m) => [
-                ...m,
-                userMSG,
-                { role: "ai", text: replyText, grid, ts: Date.now() + 1 },
-              ]);
+    setMessages((m) => [
+      ...m,
+      userMSG,
+      { role: "ai", text: replyText, grid, ts: Date.now() + 1 },
+    ]);
 
-              // keep grid; clear question
-              helpers.setFieldValue("query", "");
-              helpers.setSubmitting(false);
-            }}
-          >
-            {({ values, errors, touched, handleBlur, setFieldValue, handleSubmit, isValid, isSubmitting }) => (
-              <Box
-                component="form"
-                onSubmit={handleSubmit}
-                sx={{ p: 2, bgcolor: "background.paper", boxShadow: 1, borderRadius: 3, mb: 3, width: "100%" }}
-              >
-                <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }} sx={{ width: "100%" }}>
-                  {/* Grid with Autocomplete */}
-                  <Autocomplete
-                    freeSolo
-                    options={recentCoords}
-                    inputValue={values.grid}
-                    onInputChange={(_, v) => setFieldValue("grid", (v || "").toUpperCase())}
-                    onChange={(_, v) => setFieldValue("grid", (v || "").toUpperCase())}
-                    renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        name="grid"
-                        label="MGRS Grid Coordinates"
-                        size="small"
-                        onBlur={(e) => {
-                          const norm = normalizeGrid(e.target.value);
-                          setFieldValue("grid", norm, true); // true => validate after setting
-                          handleBlur(e);
-                        }}
-                        error={touched.grid && Boolean(errors.grid)}
-                        helperText={touched.grid && errors.grid ? errors.grid : " "}
-                      />
-                    )}
-                    fullWidth
-                    sx={{ flexBasis: 360, flexGrow: 1 }}
-                  />
-
-                  {/* Query */}
-                  <TextField
-                    name="query"
-                    label="Ask about risk, traffic, nearby ports…"
-                    size="small"
-                    value={values.query}
-                    onChange={(e) => setFieldValue("query", e.target.value)}
-                    onBlur={handleBlur}
-                    error={touched.query && Boolean(errors.query)}
-                    helperText={touched.query && errors.query ? errors.query : " "}
-                    sx={{ flexGrow: 2 }}
-                    fullWidth
-                  />
-
-                  {/* Submit */}
-                  <Button
-                    type="submit"
-                    variant="contained"
-                    size="medium"
-                    sx={{ px: 3, width: { xs: "100%", md: "auto" } }}
-                    disabled={!isValid || isSubmitting || !values.grid || !values.query}
-                  >
-                    Submit
-                  </Button>
-                </Stack>
-              </Box>
+    helpers.setValues({ grid: values.grid, query: "" });
+    helpers.setTouched({ grid: false, query: false });
+    helpers.setErrors({});
+    helpers.setSubmitting(false);
+  }}
+>
+{({ values, errors, touched, handleBlur, setFieldValue, handleSubmit, isValid, isSubmitting }) => (
+  // 🔽 side-by-side layout lives HERE
+  <Box sx={{ display: "flex", gap: 2, flex: 1, minHeight: 0 }}>
+    {/* LEFT: form + messages */}
+    <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+      <Box
+        component="form"
+        onSubmit={handleSubmit}
+        sx={{ p: 2, bgcolor: "background.paper", boxShadow: 1, borderRadius: 3, mb: 3, width: "100%" }}
+      >
+        <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }} sx={{ width: "100%" }}>
+          <Autocomplete
+            freeSolo
+            options={recentCoords}
+            inputValue={values.grid}
+            onInputChange={(_, v) => setFieldValue("grid", (v || "").toUpperCase())}
+            onChange={(_, v) => setFieldValue("grid", (v || "").toUpperCase())}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                name="grid"
+                label="MGRS Grid Coordinates"
+                size="small"
+                onBlur={(e) => {
+                  const norm = normalizeGrid(e.target.value);
+                  setFieldValue("grid", norm, true);
+                  handleBlur(e);
+                }}
+                error={touched.grid && Boolean(errors.grid)}
+                helperText={touched.grid && errors.grid ? errors.grid : " "}
+              />
             )}
-          </Formik>
+            fullWidth
+            sx={{ flexBasis: 360, flexGrow: 1 }}
+          />
+
+          <TextField
+            name="query"
+            label="Ask about risk, traffic, nearby ports…"
+            size="small"
+            value={values.query}
+            onChange={(e) => setFieldValue("query", e.target.value)}
+            onBlur={handleBlur}
+            error={touched.query && Boolean(errors.query)}
+            helperText={touched.query && errors.query ? errors.query : " "}
+            sx={{ flexGrow: 2 }}
+            fullWidth
+          />
+
+          <Button
+            type="submit"
+            variant="contained"
+            size="medium"
+            sx={{ px: 3, width: { xs: "100%", md: "auto" } }}
+            disabled={!isValid || isSubmitting || !values.grid || !values.query}
+          >
+            Submit
+          </Button>
+        </Stack>
+      </Box>
+
+      {/* Messages */}
+      <Box sx={{ flex: 1, overflow: "auto" }}>
+        <Stack spacing={1.5} sx={{ width: "100%" }}>
+          {messages.map((m, i) => (
+            <MessageBubble key={i} role={m.role} text={m.text} />
+          ))}
+        </Stack>
+      </Box>
+    </Box>
+
+    {/* RIGHT: the sidebar gets the current valid grid */}
+    <SidebarPanels
+      grid={isValidMGRS(values.grid) ? normalizeGrid(values.grid) : null}
+    />
+  </Box>
+)}
+</Formik>
+
 
           {/* Messages */}
           <Box sx={{ flex: 1, overflow: "auto" }}>
