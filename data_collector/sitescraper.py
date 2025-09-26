@@ -74,14 +74,22 @@ class SiteScraper:
                     }
 
                     r = requests.get(FRAG_URL, headers=headers, timeout=20)
-                    print("HTTP:", r.status_code)
                     r.raise_for_status()
-
                     soup = BeautifulSoup(r.text, "html.parser")
-                    print(soup.prettify())
+                    # print(soup.prettify())
+                    main_selector = "#main"
+                    with sync_playwright() as p:
+                        browser = p.chromium.launch(headless=True)
+                        page = browser.new_page()
+                        page.goto(url)
+                        page.wait_for_selector(main_selector)
+                        html = page.content()
+                        text = page.locator(main_selector).inner_text()
+                        browser.close()
+                        return html, text
 
-                    with open("tropical_fragment_direct.html", "w", encoding="utf-8") as f:
-                        f.write(r.text)
+                    # with open("tropical_fragment_direct.html", "w", encoding="utf-8") as f:
+                    #     f.write(r.text)
                     return response
                 elif response.status_code == 403:
                     with sync_playwright() as p:
