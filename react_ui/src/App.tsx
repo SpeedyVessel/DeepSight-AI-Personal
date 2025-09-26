@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Formik } from "formik";
 import {ThemeProvider, // Provides theme values(colors, spacing, radius) to all MUI components.
    createTheme, //Builds a custom theme object.
    CssBaseline, // normalizes browser styles in a Material-friendly way.
@@ -18,8 +19,6 @@ const theme = createTheme({
 });
 
 export default function App(){
-  const [grid, setGrid] = useState("");
-  const [query, setQuery] = useState("");
 
   const [messages, setMessages] = useState<Msg[]>([
     {
@@ -34,30 +33,6 @@ export default function App(){
     "36R XS 1111 2222",
     "18S UJ 2345 6789",
   ];
-
-  function onSubmit(e: React.FormEvent){
-    e.preventDefault();
-    if(!grid && !query) return; //nothing will happen if both boxes are empty.
-
-    const userMSG: Msg ={
-      role: "user",
-      text: query || "Query submitted", 
-      grid,
-      ts: Date.now(),
-    };
-
-    const replyText = buildMockReply({query: userMSG.text, grid});
-
-    setMessages((m) => [
-      ...m,
-      userMSG,
-      {role: "ai", text: replyText, grid, ts: Date.now() + 1},
-    ]);
-
-    //clear grid and query on submit.
-    setGrid("");
-    setQuery("");
-  }
 
   return (
   <ThemeProvider theme={theme}>
@@ -74,52 +49,84 @@ export default function App(){
         </Stack>
 
         {/* Query Row */}
-        <Box
-          component="form"
-          onSubmit={onSubmit}
-          sx={{
-            p: 2,
-            bgcolor: "background.paper",
-            boxShadow: 1,
-            borderRadius: 3,
-            mb: 3,
-            width: "100%",
+        <Formik
+          initialValues={{grid: "", query: ""}}
+          onSubmit={(values, helpers) => {
+            const grid = values.grid;
+            const query = values.query.trim();
+            if (!grid || !query) { helpers.setSubmitting(false); return; }
+
+            const userMSG: Msg = {
+              role: "user",
+              text: query,
+              grid,
+              ts: Date.now(),
+            };
+
+            const replyText = buildMockReply({ query: userMSG.text, grid });
+
+            setMessages((m) => [
+              ...m,
+              userMSG,
+              { role: "ai", text: replyText, grid, ts: Date.now() + 1 },
+            ]);
+
+            helpers.setFieldValue("query", "");
+            helpers.setSubmitting(false);
           }}
         >
-          <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }} sx={{ width: "100%" }}>
-            {/* Grid input grows */}
-            <Autocomplete
-              freeSolo
-              options={recentCoords}
-              inputValue={grid}
-              onInputChange={(_, v) => setGrid(v.toUpperCase())}
-              onChange={(_, v) => setGrid((v || "").toUpperCase())}
-              renderInput={(params) => (
-                <TextField {...params} label="MGRS Grid Coordinates" size="small" />
-              )}
-              fullWidth
-              sx={{ flexBasis: 360, flexGrow: 1 }}
-            />
-            {/* Query input grows more */}
-            <TextField
-              label="Ask about risk, traffic, nearby ports…"
-              size="small"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              sx={{ flexGrow: 2 }}
-              fullWidth
-            />
-            {/* Submit stays compact (stretches on mobile) */}
-            <Button
-              type="submit"
-              variant="contained"
-              size="medium"
-              sx={{ px: 3, width: { xs: "100%", md: "auto" } }}
-            >
-              Submit
-            </Button>
-          </Stack>
-        </Box>
+        {({ values, handleSubmit, setFieldValue }) => (
+              <Box
+                component="form"
+                onSubmit={handleSubmit}
+                sx={{
+                  p: 2,
+                  bgcolor: "background.paper",
+                  boxShadow: 1,
+                  borderRadius: 3,
+                  mb: 3,
+                  width: "100%",
+                }}
+              >
+                <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }} sx={{ width: "100%" }}>
+                  {/* Grid input (Autocomplete) bound to Formik */}
+                  <Autocomplete
+                    freeSolo
+                    options={recentCoords}
+                    inputValue={values.grid}
+                    onInputChange={(_, v) => setFieldValue("grid", v.toUpperCase())}
+                    onChange={(_, v) => setFieldValue("grid", (v || "").toUpperCase())}
+                    renderInput={(params) => (
+                      <TextField {...params} label="MGRS Grid Coordinates" size="small" />
+                    )}
+                    fullWidth
+                    sx={{ flexBasis: 360, flexGrow: 1 }}
+                  />
+
+                  {/* Query input bound to Formik */}
+                  <TextField
+                    label="Ask about risk, traffic, nearby ports…"
+                    size="small"
+                    value={values.query}
+                    onChange={(e) => setFieldValue("query", e.target.value)}
+                    sx={{ flexGrow: 2 }}
+                    fullWidth
+                  />
+
+                  {/* Submit */}
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    size="medium"
+                    sx={{ px: 3, width: { xs: "100%", md: "auto" } }}
+                  >
+                    Submit
+                  </Button>
+                </Stack>
+              </Box>
+            )}
+          </Formik>
+
 
         {/* Messages take the remaining height and scroll if needed */}
         <Box sx={{ flex: 1, overflow: "auto" }}>
