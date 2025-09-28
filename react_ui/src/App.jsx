@@ -53,9 +53,41 @@ const formSchema = Yup.object({
   query: Yup.string().trim().min(3, "Please enter a meaningful question").required("Question is required"),
 });
 
+// === THEME (Option A: global input sizing) ===
 const theme = createTheme({
   palette: { mode: "light", primary: { main: "#4f46e5" } },
   shape: { borderRadius: 16 },
+  components: {
+    MuiTextField: {
+      defaultProps: {
+        size: "medium",
+        fullWidth: true,
+      },
+    },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: {
+          minHeight: 56, // comfy default height
+          "& .MuiInputBase-input": {
+            paddingTop: 10,   // ~1.25 * 8px
+            paddingBottom: 10,
+          },
+        },
+      },
+    },
+    MuiAutocomplete: {
+      defaultProps: {
+        fullWidth: true,
+      },
+      styleOverrides: {
+        inputRoot: {
+          minHeight: 56,
+          paddingTop: "0 !important",
+          paddingBottom: "0 !important",
+        },
+      },
+    },
+  },
 });
 
 export default function App() {
@@ -86,10 +118,8 @@ export default function App() {
           bgcolor: "background.default",
         }}
       >
-        {/* LEFT COLUMN: header + form + messages.
-            This column stretches to fill remaining width and is padded/centered. */}
+        {/* LEFT COLUMN */}
         <Box sx={{ px: { xs: 2, sm: 3, md: 4 }, py: 2 }}>
-          {/* constrain line length a bit but let it be wide; center inside left column */}
           <Box sx={{ mx: "auto", width: "100%", maxWidth: 1400 }}>
             {/* Header */}
             <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
@@ -123,14 +153,14 @@ export default function App() {
             >
               {({ values, errors, touched, handleBlur, setFieldValue, handleSubmit, isValid, isSubmitting }) => (
                 <Grid container direction="column" sx={{ minHeight: 0 }}>
-                  {/* FORM ROW — spans the left column */}
+                  {/* FORM ROW */}
                   <Grid item>
                     <form onSubmit={handleSubmit}>
                       <Grid
                         container
                         spacing={2}
+                        alignItems="stretch"  // bonus: make all cells same row height
                         sx={{ p: 2, bgcolor: "background.paper", boxShadow: 1, borderRadius: 3, mb: 3, width: "100%" }}
-                        alignItems="center"
                       >
                         {/* Grid coordinate input */}
                         <Grid item xs={12} md={4}>
@@ -145,7 +175,6 @@ export default function App() {
                                 {...params}
                                 name="grid"
                                 label="MGRS Grid Coordinates"
-                                size="small"
                                 onBlur={(e) => {
                                   const norm = normalizeGrid(e.target.value);
                                   setFieldValue("grid", norm, true);
@@ -153,7 +182,6 @@ export default function App() {
                                 }}
                                 error={touched.grid && Boolean(errors.grid)}
                                 helperText={touched.grid && errors.grid ? errors.grid : " "}
-                                fullWidth
                               />
                             )}
                           />
@@ -164,23 +192,26 @@ export default function App() {
                           <TextField
                             name="query"
                             label="Ask about risk, traffic, nearby ports…"
-                            size="small"
                             value={values.query}
                             onChange={(e) => setFieldValue("query", e.target.value)}
                             onBlur={handleBlur}
                             error={touched.query && Boolean(errors.query)}
                             helperText={touched.query && errors.query ? errors.query : " "}
-                            fullWidth
                           />
                         </Grid>
 
-                        {/* Submit button — normal size on desktop, full width on mobile */}
+                        {/* Submit button — matches input height on md+ */}
                         <Grid item xs={12} md="auto" sx={{ display: "flex" }}>
                           <Button
                             type="submit"
                             variant="contained"
                             size="medium"
-                            sx={{ px: 3 }}
+                            sx={{
+                              px: 3,
+                              width: { xs: "100%", md: "auto" },
+                              height: { md: 56 },   // bonus: align with inputs
+                              alignSelf: "stretch",
+                            }}
                             disabled={!isValid || isSubmitting || !values.grid || !values.query}
                           >
                             Submit
@@ -190,7 +221,7 @@ export default function App() {
                     </form>
                   </Grid>
 
-                  {/* MESSAGES — chat width constrained so bubbles don't span full screen */}
+                  {/* MESSAGES */}
                   <Grid item xs zeroMinWidth sx={{ minHeight: 0 }}>
                     <Grid container justifyContent="center" sx={{ height: "100%", overflow: "auto" }}>
                       <Grid item xs={12} md={10} lg={8}>
@@ -208,10 +239,10 @@ export default function App() {
           </Box>
         </Box>
 
-        {/* RIGHT COLUMN: sidebar — flush to the right edge, full height */}
+        {/* RIGHT COLUMN: sidebar */}
         <Box
           sx={{
-            display: { xs: "none", md: "block" },   // optional: hide on small screens
+            display: { xs: "none", md: "block" },
             borderLeft: 1,
             borderColor: "divider",
             height: "100vh",
@@ -220,9 +251,7 @@ export default function App() {
             backgroundColor: "background.paper",
           }}
         >
-          <SidebarPanels
-            grid={null /* or pass: isValidMGRS(normalizeGrid(values.grid)) ? normalizeGrid(values.grid) : null (if you lift state) */}
-          />
+          <SidebarPanels grid={null} />
         </Box>
       </Box>
     </ThemeProvider>
@@ -241,7 +270,6 @@ function MessageBubble({ role, text }) {
         color: isUser ? "primary.contrastText" : "text.primary",
         px: 2,
         py: 1.5,
-        // chat feel: not full width
         width: "fit-content",
         maxWidth: { xs: "85%", md: "70%" },
         borderRadius: 3,
