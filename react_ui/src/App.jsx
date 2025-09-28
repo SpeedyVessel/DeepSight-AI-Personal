@@ -6,27 +6,21 @@ import {
   ThemeProvider,
   createTheme,
   CssBaseline,
-  Container, Box, Stack, Button, Paper, Typography,
-  TextField, Autocomplete
+  Grid,
+  Stack,
+  Button,
+  Paper,
+  Typography,
+  TextField,
+  Autocomplete,
+  Box,
 } from "@mui/material";
 
 // --- MGRS helpers (JS) ---
-const normalizeGrid = (s) =>
-  (s || "").replace(/\s+/g, " ").trim().toUpperCase();
+const normalizeGrid = (s) => (s || "").replace(/\s+/g, " ").trim().toUpperCase();
 
-/**
- * Accepts:
- *  "32T KT 9876 5432", "32TKT98765432", "18S UJ 234 567"
- * Rules:
- *  - Zone 1–60
- *  - Band C–X (excluding I, O)
- *  - 100km letters (excluding I, O)
- *  - Easting/Northing 1–5 digits each, equal length (split) OR even total 2–10 (concat)
- */
 function isValidMGRS(raw) {
   const s = normalizeGrid(raw);
-
-  // concatenated digits
   const mConcat = s.match(/^(\d{1,2})([C-HJ-NP-X])\s*([A-HJ-NP-Z]{2})\s*(\d{2,10})$/);
   if (mConcat) {
     const zone = parseInt(mConcat[1], 10);
@@ -38,8 +32,6 @@ function isValidMGRS(raw) {
     const n = digits.slice(half);
     return /^\d+$/.test(e) && /^\d+$/.test(n);
   }
-
-  // split digits
   const mSplit = s.match(/^(\d{1,2})([C-HJ-NP-X])\s*([A-HJ-NP-Z]{2})\s*(\d{1,5})\s+(\d{1,5})$/);
   if (mSplit) {
     const zone = parseInt(mSplit[1], 10);
@@ -58,10 +50,7 @@ const formSchema = Yup.object({
     .transform((v) => normalizeGrid(v))
     .required("Grid is required")
     .test("mgrs", "Enter a valid MGRS (e.g., 32T KT 9876 5432)", (v) => !!v && isValidMGRS(v)),
-  query: Yup.string()
-    .trim()
-    .min(3, "Please enter a meaningful question")
-    .required("Question is required"),
+  query: Yup.string().trim().min(3, "Please enter a meaningful question").required("Question is required"),
 });
 
 const theme = createTheme({
@@ -78,138 +67,163 @@ export default function App() {
     },
   ]);
 
-  const recentCoords = [
-    "32T KT 9876 5432",
-    "36R XS 1111 2222",
-    "18S UJ 2345 6789",
-  ];
+  const recentCoords = ["32T KT 9876 5432", "36R XS 1111 2222", "18S UJ 2345 6789"];
+
+  // fixed sidebar width (px)
+  const panelWidth = 360;
 
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
 
-      <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", bgcolor: "background.default" }}>
-        <Container maxWidth={false} disableGutters sx={{ px: { xs: 2, sm: 3, md: 4 }, py: 2, flex: 1, display: "flex", flexDirection: "column" }}>
-          {/* Header */}
-          <Stack direction="row" justifyContent="space-between" alignItems="flex-end" mb={2}>
-            <Typography variant="h5" fontWeight={600}>DeepSight AI</Typography>
-            <Typography variant="body2" color="text.secondary">Prototype • Last updated just now</Typography>
-          </Stack>
-
-          {/* Query Row (Formik) */}
-          <Formik
-  initialValues={{ grid: "", query: "" }}
-  validationSchema={formSchema}
-  validateOnBlur
-  validateOnChange
-  onSubmit={(values, helpers) => {
-    const grid = normalizeGrid(values.grid);
-    const query = values.query.trim();
-
-    const userMSG = { role: "user", text: query, grid, ts: Date.now() };
-    const replyText = buildMockReply({ query: userMSG.text, grid });
-
-    setMessages((m) => [
-      ...m,
-      userMSG,
-      { role: "ai", text: replyText, grid, ts: Date.now() + 1 },
-    ]);
-
-    helpers.setValues({ grid: values.grid, query: "" });
-    helpers.setTouched({ grid: false, query: false });
-    helpers.setErrors({});
-    helpers.setSubmitting(false);
-  }}
->
-{({ values, errors, touched, handleBlur, setFieldValue, handleSubmit, isValid, isSubmitting }) => (
-  // 🔽 side-by-side layout lives HERE
-  <Box sx={{ display: "flex", gap: 2, flex: 1, minHeight: 0 }}>
-    {/* LEFT: form + messages */}
-    <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+      {/* Viewport-wide 2-column grid:
+          col 1 = left content (1fr), col 2 = fixed sidebar (360px) */}
       <Box
-        component="form"
-        onSubmit={handleSubmit}
-        sx={{ p: 2, bgcolor: "background.paper", boxShadow: 1, borderRadius: 3, mb: 3, width: "100%" }}
+        sx={{
+          minHeight: "100vh",
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: `minmax(0, 1fr) ${panelWidth}px` },
+          bgcolor: "background.default",
+        }}
       >
-        <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }} sx={{ width: "100%" }}>
-          <Autocomplete
-            freeSolo
-            options={recentCoords}
-            inputValue={values.grid}
-            onInputChange={(_, v) => setFieldValue("grid", (v || "").toUpperCase())}
-            onChange={(_, v) => setFieldValue("grid", (v || "").toUpperCase())}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                name="grid"
-                label="MGRS Grid Coordinates"
-                size="small"
-                onBlur={(e) => {
-                  const norm = normalizeGrid(e.target.value);
-                  setFieldValue("grid", norm, true);
-                  handleBlur(e);
-                }}
-                error={touched.grid && Boolean(errors.grid)}
-                helperText={touched.grid && errors.grid ? errors.grid : " "}
-              />
-            )}
-            fullWidth
-            sx={{ flexBasis: 360, flexGrow: 1 }}
-          />
-
-          <TextField
-            name="query"
-            label="Ask about risk, traffic, nearby ports…"
-            size="small"
-            value={values.query}
-            onChange={(e) => setFieldValue("query", e.target.value)}
-            onBlur={handleBlur}
-            error={touched.query && Boolean(errors.query)}
-            helperText={touched.query && errors.query ? errors.query : " "}
-            sx={{ flexGrow: 2 }}
-            fullWidth
-          />
-
-          <Button
-            type="submit"
-            variant="contained"
-            size="medium"
-            sx={{ px: 3, width: { xs: "100%", md: "auto" } }}
-            disabled={!isValid || isSubmitting || !values.grid || !values.query}
-          >
-            Submit
-          </Button>
-        </Stack>
-      </Box>
-
-      {/* Messages */}
-      <Box sx={{ flex: 1, overflow: "auto" }}>
-        <Stack spacing={1.5} sx={{ width: "100%" }}>
-          {messages.map((m, i) => (
-            <MessageBubble key={i} role={m.role} text={m.text} />
-          ))}
-        </Stack>
-      </Box>
-    </Box>
-
-    {/* RIGHT: the sidebar gets the current valid grid */}
-    <SidebarPanels
-      grid={isValidMGRS(values.grid) ? normalizeGrid(values.grid) : null}
-    />
-  </Box>
-)}
-</Formik>
-
-
-          {/* Messages */}
-          <Box sx={{ flex: 1, overflow: "auto" }}>
-            <Stack spacing={1.5} sx={{ width: "100%" }}>
-              {messages.map((m, i) => (
-                <MessageBubble key={i} role={m.role} text={m.text} />
-              ))}
+        {/* LEFT COLUMN: header + form + messages.
+            This column stretches to fill remaining width and is padded/centered. */}
+        <Box sx={{ px: { xs: 2, sm: 3, md: 4 }, py: 2 }}>
+          {/* constrain line length a bit but let it be wide; center inside left column */}
+          <Box sx={{ mx: "auto", width: "100%", maxWidth: 1400 }}>
+            {/* Header */}
+            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+              <Typography variant="h5" fontWeight={600}>DeepSight AI</Typography>
+              <Typography variant="body2" color="text.secondary">Prototype • Last updated just now</Typography>
             </Stack>
+
+            <Formik
+              initialValues={{ grid: "", query: "" }}
+              validationSchema={formSchema}
+              validateOnBlur
+              validateOnChange
+              onSubmit={(values, helpers) => {
+                const grid = normalizeGrid(values.grid);
+                const query = values.query.trim();
+
+                const userMSG = { role: "user", text: query, grid, ts: Date.now() };
+                const replyText = buildMockReply({ query: userMSG.text, grid });
+
+                setMessages((m) => [
+                  ...m,
+                  userMSG,
+                  { role: "ai", text: replyText, grid, ts: Date.now() + 1 },
+                ]);
+
+                helpers.setValues({ grid: values.grid, query: "" });
+                helpers.setTouched({ grid: false, query: false });
+                helpers.setErrors({});
+                helpers.setSubmitting(false);
+              }}
+            >
+              {({ values, errors, touched, handleBlur, setFieldValue, handleSubmit, isValid, isSubmitting }) => (
+                <Grid container direction="column" sx={{ minHeight: 0 }}>
+                  {/* FORM ROW — spans the left column */}
+                  <Grid item>
+                    <form onSubmit={handleSubmit}>
+                      <Grid
+                        container
+                        spacing={2}
+                        sx={{ p: 2, bgcolor: "background.paper", boxShadow: 1, borderRadius: 3, mb: 3, width: "100%" }}
+                        alignItems="center"
+                      >
+                        {/* Grid coordinate input */}
+                        <Grid item xs={12} md={4}>
+                          <Autocomplete
+                            freeSolo
+                            options={recentCoords}
+                            inputValue={values.grid}
+                            onInputChange={(_, v) => setFieldValue("grid", (v || "").toUpperCase())}
+                            onChange={(_, v) => setFieldValue("grid", (v || "").toUpperCase())}
+                            renderInput={(params) => (
+                              <TextField
+                                {...params}
+                                name="grid"
+                                label="MGRS Grid Coordinates"
+                                size="small"
+                                onBlur={(e) => {
+                                  const norm = normalizeGrid(e.target.value);
+                                  setFieldValue("grid", norm, true);
+                                  handleBlur(e);
+                                }}
+                                error={touched.grid && Boolean(errors.grid)}
+                                helperText={touched.grid && errors.grid ? errors.grid : " "}
+                                fullWidth
+                              />
+                            )}
+                          />
+                        </Grid>
+
+                        {/* Query input */}
+                        <Grid item xs={12} md={7}>
+                          <TextField
+                            name="query"
+                            label="Ask about risk, traffic, nearby ports…"
+                            size="small"
+                            value={values.query}
+                            onChange={(e) => setFieldValue("query", e.target.value)}
+                            onBlur={handleBlur}
+                            error={touched.query && Boolean(errors.query)}
+                            helperText={touched.query && errors.query ? errors.query : " "}
+                            fullWidth
+                          />
+                        </Grid>
+
+                        {/* Submit button — normal size on desktop, full width on mobile */}
+                        <Grid item xs={12} md="auto" sx={{ display: "flex" }}>
+                          <Button
+                            type="submit"
+                            variant="contained"
+                            size="medium"
+                            sx={{ px: 3 }}
+                            disabled={!isValid || isSubmitting || !values.grid || !values.query}
+                          >
+                            Submit
+                          </Button>
+                        </Grid>
+                      </Grid>
+                    </form>
+                  </Grid>
+
+                  {/* MESSAGES — chat width constrained so bubbles don't span full screen */}
+                  <Grid item xs zeroMinWidth sx={{ minHeight: 0 }}>
+                    <Grid container justifyContent="center" sx={{ height: "100%", overflow: "auto" }}>
+                      <Grid item xs={12} md={10} lg={8}>
+                        <Stack spacing={1.5} sx={{ py: 1 }}>
+                          {messages.map((m, i) => (
+                            <MessageBubble key={i} role={m.role} text={m.text} />
+                          ))}
+                        </Stack>
+                      </Grid>
+                    </Grid>
+                  </Grid>
+                </Grid>
+              )}
+            </Formik>
           </Box>
-        </Container>
+        </Box>
+
+        {/* RIGHT COLUMN: sidebar — flush to the right edge, full height */}
+        <Box
+          sx={{
+            display: { xs: "none", md: "block" },   // optional: hide on small screens
+            borderLeft: 1,
+            borderColor: "divider",
+            height: "100vh",
+            position: "sticky",
+            top: 0,
+            backgroundColor: "background.paper",
+          }}
+        >
+          <SidebarPanels
+            grid={null /* or pass: isValidMGRS(normalizeGrid(values.grid)) ? normalizeGrid(values.grid) : null (if you lift state) */}
+          />
+        </Box>
       </Box>
     </ThemeProvider>
   );
@@ -225,7 +239,12 @@ function MessageBubble({ role, text }) {
         alignSelf: isUser ? "flex-end" : "flex-start",
         bgcolor: isUser ? "primary.main" : "background.paper",
         color: isUser ? "primary.contrastText" : "text.primary",
-        px: 2, py: 1.5, width: "100%", maxWidth: "100%", borderRadius: 3,
+        px: 2,
+        py: 1.5,
+        // chat feel: not full width
+        width: "fit-content",
+        maxWidth: { xs: "85%", md: "70%" },
+        borderRadius: 3,
       }}
     >
       <Typography variant="body2" whiteSpace="pre-line">{text}</Typography>
