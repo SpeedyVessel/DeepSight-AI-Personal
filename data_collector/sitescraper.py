@@ -47,16 +47,6 @@ class SiteScraper:
         if self.max_retries is None:
             self.max_retries = Config.MAX_RETRIES
 
-        # Set headers to mimic a real browser, helps to avoid bot detection.
-        BASE = "https://www.metoc.navy.mil"
-        FRAG_URL = f"{BASE}/jtwc/html/tropical.html"
-
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Referer": f"{BASE}/jtwc/jtwc.html",
-        }
-
         for attempt in range(self.max_retries):
             try:
                 # add a delay to scrape attempts to not overload the web server with our scrape attempts
@@ -67,51 +57,33 @@ class SiteScraper:
                 with sync_playwright() as p:
                     browser = p.chromium.launch(headless=True)
                     context = browser.new_context(
-                    user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
-                    locale="en-US",
-                    timezone_id="America/New_York",
-                    viewport={"width": 1366, "height": 768},
-                    accept_downloads=True,
+                    user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36"
                     )       
                     context.set_extra_http_headers({
                         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
                         "Accept-Language": "en-US,en;q=0.9",
-                        "Upgrade-Insecure-Requests": "1",
-                        "Sec-Fetch-Site": "same-origin",
-                        "Sec-Fetch-Mode": "navigate",
-                        "Sec-Fetch-User": "?1",
-                        "Sec-Fetch-Dest": "document",
+                        "Referer": "https://www.metoc.navy.mil/jtwc/jtwc.html",
                         })
         
                     page = context.new_page()
-                    page.goto("https://www.metoc.navy.mil/jtwc/jtwc.html", wait_until="domcontentloaded")
-                    page.wait_for_timeout(1500)
-                    page.goto("https://www.metoc.navy.mil/jtwc/html?tropical.html", wait_until="domcontentloaded")
 
                     with page.expect_response("**/jtwc/rss/jtwc.rss*") as rss:
                           page.goto(url, wait_until="domcontentloaded")
-                    
+                                        
                     rss.value.finished()
 
-                    html = page.content()
-
-                    soup = BeautifulSoup(html, 'html.parser')
-                    h3 = soup.select_one("h4")
-                    content = soup.select_one("#content")
-                    #print(soup.prettify())
-                    #print(content)
-
+                    #html = page.content()
+                    #soup = BeautifulSoup(html, 'html.parser')
 
                     page.wait_for_selector("h3:has-text('JTWC Tropical Warnings')")
-                    heading = page.locator("h3:has-text('JTWC Tropical Warnings')").inner_text
-
                     page.wait_for_selector("#content")
                     page.wait_for_function("document.querySelector('#content') && document.querySelector('#content').innerHTML.trim().length > 0", timeout=15000)
+                    
+                    # prints selected content
+                    #content_text = page.locator('#content').inner_text()
+                    #print(f"=======================\n{content_text}")
 
-                    content_html = page.locator('#content').inner_html()
-                    content_text = page.locator('#content').inner_text()
-
-                    txt_links = page.locator("#content a[href$='.txt']")  # CSS ends-with selector
+                    txt_links = page.locator("#content a[href$='.txt']")
                     count = txt_links.count()
                     hrefs = []
                     for i in range(count):
@@ -130,34 +102,34 @@ class SiteScraper:
                     browser.close()
 
                 # response from website
-                response = requests.get(url, headers=headers, timeout=Config.TIMEOUT)
+                #response = requests.get(url, headers=headers, timeout=Config.TIMEOUT)
 
                 # handle successful response or retry
-                if response.status_code == 200:
-                    self.logger.info(f"Successfully scraped {url}")
-                    
+               #if response.status_code == 200:
+               #    self.logger.info(f"Successfully scraped {url}")
+               #    
 
-                    r = requests.get(FRAG_URL, headers=headers, timeout=20)
-                    print("HTTP:", r.status_code)
-                    r.raise_for_status()
+               #    r = requests.get(FRAG_URL, headers=headers, timeout=20)
+               #    print("HTTP:", r.status_code)
+               #    r.raise_for_status()
 
-                    soup = BeautifulSoup(r.text, "html.parser")
-                    # print(soup.prettify())
+               #    soup = BeautifulSoup(r.text, "html.parser")
+               #    # print(soup.prettify())
 
-                    with open("tropical_fragment_direct.html", "w", encoding="utf-8") as f:
-                        f.write(r.text)
-                    return response
-                elif response.status_code == 403:
-                    with sync_playwright() as p:
-                        browser = p.chromium.launch(headless=True)
-                        page = browser.new_page()
+               #    with open("tropical_fragment_direct.html", "w", encoding="utf-8") as f:
+               #        f.write(r.text)
+               #    return response
+               #elif response.status_code == 403:
+               #    with sync_playwright() as p:
+               #        browser = p.chromium.launch(headless=True)
+               #        page = browser.new_page()
 
-                        page.goto(self.url)
-                        
-                        print("Page Title:", page.title())
-                        return response
-                else:
-                    self.logger.warning(f"Attempt {attempt + 1}: Status {response.status_code}")
+               #        page.goto(self.url)
+               #        
+               #        print("Page Title:", page.title())
+               #        return response
+               #else:
+               #    self.logger.warning(f"Attempt {attempt + 1}: Status {response.status_code}")
 
             except requests.exceptions.RequestException as e:
                 self.logger.error(f"Attempt {attempt + 1} failed: {e}")
