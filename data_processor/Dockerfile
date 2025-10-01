@@ -26,4 +26,4 @@ RUN chown -R processor:processor /app
 # Switch to non-root user
 USER processor
 
-CMD ["python", "src/dataset.py"]
+CMD ["python", "src/griddataset.py"]

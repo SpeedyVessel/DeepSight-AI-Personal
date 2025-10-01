@@ -26,7 +26,10 @@ CREATE TABLE stations (
     station_code VARCHAR(50) UNIQUE NOT NULL,
     city VARCHAR(255),
     state VARCHAR(255),
-    location_coordinates VARCHAR(255)
+    location_coordinates VARCHAR(255),
+    latitude DECIMAL (9, 6),
+    longitude DECIMAL (9, 6),
+    grid_coordinates VARCHAR(50)
 );
 
 -- Central table to store the actual weather measurements
@@ -46,3 +49,37 @@ CREATE TABLE weather_readings (
     wind_speed DECIMAL(5, 2),
     observation_timestamp TIMESTAMPTZ -- Column for the new timestamp
 );
+
+/*
+-- Drop tables if they exist to start fresh
+DROP TABLE IF EXISTS retrieved_data;
+DROP TABLE IF EXISTS sources;
+DROP TABLE IF EXISTS locations;
+
+-- Table to store the sources of information
+CREATE TABLE sources (
+    source_id SERIAL PRIMARY KEY,
+    url VARCHAR(255) NOT NULL UNIQUE,
+    data_source_type VARCHAR(50),
+    description TEXT
+);
+
+-- Table to store specific locations
+CREATE TABLE locations (
+    location_id SERIAL PRIMARY KEY,
+    grid_coordinates VARCHAR(100) NOT NULL UNIQUE
+);
+
+-- Table to hold data and link everything together
+CREATE TABLE retrieved_data (
+    data_id SERIAL PRIMARY KEY,
+    -- This links each piece of data to a row in the 'sources' table
+    source_id INT REFERENCES sources(source_id),
+    -- This links each piece of data to a row in the 'locations' table
+    location_id INT REFERENCES locations(location_id),
+    -- This is where the actual text from the website will be stored
+    raw_text TEXT NOT NULL,
+    retrieved_at TIMESTAMPTZ DEFAULT NOW(),
+    data_type VARCHAR(50)
+);
+*/

@@ -1,5 +1,6 @@
 import psycopg2
 import csv
+import sys
 import os
 from dotenv import load_dotenv
 
@@ -58,7 +59,7 @@ def main():
     try:
         # Connect to postgreSQL database
         conn = psycopg2.connect(
-            dbname=DB_NAME, user=DB_USER, password=DB_PASSWORD, host=DB_HOST, port=DB_PORT
+            dbname=os.getenv("DB_NAME"), user=os.getenv("DB_USER"), password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
         )
         cur = conn.cursor()
 
@@ -67,7 +68,7 @@ def main():
             cur.execute(f.read())
         
         # Open and read the CSV file
-        with open(CSV_FILEPATH, 'r', encoding='utf-8') as f:
+        with open(os.getenv("CSV_FILEPATH"), 'r', encoding='utf-8') as f:
             reader = csv.DictReader(f)
             
             print("Starting data load from CSV...")
@@ -97,19 +98,24 @@ def main():
         conn.commit()
         print("--- Data Loaded Successfully ---\n")
 
-        # User Input Loop
-        while True:
-            # Prompt the user to enter a station code
-            code = input("Enter a station code to query (or type 'quit' to exit): ").strip().upper()
-            
-            if code in ['QUIT', 'EXIT', 'Q']:
-                break # Exit the loop if the user types 'quit'
-            
-            # Call the function to query and display the data for the entered code
-            query_station_data(cur, code)
+       # This new block checks if the script is running in an interactive terminal.
+        if sys.stdin.isatty():
+            #If interactive, run the original query loop.
+            print("--- Interactive mode detected. Ready for queries. ---")
+            while True:
+                try:
+                    code = input("Enter a station code to query (or type 'quit' to exit): ").strip().upper()
+                    if code in ['QUIT', 'EXIT', 'Q']:
+                        break
+                    query_station_data(cur, code)
+                except (EOFError, KeyboardInterrupt):
+                    print("\nExiting interactive session.")
+                    break
+        else:
+            # If not interactive, print a message and exit gracefully.
+            print("--- Running in non-interactive mode. Script will now exit. ---")
 
         cur.close()
-
     except Exception as e:
         print(f"!!! An error occurred: {e}")
     finally:
