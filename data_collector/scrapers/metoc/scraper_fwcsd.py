@@ -1,9 +1,9 @@
 from ...config import Config
-from ...sitescraper import SiteScraper
+from ...base_scraper import BaseScraper
 import time
 import requests
 
-class Scraper_fwcsd(SiteScraper):
+class Scraper_fwcsd(BaseScraper):
     def __init__(self):
         super().__init__("https://www.metoc.navy.mil/fwcsd/fwc-sd.html")
         self.base_url = "https://www.metoc.navy.mil/fwcsd/products/json/"

@@ -1,3 +1,3 @@
 from .config import Config
-from .sitescraper import SiteScraper
+from .base_scraper import BaseScraper
 from . import scrapers
