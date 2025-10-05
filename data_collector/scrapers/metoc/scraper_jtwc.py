@@ -1,7 +1,6 @@
 from ...config import Config
 from ...base_scraper import BaseScraper
 from playwright.sync_api import sync_playwright
-from bs4 import BeautifulSoup
 from pathlib import Path
 from datetime import datetime, timezone
 from hashlib import blake2b
@@ -59,22 +58,24 @@ class Scraper_jtwc(BaseScraper):
                     #Convert bytes to text
                     text = self.normalize(raw.decode("utf-8", errors="replace"))
                     #Parse text
-                    data_dict = self.parse_content(text)
+                    data_dict = self.parse_content(href, text)
                     
                     #Convert dictionary to json
                     site_json = json.dumps(data_dict, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
                     #Hash new data
-                    self.new_hashes[href] = (self.hash_scraped_data(site_json), datetime.now(timezone.utc).strftime("%Y%m%d_%H%M"))
+                    self.new_hashes[href] = (self.hash_scraped_data(site_json), datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"))
                     
                     #Check hash against stored hash
+                    self.logger.debug(f"Hash exists: {self.is_new_hash}")
                     if self.is_new_hash(href):
-                        #update hash data and timestamp
-                        self.save_scraped_data(data_dict)
+                        #pull storm name out of href
+                        prefix = "https://www.metoc.navy.mil/jtwc/products/"
+                        suffix = "fix.txt"
+                        middle = href
+                        title = middle.removeprefix(prefix).removesuffix(suffix)
+
+                        self.save_scraped_data(data_dict, title)
                         print(f"New hash: {self.new_hashes[href]}")
-                    else:
-                        #update hash timestamp
-                        self.new_hashes[href] = self.stored_hashes[href]
-                        print(f"Updating old hash: {self.stored_hashes[href]} \n With new hash {self.new_hashes[href]}")
             finally:
                 context.close()
                 browser.close()
@@ -82,7 +83,7 @@ class Scraper_jtwc(BaseScraper):
         self.save_hash_data()
         return data_dict
     
-    def parse_content(self, text) -> dict[str, str]:
+    def parse_content(self, href, text) -> dict[str, str]:
         
         re_list_marker = re.compile(r"^\s*([A-G])\.\s*(.*)$", re.MULTILINE)
 
@@ -97,6 +98,9 @@ class Scraper_jtwc(BaseScraper):
         }
 
         fields = {}
+        fields["href"] = href
+        fields["timestamp"] = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+
         for m in re_list_marker.finditer(text):
             fields[TITLE[m.group(1)]] = m.group(2).strip()
         

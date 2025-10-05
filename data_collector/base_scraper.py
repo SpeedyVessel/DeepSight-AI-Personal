@@ -3,11 +3,9 @@ import json
 import time
 import random
 import requests
-from bs4 import BeautifulSoup
 from pathlib import Path
 from datetime import datetime, timezone
 from .config import Config
-from urllib.parse import urljoin
 from abc import ABC, abstractmethod
 from hashlib import blake2b
 from typing import Any
@@ -20,7 +18,7 @@ logging.basicConfig(
         logging.StreamHandler(),
     ]
 )
-#TODO: recomment code and write readme.md for others to use
+#TODO:write readme.md for others to use
 class BaseScraper(ABC):
     def __init__(self, url, max_retries = None, scrape_interval=None):
         self.url = url
@@ -28,12 +26,8 @@ class BaseScraper(ABC):
         self.scrape_interval = scrape_interval
         self.new_hashes = {}
         self.stored_hashes = {}
-        self.json_list = []
-
-
         self.logger = logging.getLogger(f"scraper.{self.__class__.__name__}")
 
-    #TODO: determin return type
     @abstractmethod
     def scrape_website(self) -> list[str]:
         pass
@@ -41,15 +35,6 @@ class BaseScraper(ABC):
     @abstractmethod
     def parse_content(self) -> dict[str, Any]:
         pass
-
-    #TODO: do we need this method?
-    def build_data_dict(self, site_data) -> dict[str, Any]:
-        base_data = {
-                'url': self.url,
-                'scraped_at': datetime.now(timezone.utc).isoformat()
-            }
-        result = {**base_data, **site_data}
-        return result
     
     @abstractmethod
     def hash_scraped_data(self, data) -> str:
@@ -62,64 +47,6 @@ class BaseScraper(ABC):
         old = self.stored_hashes.get(href)
         return new[0] != old[0] 
     
-    #TODO: remove these 2 save methods, only for dev printout
-    def save_scraped_data(self, web_data, base_filename="scraped_data"):
-        """
-        Save scraped data to files in the configured format(s).
-
-        Args:
-            data (dict): The scraped data to save
-            base_filename (str): Base filename without extension or timestamp
-
-        Returns:
-            list: Paths of saved files
-        """
-
-        # using utc for consistency
-        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-
-        # array for multiple report types
-        saved_files = []
-
-        # format json report if requested
-        if Config.OUTPUT_FORMAT in ['json', 'both']:
-            # format json file path
-            json_path = Path(Config.DATA_DIR) / f"{base_filename}_{timestamp}.json"
-
-            # with open() as f handles files and closes automatically even if json.dump fails
-            # 'w' sets write mode, it will overwrite an existing file or create a new file
-            # utf-8 handles symbols and international characters
-            with open(json_path, 'w', encoding='utf-8') as f:
-                # json.dump converts Python objects into JSON format
-                # indent=2 for readable format, ensure_ascii=False allows international characters
-                json.dump(web_data, f, indent=2, ensure_ascii=False)
-            saved_files.append(str(json_path))
-            self.logger.info(f"JSON data saved to {json_path}")
-
-        # format text report if requested
-        if Config.OUTPUT_FORMAT in ['text', 'both']:
-            txt_path = Path(Config.DATA_DIR) / f"{base_filename}_{timestamp}.txt"
-            with open(txt_path, 'w', encoding='utf-8') as f:
-                # Creates a title section of the text file
-                f.write(f"Scraped Data Report\n{'='*50}\n")
-                f.write(f"URL: {web_data.get('url', 'Unknown')}\n")
-                f.write(f"Title: {web_data.get('title', 'No title')}\n")
-                # data.get('scraped_at', 'Unknown') allows safe access to our data dictionary,
-                # protects our access if the 'scraped_at' key doesn't exist
-                f.write(f"Scraped at: {web_data.get('scraped_at', 'Unknown')}\n\n")
-            saved_files.append(str(txt_path))
-            self.logger.info(f"Text report saved to {txt_path}")
-    
-        return saved_files
-    
-    def save_hash_data(self):
-        json_path = Path(Config.DATA_DIR) / "hash_data.json"
-        with open(json_path, 'w', encoding='utf-8') as f:
-            json.dump(self.new_hashes, f, indent=2, ensure_ascii=False)
-        
-        self.logger.info(f"Hash data saved to {json_path}")
-
-        
     #TODO: these methods will be for RMQ broker    
     def publish_site_data(self):
         pass
@@ -158,3 +85,69 @@ class BaseScraper(ABC):
             self.logger.info(f"Scraping completed. Files saved")
         else:
             self.logger.error(f"Failed to scrape {self.url} after {self.max_retries} attempts")
+
+    #TODO: do we need this method?
+    def build_data_dict(self, site_data) -> dict[str, Any]:
+        base_data = {
+                'url': self.url,
+                'scraped_at': datetime.now(timezone.utc).isoformat()
+            }
+        result = {**base_data, **site_data}
+        return result
+
+    #TODO: remove these 2 save methods, only for dev printout
+    def save_scraped_data(self, web_data, href, base_filename="scraped_data"):
+        """
+        Save scraped data to files in the configured format(s).
+
+        Args:
+            data (dict): The scraped data to save
+            base_filename (str): Base filename without extension or timestamp
+
+        Returns:
+            list: Paths of saved files
+        """
+
+        # using utc for consistency
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+
+        # array for multiple report types
+        saved_files = []
+
+        # format json report if requested
+        if Config.OUTPUT_FORMAT in ['json', 'both']:
+            # format json file path
+            json_path = Path(Config.DATA_DIR) / f"{base_filename}_{href}.json"
+
+            # with open() as f handles files and closes automatically even if json.dump fails
+            # 'w' sets write mode, it will overwrite an existing file or create a new file
+            # utf-8 handles symbols and international characters
+            with open(json_path, 'w', encoding='utf-8') as f:
+                # json.dump converts Python objects into JSON format
+                # indent=2 for readable format, ensure_ascii=False allows international characters
+                json.dump(web_data, f, indent=2, ensure_ascii=False)
+            saved_files.append(str(json_path))
+            self.logger.info(f"JSON data saved to {json_path}")
+
+        # format text report if requested
+        if Config.OUTPUT_FORMAT in ['text', 'both']:
+            txt_path = Path(Config.DATA_DIR) / f"{base_filename}_{timestamp}.txt"
+            with open(txt_path, 'w', encoding='utf-8') as f:
+                # Creates a title section of the text file
+                f.write(f"Scraped Data Report\n{'='*50}\n")
+                f.write(f"URL: {web_data.get('url', 'Unknown')}\n")
+                f.write(f"Title: {web_data.get('title', 'No title')}\n")
+                # data.get('scraped_at', 'Unknown') allows safe access to our data dictionary,
+                # protects our access if the 'scraped_at' key doesn't exist
+                f.write(f"Scraped at: {web_data.get('scraped_at', 'Unknown')}\n\n")
+            saved_files.append(str(txt_path))
+            self.logger.info(f"Text report saved to {txt_path}")
+    
+        return saved_files
+    
+    def save_hash_data(self):
+        json_path = Path(Config.DATA_DIR) / "hash_data.json"
+        with open(json_path, 'w', encoding='utf-8') as f:
+            json.dump(self.new_hashes, f, indent=2, ensure_ascii=False)
+        
+        self.logger.info(f"Hash data saved to {json_path}")
