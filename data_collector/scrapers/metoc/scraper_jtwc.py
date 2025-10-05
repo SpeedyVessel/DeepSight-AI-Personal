@@ -4,7 +4,9 @@ from playwright.sync_api import sync_playwright
 from bs4 import BeautifulSoup
 from pathlib import Path
 from datetime import datetime, timezone
+from hashlib import blake2b
 import re
+import json
 
 
 class Scraper_jtwc(BaseScraper):
@@ -12,7 +14,7 @@ class Scraper_jtwc(BaseScraper):
         super().__init__("https://www.metoc.navy.mil/jtwc/jtwc.html")
         
 
-    def scrape_website(self):
+    def scrape_website(self) -> dict[str, str]:
         
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
@@ -47,58 +49,69 @@ class Scraper_jtwc(BaseScraper):
                     text = a.inner_text().strip()
                     hrefs.append((text, href))
 
+                
                 for text, href in hrefs:
+                    #Get response from website
                     resp = context.request.get(href)
                     assert resp.ok, f"{href} -> {resp.status()}"
                     raw = resp.body()
-                    text = raw.decode("utf-8", errors="replace")
-                    print("==================================================================================")
-                    print(self.normalize(text))
-                    #print(f"========= TW ======== \n {href}")
-                    #html = resp.body()
-#
-                    ##TODO: for now we are saving all hashes, we need to check against hashes stored in db
-                    #self.new_hashes[href] = self.hash_scraped_data(html)
-                    #print(self.new_hashes[href])
-#
-                    #soup = BeautifulSoup(html, 'html.parser')
-                    #self.save_scraped_data(href, soup.prettify())
-                    #print(soup.prettify())
                     
+                    #Convert bytes to text
+                    text = self.normalize(raw.decode("utf-8", errors="replace"))
+                    #Parse text
+                    data_dict = self.parse_content(text)
+                    
+                    #Convert dictionary to json
+                    site_json = json.dumps(data_dict, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                    #Hash new data
+                    self.new_hashes[href] = (self.hash_scraped_data(site_json), datetime.now(timezone.utc).strftime("%Y%m%d_%H%M"))
+                    
+                    #Check hash against stored hash
+                    if self.is_new_hash(href):
+                        #update hash data and timestamp
+                        self.save_scraped_data(data_dict)
+                        print(f"New hash: {self.new_hashes[href]}")
+                    else:
+                        #update hash timestamp
+                        self.new_hashes[href] = self.stored_hashes[href]
+                        print(f"Updating old hash: {self.stored_hashes[href]} \n With new hash {self.new_hashes[href]}")
             finally:
                 context.close()
                 browser.close()
 
-            #self.save_url_hash(self.new_hashes)
-            #return soup
+        self.save_hash_data()
+        return data_dict
+    
+    def parse_content(self, text) -> dict[str, str]:
+        
+        re_list_marker = re.compile(r"^\s*([A-G])\.\s*(.*)$", re.MULTILINE)
+
+        TITLE = { 
+            "A": "system",
+            "B": "fix_time",
+            "C": "latitude",
+            "D": "longitude",
+            "E": "source",
+            "F": "dvorak",
+            "G": "imagery",
+        }
+
+        fields = {}
+        for m in re_list_marker.finditer(text):
+            fields[TITLE[m.group(1)]] = m.group(2).strip()
+        
+        return fields
+        
+    def hash_scraped_data(self, data) -> str:
+        return blake2b(data.encode("utf-8")).hexdigest()
+
     def normalize(self, text: str) -> list[str]:
         # unify newlines and strip trailing whitespace
-        t = text.replace("\r\n", "\n").replace("\r", "\n").strip()
-        # drop end marker if present
-        if t.endswith("NNNN"):
-            t = t[: -len("NNNN")].rstrip()
-        return t.split("\n")
+        return text.replace("\r\n", "\n").replace("\r", "\n").strip()
+        
     
-    def parse_content(self, scraped_text):
-        
-        #https://www.metoc.navy.mil/jtwc/products/wp2425web.txt
-        
-        return {}
-    # these two save functions will eventually turn into RabbitMQ messages to the database   
-    def save_scraped_data(self, href, data, base_filename="scraped_data"):
-        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M")
-        beforeTsName = "products/"
-        _, _, tsName = href.partition(beforeTsName)
-        if tsName.endswith(".txt"):
-            tsName = tsName[:-4]
-        txt_path = Path(Config.DATA_DIR) / f"{base_filename}_{tsName}_{timestamp}.txt"
-        print(txt_path)
-        with open(txt_path, 'w', encoding='utf-8') as f:
-            f.write(data)
-        self.logger.info(f"Text file saved to {txt_path}")
-
-        
-    def save_url_hash(self, data, base_filename="hash_data"):
+    #This method only for dev purposes, wil remove once functioning.      
+    def print_url_hash(self, data, base_filename="hash_data"):
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M")
         txt_path = Path(Config.DATA_DIR) / f"{base_filename}.txt"
         with open(txt_path, 'w', encoding='utf-8') as f:
