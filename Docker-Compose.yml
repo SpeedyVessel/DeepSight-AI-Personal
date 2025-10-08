@@ -39,6 +39,7 @@ services:
       - PYTHONUNBUFFERED=1  # Real-time logs
       - DATA_DIR=/app/webdata
       - LOG_DIR=/app/logs
+      - RMQ_HOST='rmq_broker'
     volumes:
       - webscraper_data:/app/webdata
       - webscraper_logs:/app/logs

@@ -3,9 +3,12 @@ import json
 import time
 import random
 import requests
+import pika
+import sys
+import os
 from pathlib import Path
 from datetime import datetime, timezone
-from .config import Config
+from config import Config
 from abc import ABC, abstractmethod
 from hashlib import blake2b
 from typing import Any
@@ -18,7 +21,7 @@ logging.basicConfig(
         logging.StreamHandler(),
     ]
 )
-#TODO:write readme.md for others to use
+
 class BaseScraper(ABC):
     def __init__(self, url, max_retries = None, scrape_interval=None):
         self.url = url
@@ -49,15 +52,48 @@ class BaseScraper(ABC):
     
     #TODO: these methods will be for RMQ broker    
     def publish_site_data(self):
-        pass
+        connection = pika.BlockingConnection(pika.ConnectionParameters(host='rabbit_mq-dev'))
+        channel = connection.channel()
+
+        channel.queue_declare(queue='website_data')
+
+        channel.basic_publish(exchange='', routing_key='new_hashes', properties=pika.BasicProperties(content_type='application/json'))
+        body = self.new_hashes
+        print("Sent new hashes")
+        connection.close()
 
     def publish_updated_hash(self):
-        pass
+        connection = pika.BlockingConnection(pika.ConnectionParameters(host=Config.RMQ_HOST))
+        channel = connection.channel()
+
+        channel.queue_declare(queue='new_hashes')
+
+        channel.basic_publish(exchange='', routing_key='new_hashes', properties=pika.BasicProperties(content_type='application/json'))
+        body = self.new_hashes
+        print("Sent new hashes")
+        connection.close()
 
     def receive_stored_hashes(self):
-        pass
+        try: 
+            connection = pika.BlockingConnection(pika.ConnectionParameters(host=Config.RMQ_HOST))
+            channel = connection.channel()
+            
+            channel.queue_declare(queue='old_hashes')
 
-    #TODO: refactor this once methods are done
+            #TODO: this needs to build our stored hashes dict
+            def callback(ch, method, properties, body):
+                self.stored_hashes = json.loads(body)
+                print(f" [x] Received {body}")
+
+            print(' [*] Waiting for messages. To exit press CTRL+C')
+            channel.start_consuming()
+        except KeyboardInterrupt:
+            print('Interrupted')
+            try: 
+                sys.exit(0)
+            except:
+                (os._exit(0))
+
     def scrape(self):
         # use Config value if no parameter is passed in.
         if self.max_retries is None:
