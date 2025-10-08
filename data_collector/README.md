@@ -18,10 +18,11 @@
     - in VS Code terminal `pip install -r requirements.txt`
 
     ### 3. (Optional) Load .env variables
+    - .env is not tracked by git, so you will not get this file after cloning this repo, or pulling.  
     - in VS Code terminal  `cp .example.env .env`
 
     ### 4. Run the program
-    - in VS Code terminal `python src/webscraper.py`
+    - in VS Code terminal `python main.py`
 
     ### 5. Notes
     - .env file holds configuration values and should be included in .gitignore, api keys or other sensitive information goes here
@@ -35,7 +36,7 @@
 - Navigate to project root: `cd path/to/deepsight_ai`
   
     ### 1. Build docker dev image
-    - run `docker-compose -f docker-compose.yml -f docker-compose.dev.yml build`
+    - run `docker-compose --profile webscraper build`
         - this builds the image for the container with developer options that can be configured in docker-compose.dev.yml file
 
     ### 2. (Option 1) Bring the docker container up (development environment)
@@ -55,11 +56,10 @@
     - The development environment will print logs and web-data out to a `dev_output` folder inside `/data_collector` folder.  This will not happen in production environment.
     - If you delete this folder you will need to run `docker-compose --profile webscraper up --force-recreate webscraper` to reinitialize the bind mount
         - if you do not force-recreate you will get permissions error as the bind mount is tied to the inode not a path or file name
-    - The docker-compose files are at this root level so if you run the previous commands indside `/data_collector` Docker will not find the compose files.
     - using the 'watch' configuration allows hot reloading of your code. Simply save your updates in one of the .py files and the container will restart with these changes
         - if you make changes to one of the .yml files, .env file, or requirements.txt you must rebuild your docker image and re-run this step
     - When a `profile` is added to the docker command only services with that tag will start.
     - The build order is dictated by the order of file (`-f`) parameters given when you run the `up` or `watch` commands
-        - ex: `docker-compose --profile <profileTag> -f docker-compose.yml -f docker-compose.dev.yml watch` 
-            - `-f docker-compose.yml` loads the Docker-Compose.yml file `-f docker-compose.dev.yml` loads the dev configuration and overwrites values from Docker-Compose.yml
+        - ex: `docker-compose --profile <profileTag> -f docker-compose.yml -f docker-compose.override.yml watch` 
+            - `-f docker-compose.yml` loads the Docker-Compose.yml file `-f docker-compose.override.yml` loads the dev configuration and overwrites values from Docker-Compose.yml
             - The .env file is overwritten by values defined in YAML files

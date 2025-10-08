@@ -5,7 +5,7 @@ import random
 import requests
 from pathlib import Path
 from datetime import datetime, timezone
-from .config import Config
+from config import Config
 from abc import ABC, abstractmethod
 from hashlib import blake2b
 from typing import Any
@@ -18,7 +18,7 @@ logging.basicConfig(
         logging.StreamHandler(),
     ]
 )
-#TODO:write readme.md for others to use
+
 class BaseScraper(ABC):
     def __init__(self, url, max_retries = None, scrape_interval=None):
         self.url = url
@@ -57,7 +57,6 @@ class BaseScraper(ABC):
     def receive_stored_hashes(self):
         pass
 
-    #TODO: refactor this once methods are done
     def scrape(self):
         # use Config value if no parameter is passed in.
         if self.max_retries is None:

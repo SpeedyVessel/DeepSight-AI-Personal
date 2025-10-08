@@ -1,5 +1,5 @@
-from ...config import Config
-from ...base_scraper import BaseScraper
+from config import Config
+from ..base_scraper import BaseScraper
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 from datetime import datetime, timezone
@@ -14,9 +14,10 @@ class Scraper_jtwc(BaseScraper):
         
 
     def scrape_website(self) -> dict[str, str]:
-        
+        # initialize sync_playwright context manager
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
+            # instantiate our browser context.  hover to see full list of parameters I only needed user agent ymmv
             context = browser.new_context(
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36"
             )       
@@ -29,14 +30,17 @@ class Scraper_jtwc(BaseScraper):
             page = context.new_page()
 
             try:
-                 
+                # wait for the sidebar to load then go to
                 with page.expect_response("**/jtwc/rss/jtwc.rss*") as rss:
                       page.goto(self.url, wait_until="domcontentloaded")
                 _ = rss.value
 
+                # wait for the headings and content being retrieved to be populated by the sites javascript
                 page.wait_for_selector("h3:has-text('JTWC Tropical Warnings')")
                 page.wait_for_selector("#content")
-                page.wait_for_function("document.querySelector('#content') && document.querySelector('#content').innerHTML.trim().length > 0", timeout=15000)                    
+                page.wait_for_function("document.querySelector('#content') && document.querySelector('#content').innerHTML.trim().length > 0", timeout=15000)
+
+                # once content is loaded find the links by using a css selector                
                 txt_links = page.locator("#content a[href$='fix.txt']")##content a[href$='web.txt'], 
                 count = txt_links.count()
                 hrefs = []
@@ -66,7 +70,6 @@ class Scraper_jtwc(BaseScraper):
                     self.new_hashes[href] = (self.hash_scraped_data(site_json), datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"))
                     
                     #Check hash against stored hash
-                    self.logger.debug(f"Hash exists: {self.is_new_hash}")
                     if self.is_new_hash(href):
                         #pull storm name out of href
                         prefix = "https://www.metoc.navy.mil/jtwc/products/"
@@ -74,8 +77,8 @@ class Scraper_jtwc(BaseScraper):
                         middle = href
                         title = middle.removeprefix(prefix).removesuffix(suffix)
 
+                        # save json with new data
                         self.save_scraped_data(data_dict, title)
-                        print(f"New hash: {self.new_hashes[href]}")
             finally:
                 context.close()
                 browser.close()
@@ -112,15 +115,5 @@ class Scraper_jtwc(BaseScraper):
     def normalize(self, text: str) -> list[str]:
         # unify newlines and strip trailing whitespace
         return text.replace("\r\n", "\n").replace("\r", "\n").strip()
-        
     
-    #This method only for dev purposes, wil remove once functioning.      
-    def print_url_hash(self, data, base_filename="hash_data"):
-        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M")
-        txt_path = Path(Config.DATA_DIR) / f"{base_filename}.txt"
-        with open(txt_path, 'w', encoding='utf-8') as f:
-            for url, hash in data.items():
-                f.write(f"url: {url}\nhash: {hash}\n")
-            f.write(f"timestamp: {timestamp}")
-        self.logger.info(f"Hash data saved to {txt_path}")
     
