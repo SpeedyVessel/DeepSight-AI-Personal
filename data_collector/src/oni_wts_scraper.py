@@ -7,6 +7,7 @@ import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from config import Config
+from playwright.sync_api import sync_playwright 
 
 # logging setup (same as your classmate)
 logging.basicConfig(
