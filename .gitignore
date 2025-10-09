@@ -47,8 +47,7 @@ _book
 
 # Storage Volumes
 
-volumes/ollama
-volumes/open-webui
+volumes/
 maritime_data.db
 rag_sqlite_app.zip
 llm_int_nocomments
