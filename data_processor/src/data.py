@@ -94,6 +94,31 @@ def store_data(cur, new_data: dict, mgrs_converter):
     except Exception as e:
         print(f"  - DATABASE ERROR: Failed to store data: {e}")
         raise e
+    
+def query_display_data(cur):
+    print("Data is in Database")
+    try:
+        cur.execute(
+            """
+            SELECT
+                s.url,
+                cf.system_name,
+                cf.fix_time,
+                cf.mgrs_grid
+            FROM cyclone_fixes cf
+            JOIN source_hashes sh ON cf.hash_id = sh.hash_id
+            JOIN sources s ON sh.source_id = s.source_id
+            ORDER BY sh.scraped_at;
+            """)
+        results = cur.fetchall()
+
+        if not results:
+            print("No Data found in the table")
+            return
+        print(f"found {len(results)} data in the database ")
+
+    except Exception as e:
+        print(f"Error can't read query {e}")
 
 def main():
     # Main function to process the JSON manifest and update the database.
@@ -103,6 +128,7 @@ def main():
     try:
         conn = get_db_connection()
         cur = conn.cursor()
+        query_display_data(cur)
 
         # Ensure the database schema is created/updated
         with open('Tables.sql', 'r') as f:
@@ -144,6 +170,8 @@ def main():
         # Commit the entire transaction if all files processed successfully
         conn.commit()
         print("\n--- Data processing complete. ---")
+
+        query_display_data(cur)
 
     except FileNotFoundError as e:
         print(f"FATAL ERROR: A required file was not found: {e.filename}")
