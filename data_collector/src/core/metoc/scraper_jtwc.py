@@ -1,4 +1,4 @@
-from config import Config
+from src.config import Config
 from ..base_scraper import BaseScraper
 from playwright.sync_api import sync_playwright
 from pathlib import Path

@@ -1,4 +1,4 @@
-from config import Config
+from src.config import Config
 from ..base_scraper import BaseScraper
 import time
 import requests

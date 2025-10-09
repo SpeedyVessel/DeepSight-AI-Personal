@@ -14,7 +14,7 @@ class Config:
 
     SCRAPE_INTERVAL_SECONDS = int(os.getenv('SCRAPE_INTERVAL_SECONDS', 600))
     OUTPUT_FORMAT = os.getenv('OUTPUT_FORMAT', 'both')
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+    BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     DATA_DIR = os.getenv('DATA_DIR', os.path.join(BASE_DIR, 'dev_output', 'webscraper_data'))
     LOG_DIR = os.getenv('LOG_DIR', os.path.join(BASE_DIR, 'dev_output', 'webscraper_logs'))
     LOG_FILE = os.path.join(LOG_DIR, 'webscraper.log')

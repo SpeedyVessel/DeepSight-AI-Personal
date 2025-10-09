@@ -12,7 +12,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN mkdir -p /app/webdata /app/logs
 
 # Copy only source code
-COPY . .
+COPY src/ ./src/
 
 # Create non-root user for security
 RUN groupadd -r scraper && useradd -r -g scraper scraper
@@ -25,4 +25,4 @@ USER scraper
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD python -c "import requests; print('healthy')" || exit 1
 
-CMD ["python", "main.py"]
+CMD ["python", "-m", "src.main"]

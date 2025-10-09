@@ -1,1 +1,1 @@
-from .core import BaseScraper, Scraper_jtwc
+#import config, main

@@ -8,7 +8,7 @@ import sys
 import os
 from pathlib import Path
 from datetime import datetime, timezone
-from config import Config
+from src.config import Config
 from abc import ABC, abstractmethod
 from hashlib import blake2b
 from typing import Any

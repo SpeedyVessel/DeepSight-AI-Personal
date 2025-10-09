@@ -1,5 +1,4 @@
-from config import Config
-from src.core import Scraper_jtwc
+from .core.metoc import Scraper_jtwc
 
 def main():
     # Quick test of a single scraper

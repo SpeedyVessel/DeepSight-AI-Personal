@@ -36,7 +36,6 @@ services:
           target: /app/src
         - action: rebuild
           path: ./data_collector/requirements.txt
-    command: ["python", "-u", "main.py"]  # -u for unbuffered output
 
   data_processor:
     container_name: data_processor-dev
