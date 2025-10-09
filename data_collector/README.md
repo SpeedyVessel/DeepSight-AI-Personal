@@ -28,7 +28,7 @@
         - `example.env` will not contain any private data, (eg. api keys, passwords, etc), so when you execute the copy command above you may still need to add this into your `.env` file.  
 
     ### 4. Run the program
-    - in VS Code terminal `python main.py`
+    - in VS Code terminal `python scr.main.py`
 
     ### 5. Notes
     - .env file holds configuration values and should be included in .gitignore, api keys or other sensitive information goes here
