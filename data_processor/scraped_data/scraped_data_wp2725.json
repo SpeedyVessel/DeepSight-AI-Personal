@@ -1,0 +1,11 @@
+{
+  "href": "https://www.metoc.navy.mil/jtwc/products/wp2725fix.txt",
+  "timestamp": "20251005_224902",
+  "system": "TYPHOON 27W (MATMO)",
+  "fix_time": "05/2030Z",
+  "latitude": "21.93N",
+  "longitude": "108.02E",
+  "source": "FIVE/GK2A",
+  "dvorak": "N/A",
+  "imagery": "IR/EIR"
+}

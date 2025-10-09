@@ -1,0 +1,162 @@
+import psycopg2
+import os
+import json
+from dotenv import load_dotenv
+from datetime import datetime
+import mgrs
+
+def get_db_connection():
+    # Establishes and returns a database connection using .env variables.
+    load_dotenv()
+    return psycopg2.connect(
+        dbname=os.getenv("DB_NAME"), user=os.getenv("DB_USER"),
+        password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
+    )
+
+def get_or_create_source_id(cur, url):
+    # Finds a source by URL or creates it if it doesn't exist.
+    cur.execute("SELECT source_id FROM sources WHERE url = %s;", (url,))
+    result = cur.fetchone()
+    if result:
+        return result[0]
+    else:
+        cur.execute("INSERT INTO sources (url) VALUES (%s) RETURNING source_id;", (url,))
+        print(f"  - New URL detected. Created new source record.")
+        return cur.fetchone()[0]
+
+def get_latest_hash_for_source(cur, source_id):
+    # Retrieves the most recent hash for a given source_id.
+    cur.execute(
+        "SELECT content_hash FROM source_hashes WHERE source_id = %s ORDER BY scraped_at DESC LIMIT 1;",
+        (source_id,)
+    )
+    result = cur.fetchone()
+    return result[0] if result else None
+
+def parse_new_data(data_file_path: str) -> dict | None:
+    # Parses a JSON file from the given path into a dictionary.
+    try:
+        with open(data_file_path, 'r') as f:
+            data = json.load(f)
+            return data
+    except FileNotFoundError:
+        print(f"  - ERROR: Data file not found at '{data_file_path}'.")
+        return None
+    except json.JSONDecodeError:
+        print(f"  - ERROR: Could not decode JSON from file '{data_file_path}'.")
+        return None
+    except Exception as e:
+        print(f"  - ERROR: An unexpected error occurred while parsing '{data_file_path}': {e}")
+        return None
+
+def store_data(cur, new_data: dict, mgrs_converter):
+    # Stores new data from a dictionary into the database.
+    try:
+        # Extract metadata and payload from the unified dictionary
+        metadata = new_data.get('metadata', {})
+        source_id = metadata.get('source_id')
+        new_hash = metadata.get('new_hash')
+        scraped_timestamp_str = metadata.get('scraped_timestamp')
+        
+        # Insert the new hash and timestamp info into source_hashes
+        scraped_at = datetime.strptime(scraped_timestamp_str, '%Y%m%d_%H%M%S')
+        cur.execute(
+            "INSERT INTO source_hashes (source_id, content_hash, scraped_at) VALUES (%s, %s, %s) RETURNING hash_id;",
+            (source_id, new_hash, scraped_at)
+        )
+        hash_id = cur.fetchone()[0]
+        print(f"  - New hash processed. Storing new content.")
+
+        # Parse coordinates and convert to MGRS from the dictionary
+        lat_str = new_data.get('latitude', '')
+        lon_str = new_data.get('longitude', '')
+        mgrs_grid = None
+        lat, lon = None, None
+        if lat_str and lon_str:
+            lat = float(lat_str[:-1]) * (1 if 'N' in lat_str.upper() else -1)
+            lon = float(lon_str[:-1]) * (1 if 'E' in lon_str.upper() else -1)
+            mgrs_grid = mgrs_converter.toMGRS(lat, lon)
+
+        # Insert the structured data from the dictionary into the cyclone_fixes table
+        cur.execute(
+            """
+            INSERT INTO cyclone_fixes
+            (hash_id, system_name, fix_time, latitude, longitude, mgrs_grid, dvorak_t_number, imagery_source, raw_json_data)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s);
+            """,
+            (
+                hash_id, new_data.get('system'), new_data.get('fix_time'), lat, lon, mgrs_grid,
+                new_data.get('dvorak'), new_data.get('source'), json.dumps(new_data)
+            )
+        )
+        print(f"  - Successfully stored fix for system: {new_data.get('system')}")
+
+    except Exception as e:
+        print(f"  - DATABASE ERROR: Failed to store data: {e}")
+        raise e
+
+def main():
+    # Main function to process the JSON manifest and update the database.
+    manifest_path = 'hash_data.json'
+    mgrs_converter = mgrs.MGRS()
+    conn = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+
+        # Ensure the database schema is created/updated
+        with open('Tables.sql', 'r') as f:
+            cur.execute(f.read())
+        print("Database schema created/updated successfully.")
+
+        print(f"\nProcessing manifest file: '{manifest_path}'...")
+        with open(manifest_path, 'r') as f:
+            hash_data = json.load(f)
+
+        for url, (new_hash, scraped_timestamp) in hash_data.items():
+            print(f"\nChecking source: {url}")
+            
+            source_id = get_or_create_source_id(cur, url)
+            latest_db_hash = get_latest_hash_for_source(cur, source_id)
+
+            if latest_db_hash == new_hash:
+                print("  - Hash is unchanged. No action needed.")
+            else:
+                filename_from_url = url.split('/')[-1] # Gets 'wp2725fix.txt'
+                identifier = filename_from_url.replace('fix.txt', '') # Gets 'wp2725'
+                data_file_path = os.path.join("scraped_data", f"scraped_data_{identifier}.json")
+                #filename_base = url.split('/')[-1].replace('.txt', '')
+                #data_file_path = os.path.join("scraped_data", f"scraped_data_{filename_base.split('.')[0]}.json")
+                
+                # PARSE the data from the file into a dictionary
+                parsed_data = parse_new_data(data_file_path)
+
+                # STORE the data if parsing was successful
+                if parsed_data:
+                    # Augment the parsed data with the necessary metadata before storing
+                    parsed_data['metadata'] = {
+                        'source_id': source_id,
+                        'new_hash': new_hash,
+                        'scraped_timestamp': scraped_timestamp
+                    }
+                    store_data(cur, parsed_data, mgrs_converter)
+
+        # Commit the entire transaction if all files processed successfully
+        conn.commit()
+        print("\n--- Data processing complete. ---")
+
+    except FileNotFoundError as e:
+        print(f"FATAL ERROR: A required file was not found: {e.filename}")
+    except Exception as e:
+        print(f"!!! A fatal error occurred: {e}")
+        if conn:
+            # Rollback the transaction if any error occurred during the process
+            conn.rollback()
+            print("  - Transaction rolled back due to error.")
+    finally:
+        if conn:
+            conn.close()
+            print("Database connection closed.")
+
+if __name__ == "__main__":
+    main()

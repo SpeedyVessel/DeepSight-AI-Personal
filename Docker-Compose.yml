@@ -71,7 +71,7 @@ services:
       - DB_PASSWORD=${DB_PASSWORD}
       - DB_HOST=${DB_HOST}
       - DB_PORT=${DB_PORT}
-      - CSV_FILEPATH=${CSV_FILEPATH}
+      # - CSV_FILEPATH=${CSV_FILEPATH}
     # restart will change once this service is listening for events(ie api calls, rmq messages)
     restart: no
     networks:

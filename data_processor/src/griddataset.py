@@ -57,7 +57,7 @@ def query_data_by_grid(cur, grid_string):
             f"  > Temp (Avg/Max/Min): {row[7]}°F / {row[8]}°F / {row[9]}°F\n"
             f"  > Wind Speed: {row[10]} mph | Precipitation: {row[11]} in\n"
         )
-
+        
 def main():
     # Connects to the DB, resets tables, and loads weather data from the CSV.
 

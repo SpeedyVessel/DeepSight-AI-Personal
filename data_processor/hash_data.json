@@ -1,0 +1,14 @@
+{
+  "https://www.metoc.navy.mil/jtwc/products/wp2725fix.txt": [
+    "f4a284f64d1702c0b573e94b5ced8fd2334f12cc607de9333d06786ce0510b835e05b93132ffe6ee6bb8a96098681f6707970d36a32112ebeeaed99eeb7332fe",
+    "20251005_224902"
+  ],
+  "https://www.metoc.navy.mil/jtwc/products/io0225fix.txt": [
+    "d5c28af16f69cd06d4ec899549eb4f92ded714cdc50f73100a6286dcf89581903729f080342415df6cc8455b51ad93fa046981234824f74770f935582b6eaa84",
+    "20251005_224902"
+  ],
+  "https://www.metoc.navy.mil/jtwc/products/wp2825fix.txt": [
+    "676e237a9f13a79414cfd802942aeda030e22a8da29ec25bf884e6ace98065df493c05acf48576ce35ce4dbe6eaa014dd93ef70c8c1615a1f9226ef829117502",
+    "20251005_224902"
+  ]
+}
