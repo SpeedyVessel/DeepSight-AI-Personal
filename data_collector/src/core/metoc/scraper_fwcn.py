@@ -1,7 +1,7 @@
-from ...config import Config
-from ...sitescraper import SiteScraper
+from src.config import Config
+from ..base_scraper import BaseScraper
 
-class Scraper_fwcn(SiteScraper):
+class Scraper_fwcn(BaseScraper):
     def __init__(self):
         super().__init__("www.metoc.navy.mil/fwcn/products/json/tropical_wrng_data.json?")
 

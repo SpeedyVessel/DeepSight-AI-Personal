@@ -25,6 +25,7 @@ services:
       - WEB_SCRAPER_DELAY_MIN=2  # Faster for dev
       - WEB_SCRAPER_DELAY_MAX=5
       - SCRAPE_INTERVAL_SECONDS=60  # 1 minute between cycles for testing
+      - RMQ_HOST='rmq_broker-dev'
     volumes:
       - ./data_collector/dev_output/webscraper_data:/app/webdata
       - ./data_collector/dev_output/webscraper_logs:/app/logs
@@ -35,7 +36,6 @@ services:
           target: /app/src
         - action: rebuild
           path: ./data_collector/requirements.txt
-    command: ["python", "-u", "src/webscraper.py"]  # -u for unbuffered output
 
   data_processor:
     container_name: data_processor-dev
