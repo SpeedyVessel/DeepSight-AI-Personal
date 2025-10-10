@@ -7,7 +7,7 @@ def main():
     #
     #for scraper in scrapers:
     #    scraper.scrape()
-    scraper=Weather_data()
+    scraper=Scraper_jtwc()
     scraper.scrape()
 
 

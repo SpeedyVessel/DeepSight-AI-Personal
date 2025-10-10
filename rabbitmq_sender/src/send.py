@@ -1,7 +1,8 @@
 import pika
+import os
 
 connection = pika.BlockingConnection(
-    pika.ConnectionParameters(host='rmq_broker'))
+    pika.ConnectionParameters(os.getenv('RMQ_HOST')))
 channel = connection.channel()
 
 channel.queue_declare(queue='hello')

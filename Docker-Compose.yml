@@ -30,7 +30,7 @@ services:
       - app-network
 
   webscraper:
-    profiles: ["webscraper", "full"]
+    profiles: ["webscraper", "demo", "full"]
     build: 
       context: ./data_collector
       dockerfile: Dockerfile
@@ -39,7 +39,6 @@ services:
       - PYTHONUNBUFFERED=1  # Real-time logs
       - DATA_DIR=/app/webdata
       - LOG_DIR=/app/logs
-      - RMQ_HOST='rmq_broker'
     volumes:
       - webscraper_data:/app/webdata
       - webscraper_logs:/app/logs
@@ -120,16 +119,16 @@ services:
       - app-network
 
   rabbitmq_receiver:
-    profiles: ["comms", "full"] 
+    profiles: ["demo", "full"] 
     build:
       context: ./rabbitmq_receiver
       dockerfile: Dockerfile
     container_name: rabbitmq_receiver
     environment:
-      - RABBITMQ_HOST=rabbit_mq-dev
-      - RABBITMQ_PORT=5672
-      - RABBITMQ_USER=${RABBITMQ_USER:-guest}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+      - RMQ_HOST=rmq_broker
+      - RMQ_PORT=5672
+      - RMQ_USER=${RABBITMQ_USER:-guest}
+      - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
     command: ["python", "-u", "src/receive.py"]
     depends_on:
       rmq_broker:
@@ -138,16 +137,16 @@ services:
       - app-network
 
   rabbitmq_sender:
-    profiles: ["comms", "demo", "full"]
+    profiles: ["comms", "full"]
     build:
       context: ./rabbitmq_sender
       dockerfile: Dockerfile
     container_name: rabbitmq_sender
     environment:
-      - RABBITMQ_HOST=rabbit_mq-dev
-      - RABBITMQ_PORT=5672
-      - RABBITMQ_USER=${RABBITMQ_USER:-guest}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+      - RMQ_HOST=rmq_broker
+      - RMQ_PORT=5672
+      - RMQ_USER=${RABBITMQ_USER:-guest}
+      - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
     command: ["python", "-u", "src/send.py"]
     depends_on:
       rmq_broker:

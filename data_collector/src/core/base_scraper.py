@@ -55,7 +55,7 @@ class BaseScraper(ABC):
     
     #TODO: these methods will be for RMQ broker    
     def publish_site_data(self):
-        connection = pika.BlockingConnection(pika.ConnectionParameters(host='rabbit_mq-dev'))
+        connection = pika.BlockingConnection(pika.ConnectionParameters(host=Config.RMQ_HOST))
         channel = connection.channel()
 
         channel.queue_declare(queue='website_data')
@@ -66,13 +66,14 @@ class BaseScraper(ABC):
         connection.close()
 
     def publish_updated_hash(self):
+        self.logger.info(Config.RMQ_HOST)
         connection = pika.BlockingConnection(pika.ConnectionParameters(host=Config.RMQ_HOST))
         channel = connection.channel()
 
         channel.queue_declare(queue='new_hashes')
+        message_body = json.dumps(self.new_hashes)
 
-        channel.basic_publish(exchange='', routing_key='new_hashes', properties=pika.BasicProperties(content_type='application/json'))
-        body = self.new_hashes
+        channel.basic_publish(exchange='', routing_key='new_hashes', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
         print("Sent new hashes")
         connection.close()
 
