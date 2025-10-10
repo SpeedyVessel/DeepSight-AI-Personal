@@ -1,16 +1,33 @@
 #!/usr/bin/env python
 import pika, sys, os
+import time
 
 def main():
-    connection = pika.BlockingConnection(pika.ConnectionParameters(host='rmq_broker'))
+    rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
+    max_retries = 10
+    retry_delay = 3
+
+    for attempt in range(max_retries):
+        try:
+            print(f"{attempt + 1}/{max_retries}: Connecting to: {rmq_host}...")
+            connection = pika.BlockingConnection(pika.ConnectionParameters(host=rmq_host))
+            print("Connected Successfully!")
+            break
+        except pika.exceptions.AMQPConnectionError as e:
+            if attempt < max_retries - 1:
+                print(f"Connection failed: {e}. Retrying in {retry_delay}s...")
+                time.sleep(retry_delay)
+            else:
+                print("Max retries reached. Exiting.")
+                raise
     channel = connection.channel()
 
-    channel.queue_declare(queue='hello')
+    channel.queue_declare(queue='new_hashes')
 
     def callback(ch, method, properties, body):
         print(f" [x] Received {body}")
 
-    channel.basic_consume(queue='hello', on_message_callback=callback, auto_ack=True)
+    channel.basic_consume(queue='new_hashes', on_message_callback=callback, auto_ack=True)
 
     print(' [*] Waiting for messages. To exit press CTRL+C')
     channel.start_consuming()

@@ -28,7 +28,7 @@ class Config:
     os.makedirs(LOG_DIR, exist_ok=True)
 
     # RabbitMQ host
-    RMQ_HOST = 'localhost'
+    RMQ_HOST = os.getenv('RMQ_HOST', 'localhost')
 
     # HTTP identity (optional; falls back to a good default in the scraper)
     USER_AGENT = os.getenv(

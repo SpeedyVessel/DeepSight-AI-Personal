@@ -83,6 +83,7 @@ class Scraper_jtwc(BaseScraper):
                 browser.close()
 
         self.save_hash_data()
+        self.publish_updated_hash()
         return data_dict
     
     def parse_content(self, href, text) -> dict[str, str]:
