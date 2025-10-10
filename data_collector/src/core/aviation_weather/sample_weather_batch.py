@@ -4,7 +4,7 @@ import json
 import logging
 import time
 from datetime import datetime, timezone
-from ......config import Config
+from ...config import Config
 from pathlib import Path
 from typing import Dict, Any, List
 
@@ -16,15 +16,6 @@ class Weather_data(BaseScraper):
             'User-Agent': 'AU/1.0 (augustauniversity.edu, bkoseoglu@augusta.edu)', 
             'Accept': 'application/json' 
         }
-        self.locations={"Augusta, GA (US)": "KAGS"}    
-        #"Miami, FL (US)": "KMIA",      
-        #"Honolulu, HI (US)": "PHNL",  
-        #"Singapore (SG)": "WSSS",      
-        #"Rotterdam (NL)": "EHRD",      
-        #"Tokyo (JP)": "RJAA",          
-        #"Cape Town (ZA)": "FACT",      
-        
-    #this method is not needed because we're creating a dictinary inside the webscrape file
         self.locations={"Augusta, GA (US)": "KAGS"}    
         #"Miami, FL (US)": "KMIA",      
         #"Honolulu, HI (US)": "PHNL",  
@@ -80,39 +71,6 @@ class Weather_data(BaseScraper):
         self.save_hash_data()
         if self.is_new_hash(self.url):
             self.save_scraped_data(rag_document,self.locations.get("Augusta, GA (US)"))
-        return rag_document
-    
-        self.logger.info(f"print the website:{self.url}")
-    
-        self.logger.info(f"Manual Test: Processing ICAO {icao_id} ({location_name})")
-        self.logger.info(self.url)
-        metar_data = self.get_aviation_data(icao_id, data_type="metar")
-        taf_data = self.get_aviation_data(icao_id, data_type="taf")
-        if metar_data or taf_data:
-            metar_obs = metar_data[0] if metar_data else {}
-            request_id = datetime.now().strftime('%Y%m%d%H%M%S')
-            
-            rag_document = {
-                "doc_id": f"AWC_{icao_id}_BATCH",
-                "original_request_id": "BATCH_RUN",
-                "location_name": location_name,
-                "location_icao": icao_id,
-                "original_coordinates": "N/A (ICAO lookup not needed in this test)",
-                "data_source": "Aviation Weather Center (AWC)",
-                "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
-                
-                "current_conditions_summary": metar_obs.get('wx_string') or metar_obs.get('raw_text', 'No current observation available.'),
-                "visibility_and_winds": f"Visibility: {metar_obs.get('visibility_statute_mi', 'N/A')} mi. Wind: {metar_obs.get('wind_dir_degrees', 'N/A')} deg at {metar_obs.get('wind_speed_kt', 'N/A')} kt.",
-                
-                "metar_data": metar_data,
-                "taf_data": taf_data,
-            }
-        else:
-            self.logger.warning(f"Manual Test: Skipping {location_name}: No data found.")
-        self.new_hashes[self.url] = (self.hash_scraped_data(rag_document), datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"))
-        self.save_hash_data(self.hash_scraped_data(rag_document))
-        if self.is_new_hash(self.url):
-            self.save_scraped_data(rag_document,self.url)
         return rag_document
 
     def process_single_request(self, latitude: float, longitude: float, location_name: str, request_id: str) -> Dict[str, Any] | None:
