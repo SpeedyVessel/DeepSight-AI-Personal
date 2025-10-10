@@ -4,7 +4,7 @@ import json
 import logging
 import time
 from datetime import datetime, timezone
-from ...config import Config
+from ......config import Config
 from pathlib import Path
 from typing import Dict, Any, List
 
@@ -25,7 +25,18 @@ class Weather_data(BaseScraper):
         #"Cape Town (ZA)": "FACT",      
         
     #this method is not needed because we're creating a dictinary inside the webscrape file
+        self.locations={"Augusta, GA (US)": "KAGS"}    
+        #"Miami, FL (US)": "KMIA",      
+        #"Honolulu, HI (US)": "PHNL",  
+        #"Singapore (SG)": "WSSS",      
+        #"Rotterdam (NL)": "EHRD",      
+        #"Tokyo (JP)": "RJAA",          
+        #"Cape Town (ZA)": "FACT",      
+        
+    #this method is not needed because we're creating a dictinary inside the webscrape file
     def parse_content(self, compiled_documents):
+        pass     
+    
         pass     
     
     def scrape_website(self):
@@ -34,7 +45,43 @@ class Weather_data(BaseScraper):
         self.logger.info(f"--- Starting new batch cycle at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} ---")
         icao_id=self.locations.get("Augusta, GA (US)")
         location_name="Augusta, GA (US)"        
+        icao_id=self.locations.get("Augusta, GA (US)")
+        location_name="Augusta, GA (US)"        
         
+        self.logger.info(f"print the website:{self.url}")
+    
+        self.logger.info(f"Manual Test: Processing ICAO {icao_id} ({location_name})")
+        self.logger.info(self.url)
+        metar_data = self.get_aviation_data(icao_id, data_type="metar")
+        taf_data = self.get_aviation_data(icao_id, data_type="taf")
+        if metar_data or taf_data:
+            metar_obs = metar_data[0] if metar_data else {}
+            request_id = datetime.now().strftime('%Y%m%d%H%M%S')
+            
+            rag_document = {
+                "doc_id": f"AWC_{icao_id}_BATCH",
+                "original_request_id": "BATCH_RUN",
+                "location_name": location_name,
+                "location_icao": icao_id,
+                "original_coordinates": "N/A (ICAO lookup not needed in this test)",
+                "data_source": "Aviation Weather Center (AWC)",
+                "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+                
+                "current_conditions_summary": metar_obs.get('wx_string') or metar_obs.get('raw_text', 'No current observation available.'),
+                "visibility_and_winds": f"Visibility: {metar_obs.get('visibility_statute_mi', 'N/A')} mi. Wind: {metar_obs.get('wind_dir_degrees', 'N/A')} deg at {metar_obs.get('wind_speed_kt', 'N/A')} kt.",
+                
+                "metar_data": metar_data,
+                "taf_data": taf_data,
+            }
+        else:
+            self.logger.warning(f"Manual Test: Skipping {location_name}: No data found.")
+        site_data = json.dumps(rag_document, sort_keys=True, separators=(",", ":"), ensure_ascii=False)        
+        self.new_hashes[self.url] = (self.hash_scraped_data(site_data), datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"))
+        self.save_hash_data()
+        if self.is_new_hash(self.url):
+            self.save_scraped_data(rag_document,self.locations.get("Augusta, GA (US)"))
+        return rag_document
+    
         self.logger.info(f"print the website:{self.url}")
     
         self.logger.info(f"Manual Test: Processing ICAO {icao_id} ({location_name})")
@@ -102,40 +149,12 @@ class Weather_data(BaseScraper):
             return None
 
     # --- Helper Functions (Station Lookup and Data Retrieval) ---
-
-    def find_nearest_icao_station(self, latitude: float, longitude: float) -> str | None:
-        """
-        Finds the nearest ICAO station ID to the given latitude and longitude.
-        """
-        self.logger.info(f"Searching for nearest ICAO station to {latitude:.4f},{longitude:.4f}")
-        lat_min = latitude - 0.5
-        lat_max = latitude + 0.5
-        lon_min = longitude - 0.5
-        lon_max = longitude + 0.5
-        params = {
-            'format': 'json',
-            'bbox': f"{lon_min:.4f},{lat_min:.4f},{lon_max:.4f},{lat_max:.4f}",
-            'type': 'METAR'
-        }
-        
-        try:
-            response = requests.get(self.url, headers=self.AWC_HEADERS, params=params, timeout=Config.TIMEOUT)
-            response.raise_for_status()
-            stations = response.json()
-            if stations and len(stations) > 0:
-                icao_id = stations[0].get('stationId')
-                self.logger.info(f"Found nearest ICAO station: {icao_id} ({stations[0].get('name')})")
-                return icao_id
-            else:
-                self.logger.warning(f"No stations found in the bounding box.")
-                time.sleep(1) 
-        except requests.exceptions.RequestException as e:
-            time.sleep(1)
-        return None
+    
     def get_aviation_data(self, icao_id: str, data_type: str = "metar") -> List[Dict[str, Any]] | None:
         """
         Retrieves METAR (current observation) or TAF (terminal forecast) data for a single ICAO ID.        """
         
+        url = f"https://aviationweather.gov/api/data/{data_type}"
         url = f"https://aviationweather.gov/api/data/{data_type}"
         params = {
             'ids': icao_id,
@@ -145,6 +164,7 @@ class Weather_data(BaseScraper):
         }
         
         try:           
+            response = requests.get(url, headers=self.AWC_HEADERS, params=params, timeout=Config.TIMEOUT)
             response = requests.get(url, headers=self.AWC_HEADERS, params=params, timeout=Config.TIMEOUT)
             response.raise_for_status() 
             data = response.json()
@@ -158,7 +178,3 @@ class Weather_data(BaseScraper):
             self.logger.warning(f"Failed to get {data_type} data for {icao_id}: {e}")
             time.sleep(1) 
         return None
-
-
-
-    
