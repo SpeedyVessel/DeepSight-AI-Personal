@@ -12,10 +12,12 @@ class Weather_data(BaseScraper):
     def __init__(self):
         super().__init__("https://aviationweather.gov/api/data/station")
         # --- AWC API User-Agent (Required) ---
+        # defines the required HTTP headers for the Aviation Weather Center (AWC) API requests
         self.AWC_HEADERS = {
             'User-Agent': 'AU/1.0 (augustauniversity.edu, bkoseoglu@augusta.edu)', 
             'Accept': 'application/json' 
         }
+        # dictionary that stores the locations and their corresponding ICAO code
         self.locations={"Augusta, GA (US)": "KAGS"}    
         #"Miami, FL (US)": "KMIA",      
         #"Honolulu, HI (US)": "PHNL",  
@@ -33,14 +35,10 @@ class Weather_data(BaseScraper):
         
         self.logger.info(f"--- Starting new batch cycle at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} ---")
         icao_id=self.locations.get("Augusta, GA (US)")
-        location_name="Augusta, GA (US)"        
-        icao_id=self.locations.get("Augusta, GA (US)")
-        location_name="Augusta, GA (US)"        
-        
-        self.logger.info(f"print the website:{self.url}")
-    
+        location_name="Augusta, GA (US)"            
+         
         self.logger.info(f"Manual Test: Processing ICAO {icao_id} ({location_name})")
-        self.logger.info(self.url)
+        
         metar_data = self.get_aviation_data(icao_id, data_type="metar")
         taf_data = self.get_aviation_data(icao_id, data_type="taf")
         if metar_data or taf_data:
@@ -64,47 +62,19 @@ class Weather_data(BaseScraper):
             }
         else:
             self.logger.warning(f"Manual Test: Skipping {location_name}: No data found.")
-        site_data = json.dumps(rag_document, sort_keys=True, separators=(",", ":"), ensure_ascii=False)        
+
+        #using the base class to use the reterieved data in the system
+        site_data = json.dumps(rag_document, sort_keys=True, separators=(",", ":"), ensure_ascii=False) 
+        #calculate a unique hash of the JSON data. Hashing is used to determine if the weather data has changed since the last scrape.       
         self.new_hashes[self.url] = (self.hash_scraped_data(site_data), datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"))
-        self.save_hash_data()
-        if self.is_new_hash(self.url):
-            self.save_scraped_data(rag_document,self.locations.get("Augusta, GA (US)"))
-        return rag_document
+        self.save_hash_data() #for development, this will be sent to RabbitMQ eventually, saves the new hash.
 
-    def process_single_request(self, latitude: float, longitude: float, location_name: str, request_id: str) -> Dict[str, Any] | None:
-        """
-        Handles the entire flow for a single coordinate request received via RabbitMQ.
-        """
-        self.logger.info(f"Processing request {request_id}: {location_name} ({latitude}, {longitude})")
-        icao_id = self.find_nearest_icao_station(latitude, longitude)
-        if not icao_id:
-            self.logger.error(f"Cannot process request {request_id}: No nearby ICAO station found.")
-            return None
-        metar_data = self.get_aviation_data(icao_id, data_type="metar")
-        taf_data = self.get_aviation_data(icao_id, data_type="taf")
-
-        if metar_data or taf_data:
-            metar_obs = metar_data[0] if metar_data else {}
-            rag_document = {
-                "doc_id": f"AWC_{icao_id}_{request_id}",
-                "original_request_id": request_id,
-                "location_name": location_name,
-                "location_icao": icao_id,
-                "original_coordinates": f"{latitude},{longitude}",
-                "data_source": "Aviation Weather Center (AWC)",
-                "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
-                "current_conditions_summary": metar_obs.get('wx_string') or metar_obs.get('raw_text', 'No current observation available.'),
-                "visibility_and_winds": f"Visibility: {metar_obs.get('visibility_statute_mi', 'N/A')} mi. Wind: {metar_obs.get('wind_dir_degrees', 'N/A')} deg at {metar_obs.get('wind_speed_kt', 'N/A')} kt.",
-                "metar_data": metar_data,
-                "taf_data": taf_data,
-            }
-            self.logger.info(f"Request {request_id} complete. Document created for {icao_id}.")
-            return rag_document
-        else:
-            self.logger.warning(f"Could not retrieve fresh weather data for {icao_id} (Request ID: {request_id}).")
-            return None
-
+        if self.is_new_hash(self.url): #compares the value of new and old hash data
+            self.save_scraped_data(rag_document,self.locations.get("Augusta, GA (US)")) #saving hashed data
+        return rag_document 
+    
     # --- Helper Functions (Station Lookup and Data Retrieval) ---
+    #helper method that abstracts away the details of making an HTTP request to the AWC API
     
     def get_aviation_data(self, icao_id: str, data_type: str = "metar") -> List[Dict[str, Any]] | None:
         """
