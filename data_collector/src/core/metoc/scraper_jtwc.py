@@ -16,7 +16,7 @@ class Scraper_jtwc(BaseScraper):
         # initialize sync_playwright context manager
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
-            # instantiate our browser context.  hover to see full list of parameters I only needed user agent ymmv
+            # instantiate our browser context.  hover to see full list of parameters I only needed user agent, ymmv
             context = browser.new_context(
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36"
             )       
@@ -44,14 +44,14 @@ class Scraper_jtwc(BaseScraper):
                 count = txt_links.count()
                 hrefs = []
                 
-
+                # add the contents of each div to a list, seperating text from href's
                 for i in range(count):
                     a = txt_links.nth(i)
                     href = a.get_attribute("href")
                     text = a.inner_text().strip()
                     hrefs.append((text, href))
 
-                
+                # scrape each href from list
                 for text, href in hrefs:
                     #Get response from website
                     resp = context.request.get(href)
@@ -87,8 +87,10 @@ class Scraper_jtwc(BaseScraper):
     
     def parse_content(self, href, text) -> dict[str, str]:
         
+        # pattern that ignores leading and trailing whitespaces selects letters A-G followed by a '.'.
         re_list_marker = re.compile(r"^\s*([A-G])\.\s*(.*)$", re.MULTILINE)
 
+        # Dictionary using Dvorak standard A-G sections as keys, our title as values
         TITLE = { 
             "A": "system",
             "B": "fix_time",
@@ -100,9 +102,11 @@ class Scraper_jtwc(BaseScraper):
         }
 
         fields = {}
+        # add href and timestamp to dictionary
         fields["href"] = href
         fields["timestamp"] = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 
+        # add matched groups to fields
         for m in re_list_marker.finditer(text):
             fields[TITLE[m.group(1)]] = m.group(2).strip()
         

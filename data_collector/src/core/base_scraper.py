@@ -33,16 +33,20 @@ class BaseScraper(ABC):
 
     @abstractmethod
     def scrape_website(self) -> dict[str, Any]:
+        '''retrieves data from website'''
         pass
 
     @abstractmethod
     def parse_content(self) -> dict[str, Any]:
+        '''transforms data from website into a dictionary'''
         pass
     
     def hash_scraped_data(self, data: str) -> str:
+        '''Hashes a string value'''
         return blake2b(data.encode("utf-8")).hexdigest()
 
     def is_new_hash(self, href) -> bool:
+        '''Compares the new hash to old hash retrieved from db'''
         if href not in self.stored_hashes:
             return True
         new = self.new_hashes.get(href)
