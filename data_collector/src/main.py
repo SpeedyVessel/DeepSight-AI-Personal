@@ -3,10 +3,12 @@ from .core.aviation_weather import Weather_data
 
 def main():
     # Quick test of a single scraper
-    scrapers = [Scraper_jtwc(), Weather_data()]
-    
-    for scraper in scrapers:
-        scraper.scrape()
+    #scrapers = [Scraper_jtwc(), Weather_data()]
+    #
+    #for scraper in scrapers:
+    #    scraper.scrape()
+    scraper=Weather_data()
+    scraper.scrape()
 
 
 if __name__ == "__main__":

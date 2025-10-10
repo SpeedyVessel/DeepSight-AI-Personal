@@ -39,7 +39,7 @@ class BaseScraper(ABC):
     def parse_content(self) -> dict[str, Any]:
         pass
     
-    def hash_scraped_data(self, data) -> str:
+    def hash_scraped_data(self, data: str) -> str:
         return blake2b(data.encode("utf-8")).hexdigest()
 
     def is_new_hash(self, href) -> bool:
