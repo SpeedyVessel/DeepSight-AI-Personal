@@ -2,7 +2,7 @@
 import pika, sys, os
 
 def main():
-    connection = pika.BlockingConnection(pika.ConnectionParameters(host='rabbit_mq-dev'))
+    connection = pika.BlockingConnection(pika.ConnectionParameters(host='rmq_broker'))
     channel = connection.channel()
 
     channel.queue_declare(queue='hello')
