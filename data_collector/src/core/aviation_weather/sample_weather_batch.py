@@ -26,9 +26,7 @@ class Weather_data(BaseScraper):
         
     #this method is not needed because we're creating a dictinary inside the webscrape file
     def parse_content(self, compiled_documents):
-        pass     
-    
-        pass     
+        pass    
     
     def scrape_website(self):
         start_time = time.time()
@@ -113,7 +111,6 @@ class Weather_data(BaseScraper):
         Retrieves METAR (current observation) or TAF (terminal forecast) data for a single ICAO ID.        """
         
         url = f"https://aviationweather.gov/api/data/{data_type}"
-        url = f"https://aviationweather.gov/api/data/{data_type}"
         params = {
             'ids': icao_id,
             'format': 'json',
@@ -122,7 +119,6 @@ class Weather_data(BaseScraper):
         }
         
         try:           
-            response = requests.get(url, headers=self.AWC_HEADERS, params=params, timeout=Config.TIMEOUT)
             response = requests.get(url, headers=self.AWC_HEADERS, params=params, timeout=Config.TIMEOUT)
             response.raise_for_status() 
             data = response.json()
