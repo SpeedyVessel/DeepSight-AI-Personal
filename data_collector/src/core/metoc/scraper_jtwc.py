@@ -3,7 +3,6 @@ from src.config import Config
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 from datetime import datetime, timezone
-from hashlib import blake2b
 import re
 import json
 
@@ -109,8 +108,6 @@ class Scraper_jtwc(BaseScraper):
         
         return fields
         
-    def hash_scraped_data(self, data) -> str:
-        return blake2b(data.encode("utf-8")).hexdigest()
 
     def normalize(self, text: str) -> list[str]:
         # unify newlines and strip trailing whitespace
