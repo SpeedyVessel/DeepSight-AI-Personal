@@ -4,10 +4,7 @@ from dotenv import load_dotenv, find_dotenv
 # Load .env from repo root even when running from /src
 load_dotenv(find_dotenv())
 
-<<<<<<< HEAD
 load_dotenv('data_collector/.env')
-=======
->>>>>>> piracy_scraper
 class Config:
     """
     Configuration Settings for the webscraper
@@ -20,7 +17,6 @@ class Config:
     TIMEOUT = int(os.getenv('TIMEOUT_SECONDS', 10))
 
     SCRAPE_INTERVAL_SECONDS = int(os.getenv('SCRAPE_INTERVAL_SECONDS', 600))
-<<<<<<< HEAD
     OUTPUT_FORMAT = os.getenv('OUTPUT_FORMAT', 'both')
     BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     DATA_DIR = os.getenv('DATA_DIR', os.path.join(BASE_DIR, 'dev_output', 'webscraper_data'))
@@ -33,14 +29,6 @@ class Config:
 
     # RabbitMQ host
     RMQ_HOST = 'localhost'
-
-=======
-
-    # Output
-    OUTPUT_FORMAT = os.getenv('OUTPUT_FORMAT', 'both')  # 'json' | 'text' | 'both'
-    DATA_DIR = os.getenv('DATA_DIR') or 'output'
-    LOG_DIR  = os.getenv('LOG_DIR')  or 'logs'
-    LOG_FILE = os.path.join(LOG_DIR, 'webscraper.log')
 
     # HTTP identity (optional; falls back to a good default in the scraper)
     USER_AGENT = os.getenv(
@@ -58,4 +46,3 @@ class Config:
 
     # (Only used if you later download PDFs; harmless to keep)
     ONI_PDF_DIR = os.getenv('ONI_PDF_DIR', os.path.join(DATA_DIR, 'oni_pdfs'))
->>>>>>> piracy_scraper

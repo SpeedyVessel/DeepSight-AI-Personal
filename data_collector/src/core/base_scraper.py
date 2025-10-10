@@ -32,7 +32,7 @@ class BaseScraper(ABC):
         self.logger = logging.getLogger(f"scraper.{self.__class__.__name__}")
 
     @abstractmethod
-    def scrape_website(self) -> list[str]:
+    def scrape_website(self) -> dict[str, Any]:
         pass
 
     @abstractmethod
@@ -132,7 +132,7 @@ class BaseScraper(ABC):
         return result
 
     #TODO: remove these 2 save methods, only for dev printout
-    def save_scraped_data(self, web_data, href, base_filename="scraped_data"):
+    def save_scraped_data(self, web_data: dict, href: str, base_filename="scraped_data"):
         """
         Save scraped data to files in the configured format(s).
 

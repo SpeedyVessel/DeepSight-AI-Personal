@@ -1,9 +1,12 @@
 from .core.metoc import Scraper_jtwc
+from .core.aviation_weather import Weather_data
 
 def main():
     # Quick test of a single scraper
-    scraper = Scraper_jtwc()
-    result = scraper.scrape()
+    scrapers = [Scraper_jtwc(), Weather_data()]
+    
+    for scraper in scrapers:
+        scraper.scrape()
 
 
 if __name__ == "__main__":
