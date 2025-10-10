@@ -125,10 +125,13 @@ def main():
     manifest_path = 'hash_data.json'
     mgrs_converter = mgrs.MGRS()
     conn = None
+
+    processing_start_time = datetime.now()
+    print(f"Data processing started at: {processing_start_time}")
+
     try:
         conn = get_db_connection()
         cur = conn.cursor()
-        query_display_data(cur)
 
         # Ensure the database schema is created/updated
         with open('Tables.sql', 'r') as f:
@@ -146,13 +149,15 @@ def main():
             latest_db_hash = get_latest_hash_for_source(cur, source_id)
 
             if latest_db_hash == new_hash:
-                print("  - Hash is unchanged. No action needed.")
+                # prints the timestamp even if the hash is unchanged.
+                print(f"  - Hash is unchanged. Manifest timestamp is '{scraped_timestamp}'. No action needed.")
             else:
+                # This line prints the raw timestamp from the hash manifest.
+                print(f" Processing data scraped at: '{scraped_timestamp}'")
+
                 filename_from_url = url.split('/')[-1] # Gets 'wp2725fix.txt'
                 identifier = filename_from_url.replace('fix.txt', '') # Gets 'wp2725'
                 data_file_path = os.path.join("scraped_data", f"scraped_data_{identifier}.json")
-                #filename_base = url.split('/')[-1].replace('.txt', '')
-                #data_file_path = os.path.join("scraped_data", f"scraped_data_{filename_base.split('.')[0]}.json")
                 
                 # PARSE the data from the file into a dictionary
                 parsed_data = parse_new_data(data_file_path)
@@ -186,5 +191,9 @@ def main():
             conn.close()
             print("Database connection closed.")
 
+        processing_end_time = datetime.now()
+        print(f" Data processing finished at: {processing_end_time} ")
+
 if __name__ == "__main__":
     main()
+
