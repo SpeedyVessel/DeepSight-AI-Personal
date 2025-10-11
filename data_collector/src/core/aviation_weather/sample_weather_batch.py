@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Dict, Any, List
 
 class Weather_data(BaseScraper):
-    def __init__(self):
+    def __init__(self):#calls the constructor of the parent class, BaseScraper
         super().__init__("https://aviationweather.gov/api/data/station")
         # --- AWC API User-Agent (Required) ---
         # defines the required HTTP headers for the Aviation Weather Center (AWC) API requests
@@ -28,8 +28,8 @@ class Weather_data(BaseScraper):
         
     # we're creating a dictinary inside the webscrape file
     def parse_content(self, compiled_documents):
-        pass     
-    
+        pass    
+    #test function that scrapes and compiles weather data for a fixed location (Augusta, GA) into a JSON document.
     def scrape_website(self):
         start_time = time.time()
         
@@ -74,9 +74,7 @@ class Weather_data(BaseScraper):
         return rag_document 
     
     # --- Helper Functions (Station Lookup and Data Retrieval) ---
-    #helper method that abstracts away the details of making an HTTP request to the AWC API
-    #New comments 
-    
+    #this function is responsible for making the actual API calls to the AWC and handling potential errors.
     def get_aviation_data(self, icao_id: str, data_type: str = "metar") -> List[Dict[str, Any]] | None:
         """
         Retrieves METAR (current observation) or TAF (terminal forecast) data for a single ICAO ID.        """
