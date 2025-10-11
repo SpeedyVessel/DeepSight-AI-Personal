@@ -21,4 +21,4 @@ COPY . .
 RUN mkdir -p /app/data
 
 # Default command
-CMD ["python", "rag_from_db_app.py"]
+CMD ["python", "RAG_with_milvus.py"]

@@ -3,4 +3,5 @@ langchain-community
 langchain-core
 langchain-text-splitters
 faiss-cpu
-
+pandas
+pymilvus
