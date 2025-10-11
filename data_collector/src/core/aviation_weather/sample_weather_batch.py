@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Dict, Any, List
 
 class Weather_data(BaseScraper):
-    def __init__(self):
+    def __init__(self):#calls the constructor of the parent class, BaseScraper
         super().__init__("https://aviationweather.gov/api/data/station")
         # --- AWC API User-Agent (Required) ---
         self.AWC_HEADERS = {
@@ -27,7 +27,7 @@ class Weather_data(BaseScraper):
     #this method is not needed because we're creating a dictinary inside the webscrape file
     def parse_content(self, compiled_documents):
         pass    
-    
+    #test function that scrapes and compiles weather data for a fixed location (Augusta, GA) into a JSON document.
     def scrape_website(self):
         start_time = time.time()
         
@@ -70,7 +70,7 @@ class Weather_data(BaseScraper):
         if self.is_new_hash(self.url):
             self.save_scraped_data(rag_document,self.locations.get("Augusta, GA (US)"))
         return rag_document
-
+    #takes geographic coordinates, finds the closest airport's ICAO code, and then fetches the METAR and TAF data for that location. The data is then packaged into a rag_document with metadata 
     def process_single_request(self, latitude: float, longitude: float, location_name: str, request_id: str) -> Dict[str, Any] | None:
         """
         Handles the entire flow for a single coordinate request received via RabbitMQ.
@@ -105,7 +105,7 @@ class Weather_data(BaseScraper):
             return None
 
     # --- Helper Functions (Station Lookup and Data Retrieval) ---
-    
+    #this function is responsible for making the actual API calls to the AWC and handling potential errors.
     def get_aviation_data(self, icao_id: str, data_type: str = "metar") -> List[Dict[str, Any]] | None:
         """
         Retrieves METAR (current observation) or TAF (terminal forecast) data for a single ICAO ID.        """
