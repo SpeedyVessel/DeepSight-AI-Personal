@@ -21,13 +21,18 @@ def main():
                 print("Max retries reached. Exiting.")
                 raise
     channel = connection.channel()
-
+    
     channel.queue_declare(queue='new_hashes')
+    channel.queue_declare(queue='website_data')
 
     def callback(ch, method, properties, body):
-        print(f" [x] Received {body}")
+        if method.routing_key == 'new_hashes':
+            print(f" [x] Received New Hashes: {body}")
+        if method.routing_key == 'website_data':
+            print(f" [x] Received Website Data: {body}")
 
     channel.basic_consume(queue='new_hashes', on_message_callback=callback, auto_ack=True)
+    channel.basic_consume(queue='website_data', on_message_callback=callback, auto_ack=True)
 
     print(' [*] Waiting for messages. To exit press CTRL+C')
     channel.start_consuming()

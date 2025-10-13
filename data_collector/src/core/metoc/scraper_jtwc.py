@@ -78,11 +78,14 @@ class Scraper_jtwc(BaseScraper):
 
                         # save json with new data
                         self.save_scraped_data(data_dict, title)
+                        self.logger.info("Publishing site data to rmq")
+                        self.publish_site_data(data_dict)
             finally:
                 context.close()
                 browser.close()
 
         self.save_hash_data()
+        self.logger.info("Publishing new hash to rmq")
         self.publish_updated_hash()
         return data_dict
     
