@@ -1,3 +1,11 @@
+
+# 1. CONSUMER MODE (default or 'consume'):
+   # - Runs as a long-running service, listening to multiple RabbitMQ queues.
+   # - It consumes data from scrapers, receives requests from the UI, sends prompts to the RAG/LLM, and consumes summaries back from the RAG/LLM.
+
+# 2. SENDER MODE ('send'):
+   # - Runs once as a test utility to send sample messages to all queues.
+
 import psycopg2
 import os
 import sys
@@ -8,6 +16,7 @@ from dotenv import load_dotenv
 from datetime import datetime
 import mgrs
 
+# Database & Helper Functions
 def get_db_connection():
     load_dotenv()
     max_retries = 10
@@ -20,6 +29,7 @@ def get_db_connection():
                 password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST", "postgres"), port=os.getenv("DB_PORT")
             )
             print("Database connection successful.")
+            conn.autocommit = True # Important for handling transactions across different message types
             return conn
         except psycopg2.OperationalError as e:
             if attempt < max_retries - 1:
@@ -49,136 +59,207 @@ def get_mgrs_from_latlon(lat, lon, converter):
         try:
             return converter.toMGRS(lat, lon)
         except Exception:
-            return None # Handle potential conversion errors
+            return None
     return None
 
-# --- Parse and Store Functions ---
+# SENDER (PRODUCER) LOGIC 
+def send_message(channel, queue_name, message_body):
+    # Helper function to send a persistent message to a specified queue.
+    channel.basic_publish(
+        exchange='',
+        routing_key=queue_name,
+        body=json.dumps(message_body),
+        properties=pika.BasicProperties(delivery_mode=2) # Make message persistent
+    )
+    print(f" [x] Sent message to queue '{queue_name}'")
+
+def run_sender_test(rmq_host):
+    # Connects to RabbitMQ and sends one of each type of message for testing.
+    print(" Running in Sender Mode ")
+    connection = pika.BlockingConnection(pika.ConnectionParameters(host=rmq_host))
+    channel = connection.channel()
+
+    # Simulate Web Scrapers sending different data types
+    print("\n--- Simulating Web Scrapers ---")
+    storm_message = {
+        "href": "https://www.metoc.navy.mil/jtwc/products/wp2825fix.txt", "hash": f"storm_{int(time.time())}",
+        "timestamp": datetime.now().strftime('%Y%m%d_%H%M%S'), "data_type": "storm",
+        "data": { "system": "TEST TYPHOON", "latitude": "15.1N", "longitude": "130.5E", "air_pressure_mb": 925 }
+    }
+    send_message(channel, 'storm_data_queue', storm_message)
+    time.sleep(1)
+
+    weather_message = {
+        "href": "https://weather.example.com/data/point_xyz.json", "hash": f"weather_{int(time.time())}",
+        "timestamp": datetime.now().strftime('%Y%m%d_%H%M%S'), "data_type": "weather",
+        "data": { "latitude": 34.05, "longitude": -118.24, "temperature_celsius": 22.5, "wind_speed_kph": 12.0, "wind_direction_degrees": 270 }
+    }
+    send_message(channel, 'weather_data_queue', weather_message)
+    time.sleep(1)
+
+    piracy_message = {
+        "href": "https://piracy.example.com/report/456", "hash": f"piracy_{int(time.time())}",
+        "timestamp": datetime.now().strftime('%Y%m%d_%H%M%S'), "data_type": "piracy",
+        "data": { "latitude": 5.5, "longitude": 45.6, "incident_time": datetime.now().isoformat(), "vessel_type": "Cargo Ship", "description": "Suspicious skiff reported in the area." }
+    }
+    send_message(channel, 'piracy_data_queue', piracy_message)
+    time.sleep(1)
+
+    # Simulate UI sending a request for an LLM summary
+    print("\n Simulating UI Request ")
+    ui_request = {"grid_coordinate": "17R NM 12345 67890", "user_id": "test_user"}
+    send_message(channel, 'ui_request_queue', ui_request)
+
+    # Simulate the RAG/LLM sending a summary back
+    print("\n Simulating RAG/LLM Response ")
+    llm_summary = {
+        "data_type": "llm_summary",
+        "data": { "mgrs_grid": "17R NM 12345 67890", "summary_text": "This is a test summary from the LLM for the requested grid." }
+    }
+    send_message(channel, 'llm_summary_queue', llm_summary)
+
+    connection.close()
+    print("\n[+] All test messages sent.")
+
+# CONSUMER LOGIC 
 def parse_message_data(body: bytes) -> dict | None:
-    # Parses a JSON file from the given path into a dictionary.
+    # Parses the JSON string from a RabbitMQ message body into a Python dictionary.
     try:
         return json.loads(body)
     except json.JSONDecodeError:
-        print("  - ERROR: Could not decode JSON from message body.")
+        print(" ERROR: Could not decode JSON from message body.")
         return None
 
 def store_data(cur, hash_id, message_data: dict, mgrs_converter):
-    # Stores new data from a dictionary into the database.
+    # Acts as a router to save data to the correct table based on 'data_type'.
     data_type = message_data.get('data_type')
     data_payload = message_data.get('data', {})
-    sql_statement = None
-    sql_params = None
-
+    
     if data_type == 'storm':
         lat_str = data_payload.get('latitude', '0N')
         lon_str = data_payload.get('longitude', '0E')
         lat = float(lat_str[:-1]) * (1 if 'N' in lat_str.upper() else -1)
         lon = float(lon_str[:-1]) * (1 if 'E' in lon_str.upper() else -1)
-        sql_statement = "INSERT INTO storm_reports (hash_id, system_name, fix_time, latitude, longitude, mgrs_grid, air_pressure_mb, raw_json_data) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);"
-        sql_params = (hash_id, data_payload.get('system'), data_payload.get('fix_time'), lat, lon, get_mgrs_from_latlon(lat, lon, mgrs_converter), data_payload.get('air_pressure_mb'), json.dumps(data_payload))
+        sql = "INSERT INTO storm_reports (hash_id, system_name, latitude, longitude, mgrs_grid, air_pressure_mb) VALUES (%s, %s, %s, %s, %s, %s);"
+        params = (hash_id, data_payload.get('system'), lat, lon, get_mgrs_from_latlon(lat, lon, mgrs_converter), data_payload.get('air_pressure_mb'))
         print(f"  - Storing storm report for: {data_payload.get('system')}")
+        cur.execute(sql, params)
+        return True
+   
+    # Logic to handle 'weather' data type
     elif data_type == 'weather':
         lat = data_payload.get('latitude')
         lon = data_payload.get('longitude')
-        sql_statement = "INSERT INTO weather_readings (hash_id, latitude, longitude, mgrs_grid, temperature_celsius, wind_speed_kph, wind_direction_degrees, raw_json_data) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);"
-        sql_params = (hash_id, lat, lon, get_mgrs_from_latlon(lat, lon, mgrs_converter), data_payload.get('temperature_celsius'), data_payload.get('wind_speed_kph'), data_payload.get('wind_direction_degrees'), json.dumps(data_payload))
+        sql = "INSERT INTO weather_readings (hash_id, latitude, longitude, mgrs_grid, temperature_celsius, wind_speed_kph, wind_direction_degrees) VALUES (%s, %s, %s, %s, %s, %s, %s);"
+        params = (hash_id, lat, lon, get_mgrs_from_latlon(lat, lon, mgrs_converter), data_payload.get('temperature_celsius'), data_payload.get('wind_speed_kph'), data_payload.get('wind_direction_degrees'))
         print(f"  - Storing weather reading for location: {lat}, {lon}")
+        cur.execute(sql, params)
+        return True
+
+    # Logic to handle 'piracy' data type
     elif data_type == 'piracy':
         lat = data_payload.get('latitude')
         lon = data_payload.get('longitude')
-        sql_statement = "INSERT INTO piracy_incidents (hash_id, incident_time, latitude, longitude, mgrs_grid, vessel_type, incident_description, raw_json_data) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);"
-        sql_params = (hash_id, data_payload.get('incident_time'), lat, lon, get_mgrs_from_latlon(lat, lon, mgrs_converter), data_payload.get('vessel_type'), data_payload.get('description'), json.dumps(data_payload))
+        sql = "INSERT INTO piracy_incidents (hash_id, incident_time, latitude, longitude, mgrs_grid, vessel_type, incident_description) VALUES (%s, %s, %s, %s, %s, %s, %s);"
+        params = (hash_id, data_payload.get('incident_time'), lat, lon, get_mgrs_from_latlon(lat, lon, mgrs_converter), data_payload.get('vessel_type'), data_payload.get('description'))
         print(f"  - Storing piracy incident.")
-    if sql_statement and sql_params:
-        cur.execute(sql_statement, sql_params)
+        cur.execute(sql, params)
         return True
+
+    elif data_type == 'llm_summary':
+        sql = "INSERT INTO llm_summaries (mgrs_grid, summary_text) VALUES (%s, %s);"
+        params = (data_payload.get('mgrs_grid'), data_payload.get('summary_text'))
+        print(f"  - Storing LLM summary for grid: {data_payload.get('mgrs_grid')}")
+        cur.execute(sql, params)
+        return True
+    
     else:
-        print(f"  - ERROR: Unknown data_type '{data_type}'. Cannot store data.")
+        print(f"ERROR: Unknown data_type '{data_type}'. Cannot store data.")
         return False
 
-# RabbitMQ Consumer Main Logic
-def main():
-    conn = get_db_connection()
+def start_consumer(db_conn, rmq_host):
+    # Connects to RabbitMQ and starts the consumer listening loop.
+    print(" Running in Consumer Mode ")
     mgrs_converter = mgrs.MGRS()
-    
-    rmq_host = os.getenv('RMQ_HOST', 'rabbitmq')
-    max_retries = 10
-    retry_delay = 5
-    connection = None
-    for attempt in range(max_retries):
-        try:
-            print(f"Attempt {attempt + 1}/{max_retries}: Connecting to RabbitMQ at '{rmq_host}'...")
-            connection = pika.BlockingConnection(pika.ConnectionParameters(host=rmq_host))
-            print("RabbitMQ connection successful.")
-            break
-        except pika.exceptions.AMQPConnectionError as e:
-            if attempt < max_retries - 1:
-                print(f"Connection failed: {e}. Retrying in {retry_delay}s...")
-                time.sleep(retry_delay)
-            else:
-                print("Max retries reached for RabbitMQ. Exiting.")
-                raise
-
+    connection = pika.BlockingConnection(pika.ConnectionParameters(host=rmq_host))
     channel = connection.channel()
     
-    queues = ['storm_data_queue', 'weather_data_queue', 'piracy_data_queue', 'llm_summary_queue']
-    for queue_name in queues:
-        channel.queue_declare(queue=queue_name, durable=True)
-        print(f" [*] Declared queue: {queue_name}")
+    # Declare all queues this script will interact with
+    queues_to_listen = ['storm_data_queue', 'weather_data_queue', 'piracy_data_queue', 'llm_summary_queue', 'ui_request_queue']
+    queues_to_send_to = ['prompt_to_rag_queue']
+    for q_name in queues_to_listen + queues_to_send_to:
+        channel.queue_declare(queue=q_name, durable=True)
+        print(f" [*] Declared queue: {q_name}")
 
     def callback(ch, method, properties, body):
-        print(f"\n[x] Received message from queue: '{method.routing_key}'")
+        queue_name = method.routing_key
+        print(f"\n[x] Received message from queue: '{queue_name}'")
         try:
-            # PARSE the message
             message_data = parse_message_data(body)
             if not message_data:
-                ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False) # Reject bad message
+                ch.basic_ack(delivery_tag=method.delivery_tag)
                 return
 
-            with conn.cursor() as cur:
-                hash_id = None
-                url = message_data.get('href')
-                new_hash = message_data.get('hash')
+            with db_conn.cursor() as cur:
+                # Handle Incoming Data from Scrapers or LLM 
+                if queue_name in ['storm_data_queue', 'weather_data_queue', 'piracy_data_queue', 'llm_summary_queue']:
+                    hash_id = None
+                    # If it's from a scraper, it will have a hash
+                    if message_data.get('hash'):
+                        url = message_data.get('href')
+                        new_hash = message_data.get('hash')
+                        source_id = get_or_create_source_id(cur, url)
+                        latest_db_hash = get_latest_hash_for_source(cur, source_id)
+                        if latest_db_hash == new_hash:
+                            print("  - Hash is unchanged. Data already processed.")
+                            ch.basic_ack(delivery_tag=method.delivery_tag)
+                            return
+                        scraped_at = datetime.strptime(message_data.get('timestamp'), '%Y%m%d_%H%M%S')
+                        cur.execute("INSERT INTO source_hashes (source_id, content_hash, scraped_at) VALUES (%s, %s, %s) RETURNING hash_id;", (source_id, new_hash, scraped_at))
+                        hash_id = cur.fetchone()[0]
+                    
+                    store_data(cur, hash_id, message_data, mgrs_converter)
 
-                # CHECK HASH (if data is from a web scraper)
-                if url and new_hash:
-                    source_id = get_or_create_source_id(cur, url)
-                    latest_db_hash = get_latest_hash_for_source(cur, source_id)
-                    if latest_db_hash == new_hash:
-                        print("  - Hash is unchanged. Data already processed.")
-                        ch.basic_ack(delivery_tag=method.delivery_tag)
-                        return
-
-                    scraped_timestamp_str = message_data.get('timestamp')
-                    scraped_at = datetime.strptime(scraped_timestamp_str, '%Y%m%d_%H%M%S')
-                    cur.execute("INSERT INTO source_hashes (source_id, content_hash, scraped_at) VALUES (%s, %s, %s) RETURNING hash_id;", (source_id, new_hash, scraped_at))
-                    hash_id = cur.fetchone()[0]
-
-                # STORE the data
-                if store_data(cur, hash_id, message_data, mgrs_converter):
-                    conn.commit()
-                    ch.basic_ack(delivery_tag=method.delivery_tag)
-                    print("[x] Done. Message acknowledged.")
-                else:
-                    conn.rollback()
-                    ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+                # Handle Incoming Request from UI
+                elif queue_name == 'ui_request_queue':
+                    grid = message_data.get('grid_coordinate')
+                    print(f"  - Received request from UI for grid: {grid}")
+                    # Turn around and send a message TO the RAG/LLM
+                    prompt_message = {'grid_coordinate': grid}
+                    send_message(channel, 'prompt_to_rag_queue', prompt_message)
+            
+            ch.basic_ack(delivery_tag=method.delivery_tag)
+            print("[x] Done. Message acknowledged.")
         except Exception as e:
-            print(f"!!! FATAL ERROR processing message: {e}")
-            conn.rollback()
+            print(f" ERROR processing message: {e}")
             ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
 
-    for queue_name in queues:
+    for queue_name in queues_to_listen:
         channel.basic_consume(queue=queue_name, on_message_callback=callback)
 
     print('\n [*] Waiting for messages. To exit press CTRL+C')
     channel.start_consuming()
 
-if __name__ == '__main__':
+# Main Function
+def main():
+    rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
+    
+    if len(sys.argv) > 1 and sys.argv[1].lower() == 'send':
+        run_sender_test(rmq_host)
+        return
+
+    db_conn = None
     try:
-        main()
+        db_conn = get_db_connection()
+        start_consumer(db_conn, rmq_host)
     except KeyboardInterrupt:
         print('\nInterrupted by user.')
-        try:
-            sys.exit(0)
-        except SystemExit:
-            os._exit(0)
+    except Exception as e:
+        print(f"Error occurred in main: {e}")
+    finally:
+        if db_conn:
+            db_conn.close()
+            print("Database connection closed.")
 
+if __name__ == '__main__':
+    main()

@@ -57,7 +57,7 @@ services:
         max-file: "3"
 
   data_processor:
-    profiles: ["db", "full"]
+    profiles: ["db", "full", "uidb"]
     build: 
       context: ./data_processor
       dockerfile: Dockerfile
@@ -82,7 +82,7 @@ services:
 #======================================================================
 
   postgres:
-    profiles: ["db", "full"]
+    profiles: ["db", "full", "uidb"]
     image: postgres:15
     container_name: postgres_db
     environment:
@@ -101,7 +101,7 @@ services:
       - app-network
 
   rmq_broker:
-    profiles: ["comms", "demo", "full"]
+    profiles: ["comms", "demo", "full", "uidb"]
     image: rabbitmq:3-management
     container_name: rabbit_mq
     environment:
@@ -119,7 +119,7 @@ services:
       - app-network
 
   rabbitmq_receiver:
-    profiles: ["demo", "full"] 
+    profiles: ["demo", "full", "uidb"] 
     build:
       context: ./rabbitmq_receiver
       dockerfile: Dockerfile

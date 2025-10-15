@@ -52,3 +52,13 @@ vessel_type VARCHAR(255),
 incident_description TEXT,
 raw_json_data JSONB
 );
+
+-- To store the generated summaries from the LLM
+CREATE TABLE IF NOT EXISTS llm_summaries (
+summary_id SERIAL PRIMARY KEY,
+-- hash_id can be NULL here because a summary might be generated from multiple sources, not just one file.
+hash_id INT REFERENCES source_hashes(hash_id) ON DELETE SET NULL,
+mgrs_grid VARCHAR(50),
+summary_text TEXT,
+created_at TIMESTAMPTZ DEFAULT NOW()
+);
