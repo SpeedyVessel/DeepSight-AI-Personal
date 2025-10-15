@@ -24,7 +24,7 @@ def publish_ui_job(payload: dict):
     """Publish JSON to the ui_jobs queue (no envs, no durability flags)."""
     conn = pika.BlockingConnection(pika.ConnectionParameters(RMQ_HOST))
     ch = conn.channel()
-    ch.queue_declare(queue=UI_JOBS_QUEUE)  # match teammate's receive.py (non-durable)
+    ch.queue_declare(queue=UI_JOBS_QUEUE) 
     ch.basic_publish(
         exchange="",
         routing_key=UI_JOBS_QUEUE,
