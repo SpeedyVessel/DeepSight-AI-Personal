@@ -40,6 +40,7 @@ def get_db_connection():
                 raise
 
 def get_or_create_source_id(cur, url):
+    # Finds a source by URL or creates it if it doesn't exist.
     cur.execute("SELECT source_id FROM sources WHERE url = %s;", (url,))
     result = cur.fetchone()
     if result:
@@ -50,6 +51,7 @@ def get_or_create_source_id(cur, url):
         return cur.fetchone()[0]
 
 def get_latest_hash_for_source(cur, source_id):
+    # Retrieves the most recent hash for a given source_id.
     cur.execute("SELECT content_hash FROM source_hashes WHERE source_id = %s ORDER BY scraped_at DESC LIMIT 1;", (source_id,))
     result = cur.fetchone()
     return result[0] if result else None
@@ -80,7 +82,7 @@ def run_sender_test(rmq_host):
     channel = connection.channel()
 
     # Simulate Web Scrapers sending different data types
-    print("\n--- Simulating Web Scrapers ---")
+    print("\n Simulating Web Scrapers ")
     storm_message = {
         "href": "https://www.metoc.navy.mil/jtwc/products/wp2825fix.txt", "hash": f"storm_{int(time.time())}",
         "timestamp": datetime.now().strftime('%Y%m%d_%H%M%S'), "data_type": "storm",
