@@ -3,11 +3,16 @@ services:
 # APPLICATION CORE SERVICES  
 #======================================================================
   api_server:
-    profiles: ["ui", "full"]
+    profiles: ["ui", "full","uidb"]
     build:
       context: ./fastapi_server
       dockerfile: Dockerfile
     container_name: fastapi_server
+    environment:
+      - RMQ_HOST=rmq_broker
+      - RMQ_PORT=5672
+      - RMQ_USER=${RABBITMQ_USER:-guest}
+      - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
     ports:
       - "8000:8000"
     restart: unless-stopped
@@ -15,7 +20,7 @@ services:
       - app-network
 
   frontend:
-    profiles: ["ui", "full"]
+    profiles: ["ui", "full", "uidb"]
     build:
       context: ./react_ui
       dockerfile: Dockerfile
@@ -57,7 +62,7 @@ services:
         max-file: "3"
 
   data_processor:
-    profiles: ["db", "full"]
+    profiles: ["db", "full",]
     build: 
       context: ./data_processor
       dockerfile: Dockerfile
@@ -82,7 +87,7 @@ services:
 #======================================================================
 
   postgres:
-    profiles: ["db", "full"]
+    profiles: ["db", "full",]
     image: postgres:15
     container_name: postgres_db
     environment:
@@ -101,7 +106,7 @@ services:
       - app-network
 
   rmq_broker:
-    profiles: ["comms", "demo", "full"]
+    profiles: ["comms", "demo", "full", "uidb"]
     image: rabbitmq:3-management
     container_name: rabbit_mq
     environment:
@@ -119,7 +124,7 @@ services:
       - app-network
 
   rabbitmq_receiver:
-    profiles: ["demo", "full"] 
+    profiles: ["demo", "full", "uidb"] 
     build:
       context: ./rabbitmq_receiver
       dockerfile: Dockerfile
