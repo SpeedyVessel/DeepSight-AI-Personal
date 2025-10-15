@@ -1,31 +1,54 @@
--- DROP TABLE IF EXISTS cyclone_fixes;
--- DROP TABLE IF EXISTS source_hashes;
--- DROP TABLE IF EXISTS sources;
-
+-- Table to store the unique URLs of data sources.
 CREATE TABLE IF NOT EXISTS sources (
-    source_id SERIAL PRIMARY KEY,
-    url VARCHAR(512) UNIQUE NOT NULL,
-    first_seen_at TIMESTAMPTZ DEFAULT NOW()
+source_id SERIAL PRIMARY KEY,
+url VARCHAR(512) UNIQUE NOT NULL,
+first_seen_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS source_hashes (
-    hash_id SERIAL PRIMARY KEY,
-    source_id INT REFERENCES sources(source_id) ON DELETE CASCADE,
-    content_hash VARCHAR(256) NOT NULL,
-    scraped_at TIMESTAMPTZ NOT NULL, -- Timestamp from the manifest file
-    processed_at TIMESTAMPTZ DEFAULT NOW(), -- Timestamp from when this script runs
-    UNIQUE(source_id, content_hash) -- Ensure we don't store the same hash twice for the same source
+hash_id SERIAL PRIMARY KEY,
+source_id INT REFERENCES sources(source_id) ON DELETE CASCADE,
+content_hash VARCHAR(256) NOT NULL,
+scraped_at TIMESTAMPTZ NOT NULL,
+processed_at TIMESTAMPTZ DEFAULT NOW(),
+UNIQUE(source_id, content_hash) -- Prevents storing the exact same file version twice.
 );
 
-CREATE TABLE IF NOT EXISTS cyclone_fixes (
-    fix_id SERIAL PRIMARY KEY,
-    hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE, -- Links to a specific version of a file
-    system_name VARCHAR(255),
-    fix_time VARCHAR(50),
-    latitude DECIMAL(9, 6),
-    longitude DECIMAL(9, 6),
-    mgrs_grid VARCHAR(50),
-    dvorak_t_number VARCHAR(50),
-    imagery_source VARCHAR(100),
-    raw_json_data JSONB -- Store the original JSON for future-proofing
+-- Table for storm reports
+CREATE TABLE IF NOT EXISTS storm_reports (
+report_id SERIAL PRIMARY KEY,
+hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
+system_name VARCHAR(255),
+fix_time VARCHAR(50),
+latitude DECIMAL(9, 6),
+longitude DECIMAL(9, 6),
+mgrs_grid VARCHAR(50),
+air_pressure_mb INT, 
+raw_json_data JSONB
+);
+
+-- Table for weather readings 
+CREATE TABLE IF NOT EXISTS weather_readings (
+reading_id SERIAL PRIMARY KEY,
+hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
+latitude DECIMAL(9, 6),
+longitude DECIMAL(9, 6),
+mgrs_grid VARCHAR(50),
+temperature_celsius DECIMAL(5, 2),
+wind_speed_kph DECIMAL(5, 2),
+wind_direction_degrees INT,
+raw_json_data JSONB
+);
+
+-- Table for maritime piracy incidents.
+CREATE TABLE IF NOT EXISTS piracy_incidents (
+incident_id SERIAL PRIMARY KEY,
+hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
+incident_time TIMESTAMPTZ,
+latitude DECIMAL(9, 6),
+longitude DECIMAL(9, 6),
+mgrs_grid VARCHAR(50),
+vessel_type VARCHAR(255),
+incident_description TEXT,
+raw_json_data JSONB
 );
