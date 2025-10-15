@@ -54,15 +54,15 @@ class BaseScraper(ABC):
         return new[0] != old[0] 
     
     #TODO: these methods will be for RMQ broker    
-    def publish_site_data(self):
+    def publish_site_data(self, site_data: dict[str, Any]):
         connection = pika.BlockingConnection(pika.ConnectionParameters(host=Config.RMQ_HOST))
         channel = connection.channel()
 
         channel.queue_declare(queue='website_data')
+        message_body = json.dumps(site_data)
 
-        channel.basic_publish(exchange='', routing_key='new_hashes', properties=pika.BasicProperties(content_type='application/json'))
-        body = self.new_hashes
-        print("Sent new hashes")
+        channel.basic_publish(exchange='', routing_key='website_data', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
+        print("Sent website_data")
         connection.close()
 
     def publish_updated_hash(self):
