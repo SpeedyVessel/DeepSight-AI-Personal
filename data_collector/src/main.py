@@ -1,5 +1,7 @@
 from .core.metoc import Scraper_jtwc
 from .core.aviation_weather import Weather_data
+from .core.oni.oni_wts_scraper import Scraper_ONI_WTS
+
 
 def main():
     # Quick test of a single scraper
@@ -7,7 +9,7 @@ def main():
     #
     #for scraper in scrapers:
     #    scraper.scrape()
-    scraper=Scraper_jtwc()
+    scraper= Scraper_ONI_WTS()
     scraper.scrape()
 
 
