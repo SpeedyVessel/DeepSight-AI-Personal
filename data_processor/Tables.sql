@@ -15,7 +15,7 @@ UNIQUE(source_id, content_hash) -- Prevents storing the exact same file version 
 );
 
 -- Table for storm reports
-CREATE TABLE IF NOT EXISTS storm_reports (
+CREATE TABLE IF NOT EXISTS cyclone_fixes (
 report_id SERIAL PRIMARY KEY,
 hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
 system_name VARCHAR(255),
@@ -40,6 +40,7 @@ wind_direction_degrees INT,
 raw_json_data JSONB
 );
 
+/*
 -- Table for maritime piracy incidents.
 CREATE TABLE IF NOT EXISTS piracy_incidents (
 incident_id SERIAL PRIMARY KEY,
@@ -62,3 +63,4 @@ mgrs_grid VARCHAR(50),
 summary_text TEXT,
 created_at TIMESTAMPTZ DEFAULT NOW()
 );
+*/

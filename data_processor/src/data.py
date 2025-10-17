@@ -4,6 +4,7 @@ import json
 from dotenv import load_dotenv
 from datetime import datetime
 import mgrs
+import pika
 
 def get_db_connection():
     # Establishes and returns a database connection using .env variables.
@@ -120,11 +121,31 @@ def query_display_data(cur):
     except Exception as e:
         print(f"Error can't read query {e}")
 
+#TODO: Write receiver code according to receive.py
+
+#dummy sender code
+
+def publish_my_damn_data(data_dictionary: dict): #dictionary in ()
+        #def publish_my_damn_data(data_dictionary: dict)
+        connection = pika.BlockingConnection(pika.ConnectionParameters(host=os.getenv("RMQ_HOST")))
+        channel = connection.channel()
+        #my_damn_data = "Data...Damn" # json dumps
+
+        channel.queue_declare(queue='my_damn_data')
+        message_body = json.dumps(data_dictionary)
+        #message_body = json.dumps(my_damn_data)
+
+        channel.basic_publish(exchange='', routing_key='my_damn_data', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
+        print("Sent my_damn_data")
+        connection.close()
+
 def main():
     # Main function to process the JSON manifest and update the database.
     manifest_path = 'hash_data.json'
     mgrs_converter = mgrs.MGRS()
     conn = None
+
+    #publish_my_damn_data()
 
     processing_start_time = datetime.now()
     print(f"Data processing started at: {processing_start_time}")
@@ -144,6 +165,15 @@ def main():
 
         for url, (new_hash, scraped_timestamp) in hash_data.items():
             print(f"\nChecking source: {url}")
+
+            # --- CHANGE #2: CALLING THE SENDER FUNCTION ---
+            # This dictionary holds the data for the current item in the loop
+            message_to_send = {
+                "url": url,
+                "new_hash": new_hash,
+                "scraped_timestamp": scraped_timestamp
+            }
+            publish_my_damn_data(message_to_send)
             
             source_id = get_or_create_source_id(cur, url)
             latest_db_hash = get_latest_hash_for_source(cur, source_id)

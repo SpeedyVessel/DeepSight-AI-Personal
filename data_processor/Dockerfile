@@ -20,12 +20,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY src/ ./src/
 COPY Tables.sql .
 # COPY sampledata.csv . 
-# COPY hash_data.json .                
-# COPY scraped_data/ ./scraped_data/
+COPY hash_data.json .                
+COPY scraped_data/ ./scraped_data/
 
 RUN chown -R processor:processor /app
 
 # Switch to non-root user
 USER processor
 
-CMD ["python", "src/consumer.py"]
+CMD ["python", "src/data.py"]
