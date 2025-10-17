@@ -1,200 +1,183 @@
-import requests
-from bs4 import BeautifulSoup
-import time
-import random
-import json
-import logging
+from ..base_scraper import BaseScraper
+from src.config import Config
+from playwright.sync_api import sync_playwright
 from datetime import datetime, timezone
+from urllib.parse import urlparse, unquote
 from pathlib import Path
-from config import Config
-from playwright.sync_api import sync_playwright 
+import json, re, os
+from io import BytesIO
+from pypdf import PdfReader
 
-# logging setup (same as your classmate)
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.FileHandler(Config.LOG_FILE),
-        logging.StreamHandler(),
-    ]
-)
-logger = logging.getLogger(__name__)
-
-# --- minimal additions to help with 403s (still only 'requests') ---
-SESSION = requests.Session()
-
-_UAS = [
-    ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-     "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"),
-    ("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:125.0) "
-     "Gecko/20100101 Firefox/125.0"),
-    ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-     "(KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36"),
-    ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-     "(KHTML, like Gecko) Edg/124.0.0.0 Safari/537.36"),
-]
-
-def _browser_headers():
-    # If Config.USER_AGENT exists, use it; else rotate a realistic UA
-    ua = getattr(Config, "USER_AGENT", "") or random.choice(_UAS)
-    return {
-        'User-Agent': ua,
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Accept-Encoding': 'gzip, deflate, br',
-        'Connection': 'keep-alive',
-        'Upgrade-Insecure-Requests': '1',
-        'Cache-Control': 'no-cache',
-        'Pragma': 'no-cache',
-        'Referer': random.choice([
-            'https://www.oni.navy.mil/',
-            'https://www.oni.navy.mil/News/',
-            'https://www.oni.navy.mil/News/Shipping-Threat-Reports/',
-        ]),
-    }
-
-def _sleep_with_jitter(base_min, base_max, backoff_factor=1.0):
-    delay = random.uniform(base_min, base_max) * backoff_factor
-    logger.info(f"Waiting {delay:.2f} seconds before request...")
-    time.sleep(delay)
-
-def _prewarm_session():
-    # best-effort hits to pick up cookies/CDN flags
-    try:
-        for warm_url in [
-            "https://www.oni.navy.mil/",
-            "https://www.oni.navy.mil/robots.txt",
-            "https://www.oni.navy.mil/News/",
-        ]:
-            _sleep_with_jitter(1.5, 3.0)
-            r = SESSION.get(warm_url, headers=_browser_headers(),
-                            timeout=Config.TIMEOUT, allow_redirects=True)
-            logger.info(f"Prewarm {warm_url} -> HTTP {r.status_code}")
-    except requests.RequestException as e:
-        logger.warning(f"Prewarm failed (non-fatal): {e}")
-
-def scrape_website(url, max_retries=None):
-    """
-    Attempt to scrape a website with polite delays and stronger headers.
-    Returns requests.Response or None.
-    """
-    if max_retries is None:
-        max_retries = Config.MAX_RETRIES
-
-    _prewarm_session()
-    backoff = 1.0
-
-    for attempt in range(1, max_retries + 1):
+def extract_pdf_text(pdf_bytes: bytes) -> str:
+    """Extract text using pypdf (fast, simple)."""
+    reader = PdfReader(BytesIO(pdf_bytes))
+    chunks = []
+    for page in reader.pages:
         try:
-            _sleep_with_jitter(Config.DELAY_MIN, Config.DELAY_MAX, backoff_factor=backoff)
+            chunks.append(page.extract_text() or "")
+        except Exception:
+            pass
+    return "\n".join(chunks).strip()
 
-            # cache-buster helps some edge caches
-            sep = '&' if '?' in url else '?'
-            url_busted = f"{url}{sep}_={int(time.time()*1000)}"
+def make_safe_slug(href: str) -> str:
+    p = urlparse(href)
+    fname = os.path.basename(p.path)               # e.g., "WTS_20250917.pdf"
+    stem = os.path.splitext(unquote(fname))[0]     # -> "WTS_20250917"
+    slug = re.sub(r'[^A-Za-z0-9._-]+', '_', stem).strip('_')
+    return slug[:120] or "item"
 
-            response = SESSION.get(
-                url_busted,
-                headers=_browser_headers(),
-                timeout=Config.TIMEOUT,
-                allow_redirects=True
+def parse_date_from_text_or_href(text: str, href: str):
+    m = re.search(r'(\d{4})(\d{2})(\d{2})', href) or re.search(r'(\d{4})(\d{2})(\d{2})', text)
+    if m:
+        y, mo, d = m.groups()
+        try:
+            dt_obj = datetime(int(y), int(mo), int(d)).date()
+            return dt_obj, dt_obj.isoformat()
+        except ValueError:
+            pass
+    m2 = re.search(r'([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})', text)
+    if m2:
+        try:
+            dt_obj = datetime.strptime(m2.group(0), "%B %d, %Y").date()
+            return dt_obj, dt_obj.isoformat()
+        except ValueError:
+            pass
+    return None, None
+
+def choose_current_issue(candidates):
+    for c in candidates:
+        if "current issue" in c["text"].lower():
+            return c
+    dated = [c for c in candidates if c["date_obj"] is not None]
+    if dated:
+        dated.sort(key=lambda c: c["date_obj"], reverse=True)
+        return dated[0]
+    return candidates[0] if candidates else None
+
+
+class Scraper_ONI_WTS(BaseScraper):
+    """
+    Scrapes ONI's WTS page, finds the Current Issue (or newest) PDF,
+    extracts TEXT (no PDF saved), and writes JSON + TXT.
+    """
+    def __init__(self):
+        super().__init__("https://www.oni.navy.mil/ONI-Reports/Shipping-Threat-Reports/Worldwide-Threat-to-Shipping/")
+        self.base = "https://www.oni.navy.mil"
+
+    def normalize(self, text: str) -> str:
+        return text.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+    def _write_txt(self, slug: str, text: str) -> str:
+        outdir = Path(Config.DATA_DIR) / "txt"
+        outdir.mkdir(parents=True, exist_ok=True)
+        path = outdir / f"{slug}.txt"
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        self.logger.info(f"TXT saved -> {path}")
+        return str(path)
+
+    def scrape_website(self) -> dict[str, str]:
+        Path(Config.DATA_DIR).mkdir(parents=True, exist_ok=True)
+
+        emitted = 0
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            context = browser.new_context(
+                user_agent=("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                            "AppleWebKit/537.36 (KHTML, like Gecko) "
+                            "Chrome/124.0.0.0 Safari/537.36")
             )
+            context.set_extra_http_headers({
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+                "Accept-Language": "en-US,en;q=0.9",
+                "Referer": self.base,
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+            })
+            page = context.new_page()
+            try:
+                page.goto(self.url, wait_until="domcontentloaded", timeout=45000)
+                page.wait_for_selector("a[href]", timeout=20000)
 
-            if response.status_code == 200:
-                logger.info(f"Successfully scraped {url}")
-                return response
+                anchors = page.locator("a[href$='.pdf'], a[href*='.pdf?']")
+                count = anchors.count()
+                candidates, seen = [], set()
+                for i in range(count):
+                    a = anchors.nth(i)
+                    href = (a.get_attribute("href") or "").strip()
+                    text = (a.inner_text() or "").strip()
+                    if not href:
+                        continue
+                    if not href.startswith("http"):
+                        href = f"{self.base.rstrip('/')}/{href.lstrip('/')}"
+                    if href in seen:
+                        continue
+                    seen.add(href)
+                    date_obj, date_iso = parse_date_from_text_or_href(text, href)
+                    candidates.append({"text": text, "href": href, "date_obj": date_obj, "date_iso": date_iso})
 
-            logger.warning(f"Attempt {attempt}: Status {response.status_code}")
-            if response.status_code in (403, 429):
-                backoff = min(backoff * 1.8, 6.0)
-                continue
+                if not candidates:
+                    self.logger.warning("No PDF links found.")
+                    return {"count_emitted": 0}
 
-        except requests.exceptions.RequestException as e:
-            logger.error(f"Attempt {attempt} failed: {e}")
-            backoff = min(backoff * 1.5, 6.0)
+                chosen = choose_current_issue(candidates)
+                if not chosen:
+                    self.logger.warning("No suitable PDF candidate chosen.")
+                    return {"count_emitted": 0}
 
-    logger.error(f"Failed to scrape {url} after {max_retries} attempts")
-    return None
+                href, text, date_iso = chosen["href"], chosen["text"], chosen["date_iso"]
 
-def save_scraped_data(data, base_filename="scraped_data"):
-    """
-    Save scraped data to files in the configured format(s).
-    (same structure as your teammate, with extra fields if present)
-    """
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    saved_files = []
+                # Download PDF bytes and extract text (no file saved)
+                resp = context.request.get(href)
+                assert resp.ok, f"{href} -> HTTP {resp.status()}"
+                pdf_bytes = resp.body()
+                extracted = extract_pdf_text(pdf_bytes)
+                slug = make_safe_slug(href)
+                txt_path = self._write_txt(slug, extracted)
 
-    Path(Config.DATA_DIR).mkdir(parents=True, exist_ok=True)
+                # Build data record that includes the extracted text
+                data_dict = self.parse_content(href, text)
+                data_dict["pdf_text"] = extracted
+                data_dict["pdf_text_chars"] = len(extracted)
+                data_dict["txt_path"] = txt_path
 
-    if Config.OUTPUT_FORMAT in ['json', 'both']:
-        json_path = Path(Config.DATA_DIR) / f"{base_filename}_{timestamp}.json"
-        with open(json_path, 'w', encoding='utf-8') as f:
-            json.dump(data, f, indent=2, ensure_ascii=False)
-        saved_files.append(str(json_path))
-        logger.info(f"JSON data saved to {json_path}")
+                # Hash & publish (site_json drives dedupe)
+                site_json = json.dumps(
+                    data_dict, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+                )
+                self.new_hashes[href] = (
+                    self.hash_scraped_data(site_json),
+                    datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"),
+                )
 
-    if Config.OUTPUT_FORMAT in ['text', 'both']:
-        txt_path = Path(Config.DATA_DIR) / f"{base_filename}_{timestamp}.txt"
-        with open(txt_path, 'w', encoding='utf-8') as f:
-            f.write(f"Scraped Data Report\n{'='*60}\n")
-            f.write(f"URL: {data.get('url', 'Unknown')}\n")
-            f.write(f"Title: {data.get('title', 'No title')}\n")
-            f.write(f"Scraped at: {data.get('scraped_at', 'Unknown')}\n")
-            # If we found PDF links, list a few
-            links = data.get('pdf_links') or []
-            if links:
-                f.write(f"\nFound PDF links: {len(links)}\n")
-                for i, u in enumerate(links[:15], start=1):
-                    f.write(f"  [{i}] {u}\n")
-        saved_files.append(str(txt_path))
-        logger.info(f"Text report saved to {txt_path}")
+                if self.is_new_hash(href):
+                    # Save JSON via BaseScraper
+                    self.save_scraped_data(data_dict, slug)
+                    self.logger.info("Publishing site data to rmq")
+                    self.publish_site_data(data_dict)
+                    emitted += 1
+                else:
+                    self.logger.info("PDF content unchanged (hash match) — skipping publish")
 
-    return saved_files
+            finally:
+                context.close()
+                browser.close()
 
-if __name__ == "__main__":
-    """
-    Continuous loop (same pattern). Scrapes the ONI WTS index page,
-    parses the page title and any .pdf links, and saves a small report.
-    """
-    while True:
-        logger.info("Starting web scraper...")
+        # Persist hashes + publish hash index
+        self.save_hash_data()
+        self.logger.info("Publishing new hash to rmq")
+        self.publish_updated_hash()
 
-        # ONI WTS index page (pulls from Config if you added ONI_WTS_INDEX_URL there)
-        url = getattr(
-            Config,
-            "ONI_WTS_INDEX_URL",
-            "https://www.oni.navy.mil/News/Shipping-Threat-Reports/"
-        )
+        return {"count_emitted": emitted}
 
-        response = scrape_website(url)
-
-        if response:
-            soup = BeautifulSoup(response.content, 'html.parser')
-            page_title = soup.title.text.strip() if soup.title else "No title found"
-
-            # collect any absolute/relative PDF links on the page
-            pdf_links = []
-            for a in soup.find_all("a", href=True):
-                href = a["href"]
-                if href.lower().endswith(".pdf"):
-                    if href.startswith("http"):
-                        pdf_links.append(href)
-                    else:
-                        base = getattr(Config, "ONI_WTS_BASE", "https://www.oni.navy.mil")
-                        pdf_links.append(base.rstrip("/") + "/" + href.lstrip("/"))
-
-            scraped_data = {
-                'url': url,
-                'scraped_at': datetime.now(timezone.utc).isoformat(),
-                'title': page_title,
-                'pdf_links': pdf_links,
-                'found_count': len(pdf_links),
-            }
-
-            saved_files = save_scraped_data(scraped_data, base_filename="oni_wts_index")
-            logger.info(f"Scraping completed. Files saved: {saved_files}")
-
-        else:
-            logger.error("Scraping failed completely")
-
-        logger.info(f"Waiting {Config.SCRAPE_INTERVAL_SECONDS} seconds before next scrape...")
-        time.sleep(Config.SCRAPE_INTERVAL_SECONDS)
+    def parse_content(self, href: str, link_text: str) -> dict[str, str]:
+        _, date_iso = parse_date_from_text_or_href(link_text, href)
+        return {
+            "href": href,
+            "title": link_text or href.split("/")[-1],
+            "source": "ONI_WTS",
+            "timestamp": datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"),
+            "published_date": date_iso,
+            "url": self.url,
+            "scraped_at": datetime.now(timezone.utc).isoformat(),
+        }
