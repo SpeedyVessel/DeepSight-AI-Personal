@@ -5,3 +5,8 @@ python-dotenv==1.0.0
 schedule==1.2.0  # For scheduled scraping
 playwright==1.55.0
 pika
+openmeteo-requests
+requests-cache 
+retry-requests 
+numpy 
+pandas
