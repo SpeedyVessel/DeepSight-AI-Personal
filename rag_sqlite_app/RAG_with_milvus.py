@@ -1,5 +1,6 @@
 import os
 import pandas as pd
+import pika
 from langchain_community.llms import Ollama
 from langchain.docstore.document import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -10,6 +11,20 @@ from langchain_core.output_parsers import PydanticOutputParser
 from pydantic import BaseModel, Field
 from typing import Optional
 
+
+def publish_HW():
+    connection = pika.BlockingConnection(pika.ConnectionParameters(os.getenv('RMQ_HOST')))
+    channel = connection.channel()
+
+    channel.queue_declare(queue='hw_q')
+    message_body ="Hello world"
+
+    channel.basic_publish(exchange='', routing_key='hw_q', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
+
+    print("XXXX")
+    connection.close()
+
+publish_HW()
 # --- 1. SETUP THE LLM ---
 ollama_host = os.getenv('OLLAMA_HOST', 'http://localhost:11434')
 try:
@@ -144,6 +159,7 @@ question = "What was the max temperature in Kaunakakai, Hawai?"
 
 print(f"\nSending the following question to the RAG chain: '{question}'")
 
+
 try:
     # Step 1: Use the LLM to extract the city and state from the question
     location = extraction_chain.invoke({"input": question, "format_instructions": parser.get_format_instructions()})
@@ -177,6 +193,9 @@ try:
     print("\n--- RAG Response ---")
     print(response)
     print("--------------------\n")
+    publish_HW()
+  
 
 except Exception as e:
     print(f"An error occurred while invoking the RAG chain: {e}")
+

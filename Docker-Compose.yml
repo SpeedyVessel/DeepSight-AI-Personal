@@ -101,7 +101,7 @@ services:
       - app-network
 
   rmq_broker:
-    profiles: ["comms", "demo", "full"]
+    profiles: ["comms", "demo", "full", "rmq"]
     image: rabbitmq:3-management
     container_name: rabbit_mq
     environment:
@@ -119,7 +119,7 @@ services:
       - app-network
 
   rabbitmq_receiver:
-    profiles: ["demo", "full"] 
+    profiles: ["demo", "full", "rmq"] 
     build:
       context: ./rabbitmq_receiver
       dockerfile: Dockerfile
@@ -261,6 +261,10 @@ services:
       - app-network
     environment:
       - OLLAMA_HOST=http://ollama:11434
+      - RMQ_HOST=rmq_broker
+      - RMQ_PORT=5672
+      - RMQ_USER=${RABBITMQ_USER:-guest}
+      - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
 
   rag-setup:
     profiles: ["rag", "full"]

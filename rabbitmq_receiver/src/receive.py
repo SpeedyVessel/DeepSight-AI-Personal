@@ -22,17 +22,14 @@ def main():
                 raise
     channel = connection.channel()
     
-    channel.queue_declare(queue='new_hashes')
-    channel.queue_declare(queue='website_data')
+    channel.queue_declare(queue='hw_q')
 
     def callback(ch, method, properties, body):
-        if method.routing_key == 'new_hashes':
-            print(f" [x] Received New Hashes: {body}")
-        if method.routing_key == 'website_data':
-            print(f" [x] Received Website Data: {body}")
+        print("hellow from rk")
+        if method.routing_key == 'hw_q':
+            print(f" [x] print body: {body}")
 
-    channel.basic_consume(queue='new_hashes', on_message_callback=callback, auto_ack=True)
-    channel.basic_consume(queue='website_data', on_message_callback=callback, auto_ack=True)
+    channel.basic_consume(queue='hw_q', on_message_callback=callback, auto_ack=True)
 
     print(' [*] Waiting for messages. To exit press CTRL+C')
     channel.start_consuming()

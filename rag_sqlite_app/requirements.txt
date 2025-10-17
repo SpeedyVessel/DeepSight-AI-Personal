@@ -5,3 +5,4 @@ langchain-text-splitters
 faiss-cpu
 pandas
 pymilvus
+pika
