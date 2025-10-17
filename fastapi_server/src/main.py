@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 RMQ_HOST = "rmq_broker"
 UI_JOBS_QUEUE = "ui_jobs"
 UI_RESULTS_QUEUE = "ui_results"
-GRID_SECTIONS_QUEUE = "grid_sections"  # optional
+GRID_SECTIONS_QUEUE = "grid_sections"  
 
 # -------------------- In-memory stores -------------------
 RESULTS: dict[str, dict] = {}
@@ -104,7 +104,7 @@ def _consume_forever():
 # -------------------- Lifespan (replaces on_event) -------
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    t = Thread(target=_consume_forever, daemon=True)  # <-- use the UNDERSCORED name
+    t = Thread(target=_consume_forever, daemon=True)  
     t.start()
     print("[startup] consumer thread started")
     yield
@@ -116,7 +116,7 @@ app = FastAPI(
     version="0.1.0",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
-    lifespan=lifespan,                 # <-- attach lifespan here
+    lifespan=lifespan,                 
 )
 
 app.add_middleware(
