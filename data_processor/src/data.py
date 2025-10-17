@@ -131,6 +131,7 @@ def publish_my_damn_data(data_dictionary: dict): #dictionary in ()
         channel = connection.channel()
         #my_damn_data = "Data...Damn" # json dumps
 
+        #channel.queue_declare(queue='my_damn_data')
         channel.queue_declare(queue='my_damn_data')
         message_body = json.dumps(data_dictionary)
         #message_body = json.dumps(my_damn_data)
@@ -138,6 +139,33 @@ def publish_my_damn_data(data_dictionary: dict): #dictionary in ()
         channel.basic_publish(exchange='', routing_key='my_damn_data', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
         print("Sent my_damn_data")
         connection.close()
+
+def search_database(cur, user_input):
+    # Searches the database for an MGRS grid based on user input.
+    print(f"\n--- Searching for MGRS grid beginning with '{user_input}' ---")
+    # The user's input is the MGRS location to search for.
+    search_pattern = f"{user_input}%"
+    
+    # Write a DB query using the MGRS coordinates from the user.
+    cur.execute(
+        """
+        SELECT cf.system_name, cf.mgrs_grid, cf.latitude, cf.longitude
+        FROM cyclone_fixes cf
+        WHERE cf.mgrs_grid LIKE %s;
+        """,
+        (search_pattern,)
+    )
+    results = cur.fetchall() # This variable will hold the "query results".
+
+    if not results:
+        print(f"  - No records found matching '{user_input}'.")
+    else:
+        print(f"  - Found {len(results)} matching records:")
+        for row in results:
+            system_name, mgrs_grid, lat, lon = row
+            print(f"  - System: {system_name}")
+            print(f"    MGRS: {mgrs_grid}")
+            print(f"    Lat/Lon: {lat}, {lon}\n")
 
 def main():
     # Main function to process the JSON manifest and update the database.
@@ -166,14 +194,13 @@ def main():
         for url, (new_hash, scraped_timestamp) in hash_data.items():
             print(f"\nChecking source: {url}")
 
-            # --- CHANGE #2: CALLING THE SENDER FUNCTION ---
             # This dictionary holds the data for the current item in the loop
             message_to_send = {
                 "url": url,
                 "new_hash": new_hash,
                 "scraped_timestamp": scraped_timestamp
             }
-            publish_my_damn_data(message_to_send)
+            # publish_my_damn_data(message_to_send)
             
             source_id = get_or_create_source_id(cur, url)
             latest_db_hash = get_latest_hash_for_source(cur, source_id)
@@ -207,6 +234,8 @@ def main():
         print("\n--- Data processing complete. ---")
 
         query_display_data(cur)
+        user_input = "41QKB7069899692"
+        search_database(cur, user_input)
 
     except FileNotFoundError as e:
         print(f"FATAL ERROR: A required file was not found: {e.filename}")
