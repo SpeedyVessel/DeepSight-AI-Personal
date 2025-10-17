@@ -5,6 +5,11 @@ from dotenv import load_dotenv
 from datetime import datetime
 import mgrs
 import pika
+import time
+
+UI_JOBS_QUEUE = "ui_jobs"
+UI_RESULTS_QUEUE =  "ui_results"
+GRID_SECTIONS_QUEUE = "grid_sections"
 
 def get_db_connection():
     # Establishes and returns a database connection using .env variables.
@@ -125,20 +130,54 @@ def query_display_data(cur):
 
 #dummy sender code
 
-def publish_my_damn_data(data_dictionary: dict): #dictionary in ()
+def publish_ui(data_dictionary): #dictionary in ()
         #def publish_my_damn_data(data_dictionary: dict)
         connection = pika.BlockingConnection(pika.ConnectionParameters(host=os.getenv("RMQ_HOST")))
         channel = connection.channel()
         #my_damn_data = "Data...Damn" # json dumps
 
         #channel.queue_declare(queue='my_damn_data')
-        channel.queue_declare(queue='my_damn_data')
-        message_body = json.dumps(data_dictionary)
+        channel.queue_declare(queue='ui_results')
+        message_body = data_dictionary
         #message_body = json.dumps(my_damn_data)
 
-        channel.basic_publish(exchange='', routing_key='my_damn_data', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
-        print("Sent my_damn_data")
+        channel.basic_publish(exchange='', routing_key='ui_results', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
+        print("Sent ui_results")
         connection.close()
+
+def ui_consumer(mgrs_coordinates):
+    rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
+    max_retries = 10
+    retry_delay = 3
+
+    for attempt in range(max_retries):
+        try:
+            print(f"{attempt + 1}/{max_retries}: Connecting to: {rmq_host}...")
+            connection = pika.BlockingConnection(pika.ConnectionParameters(host=rmq_host))
+            print("Connected Successfully!")
+            break
+        except pika.exceptions.AMQPConnectionError as e:
+            if attempt < max_retries - 1:
+                print(f"Connection failed: {e}. Retrying in {retry_delay}s...")
+                time.sleep(retry_delay)
+            else:
+                print("Max retries reached. Exiting.")
+                raise
+    channel = connection.channel()
+    
+    channel.queue_declare(queue='ui_jobs')
+
+    def callback(ch, method, properties, body):
+        if method.routing_key == 'ui_jobs':
+            mgrs_coordinates = body
+            publish_ui(mgrs_coordinates)
+            print(f" [x] Received ui_jobs: {body}")
+
+    channel.basic_consume(queue='ui_jobs', on_message_callback=callback, auto_ack=True)
+
+    print(' [*] Waiting for messages. To exit press CTRL+C')
+    channel.start_consuming()
+
 
 def search_database(cur, user_input):
     # Searches the database for an MGRS grid based on user input.
@@ -172,8 +211,6 @@ def main():
     manifest_path = 'hash_data.json'
     mgrs_converter = mgrs.MGRS()
     conn = None
-
-    #publish_my_damn_data()
 
     processing_start_time = datetime.now()
     print(f"Data processing started at: {processing_start_time}")
@@ -252,6 +289,9 @@ def main():
 
         processing_end_time = datetime.now()
         print(f" Data processing finished at: {processing_end_time} ")
+
+        mgrs_coordinates = ""
+        ui_consumer(mgrs_coordinates)
 
 if __name__ == "__main__":
     main()
