@@ -169,9 +169,11 @@ def ui_consumer(mgrs_coordinates):
 
     def callback(ch, method, properties, body):
         if method.routing_key == 'ui_jobs':
-            mgrs_coordinates = body
+            message_data = json.loads(body.decode('utf-8'))
+            mgrs_coordinates = message_data['payload']['query']
             publish_ui(mgrs_coordinates)
             print(f" [x] Received ui_jobs: {body}")
+            print(f"Sent {mgrs_coordinates} to front end")
 
     channel.basic_consume(queue='ui_jobs', on_message_callback=callback, auto_ack=True)
 
@@ -271,8 +273,8 @@ def main():
         print("\n--- Data processing complete. ---")
 
         query_display_data(cur)
-        user_input = "41QKB7069899692"
-        search_database(cur, user_input)
+        processing_end_time = datetime.now()
+        print(f" Data processing finished at: {processing_end_time} ")
 
     except FileNotFoundError as e:
         print(f"FATAL ERROR: A required file was not found: {e.filename}")
@@ -287,11 +289,10 @@ def main():
             conn.close()
             print("Database connection closed.")
 
-        processing_end_time = datetime.now()
-        print(f" Data processing finished at: {processing_end_time} ")
+        
 
-        mgrs_coordinates = ""
-        ui_consumer(mgrs_coordinates)
+    mgrs_coordinates = ""
+    ui_consumer(mgrs_coordinates)
 
 if __name__ == "__main__":
     main()
