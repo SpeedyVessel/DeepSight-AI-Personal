@@ -44,6 +44,7 @@ def _consume_forever():
             def on_result(ch_, method, props, body):
                 try:
                     msg = json.loads(body.decode("utf-8"))
+                    print(msg)
                 except Exception:
                     ch_.basic_ack(delivery_tag=method.delivery_tag)
                     return

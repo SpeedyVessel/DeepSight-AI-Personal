@@ -25,6 +25,8 @@ def main():
     channel.queue_declare(queue='new_hashes')
     channel.queue_declare(queue='my_damn_data')
     channel.queue_declare(queue= 'testing')
+    channel.queue_declare(queue='website_data')
+    channel.queue_declare(queue="UI_JOBS_QUEUE")
 
     def callback(ch, method, properties, body):
         if method.routing_key == 'new_hashes':
