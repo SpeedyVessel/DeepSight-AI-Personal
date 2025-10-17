@@ -23,13 +23,8 @@ def main():
     channel = connection.channel()
     
     channel.queue_declare(queue='new_hashes')
-<<<<<<< HEAD
     channel.queue_declare(queue='my_damn_data')
     channel.queue_declare(queue= 'testing')
-=======
-    channel.queue_declare(queue='website_data')
-    channel.queue_declare(queue="UI_JOBS_QUEUE")
->>>>>>> origin/RMQ_setup
 
     def callback(ch, method, properties, body):
         if method.routing_key == 'new_hashes':
@@ -42,14 +37,8 @@ def main():
             print(f" [x] Received UI JOBS: {body}")
 
     channel.basic_consume(queue='new_hashes', on_message_callback=callback, auto_ack=True)
-<<<<<<< HEAD
     channel.basic_consume(queue='my_damn_data', on_message_callback=callback, auto_ack=True)
     channel.basic_consume(queue='testing', on_message_callback=callback, auto_ack=True)
-=======
-    channel.basic_consume(queue='website_data', on_message_callback=callback, auto_ack=True)
-    channel.basic_consume(queue='UI_JOBS_QUEUE', on_message_callback=callback, auto_ack=True)
-
->>>>>>> origin/RMQ_setup
 
     print(' [*] Waiting for messages. To exit press CTRL+C')
     channel.start_consuming()
