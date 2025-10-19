@@ -89,15 +89,13 @@ class Meteo_api_wrapper(BaseScraper):
 		hourly_data["wind_gusts_10m"] = hourly_wind_gusts_10m.tolist()
 
 		hourly_dataframe = pd.DataFrame(data = hourly_data)
-		self.save_scraped_data(hourly_data, "meteo")
-		print("\nHourly data\n", hourly_dataframe)
 		return hourly_data
 	
 	def parse_content(self, data: dict) -> str:
 		json_data = json.dumps(data)
 		self.hash_scraped_data(json_data)
 		if self.is_new_hash(self.url):
+			self.logger.info("XXXXXXXXXXXXXXXXXXXXPublishing Data to DB via RMQXXXXXXXXXXXXXXXXXXXXXXXXX")
 			self.publish_site_data(json_data)
 			self.publish_updated_hash()
-			self.save_hash_data()
 			

@@ -162,6 +162,7 @@ def ui_consumer(mgrs_coordinates):
     channel = connection.channel()
     
     channel.queue_declare(queue='ui_jobs')
+    channel.queue_declare(queue='website_data')
 
     def callback(ch, method, properties, body):
         if method.routing_key == 'ui_jobs':
@@ -170,8 +171,13 @@ def ui_consumer(mgrs_coordinates):
             publish_ui(mgrs_coordinates)
             print(f" [x] Received ui_jobs: {body}")
             print(f"Sent {mgrs_coordinates} to front end")
+        if method.routing_key == 'website_data':
+            print(f" [x] Receiving web_data")
+            message_data = json.loads(body.decode('utf-8'))
+            print(body)
 
     channel.basic_consume(queue='ui_jobs', on_message_callback=callback, auto_ack=True)
+    channel.basic_consume(queue='website_data', on_message_callback=callback, auto_ack=True)
 
     print(' [*] Waiting for messages. To exit press CTRL+C')
     channel.start_consuming()

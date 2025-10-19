@@ -35,7 +35,7 @@ services:
       - app-network
 
   webscraper:
-    profiles: ["webscraper", "demo", "full"]
+    profiles: ["webscraper", "demo", "full", "webdb"]
     build: 
       context: ./data_collector
       dockerfile: Dockerfile
@@ -62,7 +62,7 @@ services:
         max-file: "3"
 
   data_processor:
-    profiles: ["db", "full", "uidb"]
+    profiles: ["db", "full", "uidb", "webdb"]
     build: 
       context: ./data_processor
       dockerfile: Dockerfile
@@ -91,7 +91,7 @@ services:
 #======================================================================
 
   postgres:
-    profiles: ["db", "full", "uidb"]
+    profiles: ["db", "full", "uidb", "webdb"]
     image: postgres:15
     container_name: postgres_db
     environment:
@@ -110,7 +110,7 @@ services:
       - app-network
 
   rmq_broker:
-    profiles: ["comms", "demo", "full", "uidb", "rmq"]
+    profiles: ["comms", "demo", "full", "uidb", "rmq", "webdb"]
     image: rabbitmq:3-management
     container_name: rabbit_mq
     environment:
