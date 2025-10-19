@@ -1,4 +1,5 @@
 from .core.metoc import Scraper_jtwc
+from .core.meteo import Meteo_api_wrapper
 from .core.aviation_weather import Weather_data
 
 def main():
@@ -7,7 +8,7 @@ def main():
     #
     #for scraper in scrapers:
     #    scraper.scrape()
-    scraper=Scraper_jtwc()
+    scraper=Meteo_api_wrapper()
     scraper.scrape()
 
 

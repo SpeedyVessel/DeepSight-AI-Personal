@@ -37,13 +37,13 @@ class BaseScraper(ABC):
         pass
 
     @abstractmethod
-    def parse_content(self) -> dict[str, Any]:
-        '''transforms data from website into a dictionary'''
+    def parse_content(self, data: dict) -> str:
+        '''transforms data from website into a json string'''
         pass
     
-    def hash_scraped_data(self, data: str) -> str:
-        '''Hashes a string value'''
-        return blake2b(data.encode("utf-8")).hexdigest()
+    def hash_scraped_data(self, data: str):
+        '''Hashes a string value and stores it in new_hashes'''
+        self.new_hashes[self.url] = blake2b(data.encode("utf-8")).hexdigest()
 
     def is_new_hash(self, href) -> bool:
         '''Compares the new hash to old hash retrieved from db'''
@@ -112,7 +112,7 @@ class BaseScraper(ABC):
                 self.logger.info(f"Waiting {delay:.2f} seconds before request...")
                 time.sleep(delay)
                 self.logger.info(f"Scraping {self.url} ...")
-                site_data = self.scrape_website()
+                site_data = self.scrape_website(52.52, 13.41)
 
                 break
             except requests.exceptions.RequestException as e:
@@ -122,6 +122,7 @@ class BaseScraper(ABC):
         if site_data:
             # self.publish_updated_hash()
             # self.publish_site_data(site_data)
+            self.parse_content(site_data)
             self.logger.info(f"Scraping completed. Files saved")
         else:
             self.logger.error(f"Failed to scrape {self.url} after {self.max_retries} attempts")

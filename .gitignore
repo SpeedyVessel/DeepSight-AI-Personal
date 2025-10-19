@@ -56,6 +56,7 @@ maritime_data.db
 
 # data_collector
 data_collector/dev_output/
+.cache.sqlite
 
 ## react_ui
 # Logs
