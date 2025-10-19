@@ -4,6 +4,12 @@ import json
 from dotenv import load_dotenv
 from datetime import datetime
 import mgrs
+import pika
+import time
+
+UI_JOBS_QUEUE = "ui_jobs"
+UI_RESULTS_QUEUE =  "ui_results"
+GRID_SECTIONS_QUEUE = "grid_sections"
 
 def get_db_connection():
     # Establishes and returns a database connection using .env variables.
@@ -120,6 +126,85 @@ def query_display_data(cur):
     except Exception as e:
         print(f"Error can't read query {e}")
 
+def publish_ui(data_dictionary): #dictionary in ()
+        #def publish_my_damn_data(data_dictionary: dict)
+        connection = pika.BlockingConnection(pika.ConnectionParameters(host=os.getenv("RMQ_HOST")))
+        channel = connection.channel()
+        #my_damn_data = "Data...Damn" # json dumps
+
+        #channel.queue_declare(queue='my_damn_data')
+        channel.queue_declare(queue='ui_results')
+        message_body = data_dictionary
+        #message_body = json.dumps(my_damn_data)
+
+        channel.basic_publish(exchange='', routing_key='ui_results', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
+        print("Sent ui_results")
+        connection.close()
+
+def ui_consumer(mgrs_coordinates):
+    rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
+    max_retries = 10
+    retry_delay = 3
+
+    for attempt in range(max_retries):
+        try:
+            print(f"{attempt + 1}/{max_retries}: Connecting to: {rmq_host}...")
+            connection = pika.BlockingConnection(pika.ConnectionParameters(host=rmq_host))
+            print("Connected Successfully!")
+            break
+        except pika.exceptions.AMQPConnectionError as e:
+            if attempt < max_retries - 1:
+                print(f"Connection failed: {e}. Retrying in {retry_delay}s...")
+                time.sleep(retry_delay)
+            else:
+                print("Max retries reached. Exiting.")
+                raise
+    channel = connection.channel()
+    
+    channel.queue_declare(queue='ui_jobs')
+
+    def callback(ch, method, properties, body):
+        if method.routing_key == 'ui_jobs':
+            message_data = json.loads(body.decode('utf-8'))
+            mgrs_coordinates = message_data['payload']['query']
+            publish_ui(mgrs_coordinates)
+            print(f" [x] Received ui_jobs: {body}")
+            print(f"Sent {mgrs_coordinates} to front end")
+
+    channel.basic_consume(queue='ui_jobs', on_message_callback=callback, auto_ack=True)
+
+    print(' [*] Waiting for messages. To exit press CTRL+C')
+    channel.start_consuming()
+
+
+def search_database(cur, user_input):
+    # Searches the database for an MGRS grid based on user input.
+    print(f"\n--- Searching for MGRS grid beginning with '{user_input}' ---")
+    # The user's input is the MGRS location to search for.
+    search_pattern = f"{user_input}%"
+    
+    # Write a DB query using the MGRS coordinates from the user.
+    cur.execute(
+        """
+        SELECT cf.system_name, cf.mgrs_grid, cf.latitude, cf.longitude
+        FROM cyclone_fixes cf
+        WHERE cf.mgrs_grid LIKE %s;
+        """,
+        (search_pattern,)
+    )
+    results = cur.fetchall() # This variable will hold the "query results".
+
+    if not results:
+        print(f" No records found matching '{user_input}'.")
+    else:
+        print(f" Found {len(results)} matching records:")
+        for row in results:
+            system_name, mgrs_grid, lat, lon = row
+            print(f" System: {system_name}")
+            print(f" MGRS: {mgrs_grid}")
+            print(f" Lat/Lon: {lat}, {lon}\n")
+    return results
+
 def main():
     # Main function to process the JSON manifest and update the database.
     manifest_path = 'hash_data.json'
@@ -144,6 +229,14 @@ def main():
 
         for url, (new_hash, scraped_timestamp) in hash_data.items():
             print(f"\nChecking source: {url}")
+
+            # This dictionary holds the data for the current item in the loop
+            message_to_send = {
+                "url": url,
+                "new_hash": new_hash,
+                "scraped_timestamp": scraped_timestamp
+            }
+            # publish_my_damn_data(message_to_send)
             
             source_id = get_or_create_source_id(cur, url)
             latest_db_hash = get_latest_hash_for_source(cur, source_id)
@@ -177,6 +270,8 @@ def main():
         print("\n--- Data processing complete. ---")
 
         query_display_data(cur)
+        processing_end_time = datetime.now()
+        print(f" Data processing finished at: {processing_end_time} ")
 
     except FileNotFoundError as e:
         print(f"FATAL ERROR: A required file was not found: {e.filename}")
@@ -191,8 +286,10 @@ def main():
             conn.close()
             print("Database connection closed.")
 
-        processing_end_time = datetime.now()
-        print(f" Data processing finished at: {processing_end_time} ")
+        
+
+    mgrs_coordinates = ""
+    ui_consumer(mgrs_coordinates)
 
 if __name__ == "__main__":
     main()

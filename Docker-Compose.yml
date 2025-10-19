@@ -62,7 +62,7 @@ services:
         max-file: "3"
 
   data_processor:
-    profiles: ["db", "full",]
+    profiles: ["db", "full", "uidb"]
     build: 
       context: ./data_processor
       dockerfile: Dockerfile
@@ -76,6 +76,10 @@ services:
       - DB_PASSWORD=${DB_PASSWORD}
       - DB_HOST=${DB_HOST}
       - DB_PORT=${DB_PORT}
+      - RMQ_HOST=rmq_broker
+      - RMQ_PORT=5672
+      - RMQ_USER=${RABBITMQ_USER:-guest}
+      - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
       # - CSV_FILEPATH=${CSV_FILEPATH}
     # restart will change once this service is listening for events(ie api calls, rmq messages)
     restart: no
@@ -87,7 +91,7 @@ services:
 #======================================================================
 
   postgres:
-    profiles: ["db", "full",]
+    profiles: ["db", "full", "uidb"]
     image: postgres:15
     container_name: postgres_db
     environment:
@@ -106,7 +110,7 @@ services:
       - app-network
 
   rmq_broker:
-    profiles: ["comms", "demo", "full", "uidb"]
+    profiles: ["comms", "demo", "full", "uidb", "rmq"]
     image: rabbitmq:3-management
     container_name: rabbit_mq
     environment:
@@ -124,7 +128,7 @@ services:
       - app-network
 
   rabbitmq_receiver:
-    profiles: ["demo", "full", "uidb"] 
+    profiles: ["demo", "full", "rmq"] 
     build:
       context: ./rabbitmq_receiver
       dockerfile: Dockerfile
