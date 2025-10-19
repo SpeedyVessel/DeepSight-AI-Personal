@@ -126,10 +126,6 @@ def query_display_data(cur):
     except Exception as e:
         print(f"Error can't read query {e}")
 
-#TODO: Write receiver code according to receive.py
-
-#dummy sender code
-
 def publish_ui(data_dictionary): #dictionary in ()
         #def publish_my_damn_data(data_dictionary: dict)
         connection = pika.BlockingConnection(pika.ConnectionParameters(host=os.getenv("RMQ_HOST")))
@@ -199,14 +195,15 @@ def search_database(cur, user_input):
     results = cur.fetchall() # This variable will hold the "query results".
 
     if not results:
-        print(f"  - No records found matching '{user_input}'.")
+        print(f" No records found matching '{user_input}'.")
     else:
-        print(f"  - Found {len(results)} matching records:")
+        print(f" Found {len(results)} matching records:")
         for row in results:
             system_name, mgrs_grid, lat, lon = row
-            print(f"  - System: {system_name}")
-            print(f"    MGRS: {mgrs_grid}")
-            print(f"    Lat/Lon: {lat}, {lon}\n")
+            print(f" System: {system_name}")
+            print(f" MGRS: {mgrs_grid}")
+            print(f" Lat/Lon: {lat}, {lon}\n")
+    return results
 
 def main():
     # Main function to process the JSON manifest and update the database.
