@@ -63,8 +63,6 @@ class BaseScraper(ABC):
 
         # TODO: updat success block, publish results, log success or failure. 
         if site_data:
-            # self.publish_updated_hash()
-            # self.publish_site_data(site_data)
             self.parse_content(site_data)
             self.logger.info(f"Scraping completed. Files saved")
         else:
