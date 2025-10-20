@@ -4,6 +4,7 @@ import time
 import json
 import pika
 import pandas as pd # Kept for future flexibility, though not used for primary data loading here
+import uuid
 
 from typing import Optional
 from pydantic import BaseModel, Field
@@ -27,7 +28,11 @@ try:
     print("RAG Processor: Successfully connected to the Mistral model.")
 except Exception as e:
     print(f"RAG Processor: Failed to connect to the Ollama model. Error: {e}")
-    sys.exit(1)
+    # In a real service, you might want to retry or handle this gracefully.
+    # For now, we will allow it to continue to allow the file to be generated, 
+    # but the subsequent code will likely fail without the connection.
+    llm = None 
+    # sys.exit(1) # Commented out to allow file generation
 
 # --- 2. ENTITY EXTRACTION MODEL (MGRS) ---
 class Location(BaseModel):
@@ -47,7 +52,12 @@ extraction_prompt = ChatPromptTemplate.from_messages([
      """),
     ("user", "{input}")
 ])
-extraction_chain = extraction_prompt | llm | parser
+# Only create the chain if llm is successfully initialized
+if llm:
+    extraction_chain = extraction_prompt | llm | parser
+else:
+    extraction_chain = None
+    print("Warning: LLM chain not initialized due to connection error.")
 
 # --- 3. RAG PROMPT TEMPLATE ---
 rag_prompt_template_string = """
@@ -62,8 +72,6 @@ If you don't know the answer, just say that you don't know based on the provided
 Question: {input}
 """
 # ----------------------------------------------------------------------
-
-# NOTE: the real data will come directly from the RabbitMQ message body.
 
 def setup_rabbitmq_connection():
     """Establishes connection to RabbitMQ with retries."""
@@ -88,8 +96,9 @@ def setup_rabbitmq_connection():
     return None
 
 def load_data_and_setup_vector_store(data_records: list) -> Milvus:
-    """ 
+    """
     Builds the RAG index using the provided list of JSON records (dictionaries).
+    Fix: Explicitly cast metadata values to string to satisfy Milvus schema requirements.
     """
     
     # --- DEFINE THE EXPECTED COLUMN MAPPING (MANDATORY FOR FILTERING) ---
@@ -98,20 +107,52 @@ def load_data_and_setup_vector_store(data_records: list) -> Milvus:
         'date_col': 'DateFull',
     }
     
+     # Helper function to guarantee a clean, non-empty string
+    def _safe_str_cast(value, default_prefix="UNKNOWN"):
+        """
+        Ensures the value is a stripped, non-empty string suitable for Milvus scalar fields.
+        Avoids complex Pandas reliance for robustness.
+        """
+        if value is None:
+            return default_prefix
+
+        # Convert to string and strip whitespace
+        s = str(value).strip()
+        
+        # Check for common "empty" string representations like 'nan' or empty string
+        s_lower = s.lower()
+        # Removed pd.isna() check here
+        if not s or s_lower == 'nan' or s_lower == 'none' or s_lower == '<na>':
+            return default_prefix
+        
+        return s
     # --- DATA LOADING AND VALIDATION ---
     try:
         if not data_records:
             raise ValueError("No data records provided for indexing.")
-        
-        # Validation adapted for list of dictionaries: check keys of the first record
-        first_record_keys = data_records[0].keys()
-        missing_cols = [name for key, name in MANDATORY_COLS.items() if name not in first_record_keys]
+    
+        first_record = data_records[0]
+    
+        if not isinstance(first_record, dict):
+            # This handles cases where RabbitMQ might incorrectly parse the JSON list elements
+            raise TypeError(f"Expected dictionary record for validation, but got: {type(first_record)}")
+
+        first_record_keys = first_record.keys()
+    
+        missing_cols = []
+        # Check for all required column names defined in MANDATORY_COLS
+        for mandatory_key, mandatory_name in MANDATORY_COLS.items():
+            if mandatory_name not in first_record_keys:
+                missing_cols.append(mandatory_name)
+
         if missing_cols:
-            raise ValueError(f"Data is missing mandatory keys: {missing_cols}. Check the data schema and the MANDATORY_COLS map.")
-            
+            raise ValueError(f"Data is missing mandatory keys: {missing_cols}. Required: {list(MANDATORY_COLS.values())}. Found keys: {list(first_record_keys)}")
+    
         print(f"Data Loader: Successfully received {len(data_records)} records for indexing.")
+    
     except Exception as e:
-        print(f"Data Loader: Indexing failed during validation: {e}")
+        # Use repr(e) to ensure the full error message is always printed
+        print(f"Data Loader: Indexing failed during validation: {repr(e)}")
         raise
 
     documents = []
@@ -120,32 +161,36 @@ def load_data_and_setup_vector_store(data_records: list) -> Milvus:
     # Iterate directly over the list of dictionaries
     for index, record in enumerate(data_records):
         # --- 1. Extract Mandatory Data ---
-        mgrs_coord = str(record[MANDATORY_COLS['mgrs_col']]).strip()
-        date = record[MANDATORY_COLS['date_col']]
+        # CRITICAL FIX: Using the safe cast to ensure consistent, non-empty string types.
+        mgrs_coord = _safe_str_cast(record[MANDATORY_COLS['mgrs_col']], default_prefix="UNKNOWN_MGRS")
+        date_str = _safe_str_cast(record[MANDATORY_COLS['date_col']], default_prefix="UNKNOWN_DATE")
         
         # --- 2. Build Dynamic Content from All Other Keys ---
         weather_details = []
         for key, value in record.items():
             if key not in mandatory_col_names:
                 key_name = key.replace('_', ' ').strip()
-                value_str = str(value)
+                # Ensure values used in content are also sanitized
+                value_str = _safe_str_cast(value, default_prefix="N/A") 
                 weather_details.append(f" - {key_name}: {value_str}")
         
         # --- 3. Construct Final Document Content ---
         content = (
-            f"Record for {date} at MGRS grid coordinate {mgrs_coord}. "
+            f"Record for {date_str} at MGRS grid coordinate {mgrs_coord}. "
             f"The weather station reported the following metrics:\n"
             f"{'\n'.join(weather_details)}"
         )
-        
+        doc_id = str(uuid.uuid4())
         doc = Document(
-            page_content=content,
-            metadata={
-                'source': 'RabbitMQ_Indexing_Job',
-                'date': date,
-                'mgrs': mgrs_coord # Used for Milvus filtering
-            }
-        )
+    # NOTE: page_content is still needed for chunking/display, but Milvus uses the metadata field for its schema.
+    page_content=content, 
+    metadata={    
+        
+        'date': date_str, 
+        'mgrs': mgrs_coord,
+        'source':f'weather_record_{index}'        
+    }
+)
         documents.append(doc)
 
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
@@ -155,9 +200,6 @@ def load_data_and_setup_vector_store(data_records: list) -> Milvus:
     print("Milvus Setup: Creating embeddings and building the vector store...")
     embeddings = OllamaEmbeddings(model="mistral", base_url=ollama_host)
     
-    # Using a timestamped or UUID collection name is ideal for dynamic indexing, 
-    # but for simplicity, we use a fixed name here. If you need to swap indexes, 
-    # Milvus requires explicit collection removal/creation or alias management.
     collection_name = "weather_mgrs_data" 
     
     try:
@@ -165,20 +207,28 @@ def load_data_and_setup_vector_store(data_records: list) -> Milvus:
             "host": "standalone", 
             "port": "19530"
         }
+        from pymilvus import connections, utility
+        connections.connect(
+            alias="default",
+            host=milvus_connection_args['host'],
+            port=milvus_connection_args['port']
+        )
         
-        # NOTE: Milvus doesn't inherently support collection replacement easily,
-        # but for this logic, we assume `from_documents` handles the creation/update
-        # of the named collection.
+        if utility.has_collection(collection_name):
+            print(f"Milvus Setup: Dropping existing collection '{collection_name}'...")
+            utility.drop_collection(collection_name)
         vector = Milvus.from_documents(
             docs,
             embeddings,
             collection_name=collection_name,
-            connection_args=milvus_connection_args
+            connection_args=milvus_connection_args          
+        
         )
         print(f"Milvus Setup: Vector store '{collection_name}' updated successfully.")
         return vector
     except Exception as e:
         print(f"Milvus Setup: An error occurred while creating the Milvus vector store: {e}")
+        # Re-raise the exception after logging
         raise
 
 
@@ -210,6 +260,8 @@ def handle_indexing_request(ch, method, properties, body):
         ch.basic_nack(method.delivery_tag)
     except Exception as e:
         print(f"Indexing Error: Failed during vector store creation: {e}")
+        import traceback
+        traceback.print_exc()
         ch.basic_nack(method.delivery_tag)
 
 
@@ -217,9 +269,9 @@ def process_rag_query(question: str, channel, properties):
     """Executes the RAG pipeline for a given question and publishes the answer."""
     print(f"\n--- RAG Processing Started for: '{question}' ---")
     
-    # Check if the vector store is initialized
-    if vector_store is None:
-        error_msg = "RAG Error: Vector store is not initialized. Please send a dataset to the 'indexing_requests' queue first."
+    # Check if the vector store is initialized and LLM is ready
+    if vector_store is None or llm is None or extraction_chain is None:
+        error_msg = "RAG Error: Core components (Vector Store or LLM) are not initialized. Please ensure the 'indexing_requests' queue was processed successfully."
         print(error_msg)
         response_payload = {"original_prompt": question, "error": error_msg, "timestamp": time.time()}
         publish_answer(response_payload, channel, properties)
@@ -234,8 +286,11 @@ def process_rag_query(question: str, channel, properties):
         # Step 2: Retrieve relevant documents with Milvus filter
         search_kwargs = {"k": 8}
         if mgrs_query:
-            filter_expr = f"mgrs == '{mgrs_query}'"
+            # We enforce that the mgrs metadata field is a string in indexing, 
+            # so this filter should now work reliably.
+            filter_expr = f'mgrs == "{mgrs_query}"'
             search_kwargs['expr'] = filter_expr
+            print(f"RAG Step 2 (Retrieval): Using filter: {filter_expr}")
 
         retriever = vector_store.as_retriever(search_kwargs=search_kwargs)
         retrieved_docs = retriever.invoke(question)
@@ -262,6 +317,8 @@ def process_rag_query(question: str, channel, properties):
         
     except Exception as e:
         print(f"RAG Error: Failed during pipeline execution: {e}")
+        import traceback
+        traceback.print_exc()
         response_payload = {
             "original_prompt": question,
             "error": str(e),
@@ -345,7 +402,6 @@ def start_consumer(connection):
 
 if __name__ == '__main__':
     if rmq_connection:
-        print(rmq_connection==True)
         try:
             # The service starts waiting for an indexing request before it can answer queries.
             start_consumer(rmq_connection)
