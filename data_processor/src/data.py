@@ -207,6 +207,7 @@ def ui_consumer(mgrs_coordinates):
         if method.routing_key == 'website_data':
             print(f" [x] Receiving web_data")
             message_data = json.loads(body.decode('utf-8'))
+            print(message_data)
 
             try:
                 url = message_data.get('url', 'unknown_source')
@@ -330,8 +331,8 @@ def main():
             conn.close()
             print("Database connection closed.")
 
-    mgrs_coordinates = ""
-    ui_consumer(mgrs_coordinates)
+    #mgrs_coordinates = ""
+    #ui_consumer(mgrs_coordinates)
 
 if __name__ == "__main__":
     main()
