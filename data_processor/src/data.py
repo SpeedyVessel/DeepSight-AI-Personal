@@ -209,7 +209,6 @@ def ui_consumer(mgrs_coordinates):
             message_data = json.loads(body.decode('utf-8'))
 
             try:
-                # Extract info from the incoming data
                 url = message_data.get('url', 'unknown_source')
                 new_hash = message_data.get('new_hash', str(hash(url)))
                 scraped_timestamp = message_data.get('scraped_timestamp', datetime.utcnow().strftime('%Y%m%d_%H%M%S'))
@@ -223,7 +222,7 @@ def ui_consumer(mgrs_coordinates):
                 latest_hash = get_latest_hash_for_source(cur, source_id)
 
                 if latest_hash == new_hash:
-                    print("  - Hash unchanged. Skipping insert.")
+                    print(" Hash unchanged. Skipping insert.")
                     conn.close()
                     return
 
@@ -241,7 +240,7 @@ def ui_consumer(mgrs_coordinates):
                 # Commit and close
                 conn.commit()
                 conn.close()
-                print(f"  - Web data stored successfully.\n")
+                print(f" Web data stored successfully.\n")
 
             except Exception as e:
                 print(f"  - ERROR while processing website_data: {e}")
@@ -296,7 +295,7 @@ def search_database(cur, user_input):
 
 def main():
     # Main function to process the JSON manifest and update the database.
-    manifest_path = 'hash_data.json'
+    #manifest_path = 'hash_data.json'
     mgrs_converter = mgrs.MGRS()
     conn = None
 
@@ -313,55 +312,10 @@ def main():
         conn.commit()
         print("Database schema created/updated successfully.")
 
-        print(f"\nProcessing manifest file: '{manifest_path}'...")
-        with open(manifest_path, 'r') as f:
-            hash_data = json.load(f)
-
-        for url, (new_hash, scraped_timestamp) in hash_data.items():
-            print(f"\nChecking source: {url}")
-
-            # This dictionary holds the data for the current item in the loop
-            message_to_send = {
-                "url": url,
-                "new_hash": new_hash,
-                "scraped_timestamp": scraped_timestamp
-            }
-            # publish_my_damn_data(message_to_send)
-            
-            source_id = get_or_create_source_id(cur, url)
-            latest_db_hash = get_latest_hash_for_source(cur, source_id)
-
-            if latest_db_hash == new_hash:
-                # prints the timestamp even if the hash is unchanged.
-                print(f"  - Hash is unchanged. Manifest timestamp is '{scraped_timestamp}'. No action needed.")
-            else:
-                # This line prints the raw timestamp from the hash manifest.
-                print(f" Processing data scraped at: '{scraped_timestamp}'")
-
-                filename_from_url = url.split('/')[-1] # Gets 'wp2725fix.txt'
-                identifier = filename_from_url.replace('fix.txt', '') # Gets 'wp2725'
-                data_file_path = os.path.join("scraped_data", f"scraped_data_{identifier}.json")
-                
-                # PARSE the data from the file into a dictionary
-                parsed_data = parse_new_data(data_file_path)
-
-                # STORE the data if parsing was successful
-                if parsed_data:
-                    # Augment the parsed data with the necessary metadata before storing
-                    parsed_data['metadata'] = {
-                        'source_id': source_id,
-                        'new_hash': new_hash,
-                        'scraped_timestamp': scraped_timestamp
-                    }
-                    store_data(cur, parsed_data, mgrs_converter)
-
-        # Commit the entire transaction if all files processed successfully
-        conn.commit()
-        print("\n--- Data processing complete. ---")
-
         query_display_data(cur)
-        processing_end_time = datetime.now()
-        print(f" Data processing finished at: {processing_end_time} ")
+        
+        #processing_end_time = datetime.now()
+        #print(f" Data processing finished at: {processing_end_time} ")
 
     except FileNotFoundError as e:
         print(f"FATAL ERROR: A required file was not found: {e.filename}")
@@ -376,13 +330,11 @@ def main():
             conn.close()
             print("Database connection closed.")
 
-        
-
-    # mgrs_coordinates = ""
-    # ui_consumer(mgrs_coordinates)
-
-if __name__ == "__main__":
-    # main()
     mgrs_coordinates = ""
     ui_consumer(mgrs_coordinates)
+
+if __name__ == "__main__":
+    main()
+    # mgrs_coordinates = ""
+    # ui_consumer(mgrs_coordinates)
 
