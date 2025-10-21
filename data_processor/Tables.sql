@@ -1,43 +1,56 @@
 -- Table to store the unique URLs of data sources.
 CREATE TABLE IF NOT EXISTS sources (
-source_id SERIAL PRIMARY KEY,
-url VARCHAR(512) UNIQUE NOT NULL,
-first_seen_at TIMESTAMPTZ DEFAULT NOW()
+    source_id SERIAL PRIMARY KEY,
+    url VARCHAR(512) UNIQUE NOT NULL,
+    first_seen_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS source_hashes (
-hash_id SERIAL PRIMARY KEY,
-source_id INT REFERENCES sources(source_id) ON DELETE CASCADE,
-content_hash VARCHAR(256) NOT NULL,
-scraped_at TIMESTAMPTZ NOT NULL,
-processed_at TIMESTAMPTZ DEFAULT NOW(),
-UNIQUE(source_id, content_hash) -- Prevents storing the exact same file version twice.
+    hash_id SERIAL PRIMARY KEY,
+    source_id INT REFERENCES sources(source_id) ON DELETE CASCADE,
+    content_hash VARCHAR(256) NOT NULL,
+    scraped_at TIMESTAMPTZ NOT NULL,
+    processed_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE(source_id, content_hash) -- Prevents storing the exact same file version twice.
 );
 
 -- Table for storm reports
 CREATE TABLE IF NOT EXISTS cyclone_fixes (
-report_id SERIAL PRIMARY KEY,
-hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
-system_name VARCHAR(255),
-fix_time VARCHAR(50),
-latitude DECIMAL(9, 6),
-longitude DECIMAL(9, 6),
-mgrs_grid VARCHAR(50),
-air_pressure_mb INT, 
-raw_json_data JSONB
+    report_id SERIAL PRIMARY KEY,
+    hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
+    system_name VARCHAR(255),
+    fix_time VARCHAR(50),
+    latitude DECIMAL(9, 6),
+    longitude DECIMAL(9, 6),
+    mgrs_grid VARCHAR(50),
+    air_pressure_mb INT, 
+    raw_json_data JSONB
 );
 
 -- Table for weather readings 
 CREATE TABLE IF NOT EXISTS weather_readings (
-reading_id SERIAL PRIMARY KEY,
-hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
-latitude DECIMAL(9, 6),
-longitude DECIMAL(9, 6),
-mgrs_grid VARCHAR(50),
-temperature_celsius DECIMAL(5, 2),
-wind_speed_kph DECIMAL(5, 2),
-wind_direction_degrees INT,
-raw_json_data JSONB
+    reading_id SERIAL PRIMARY KEY,
+    hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
+    station_name VARCHAR(100),
+    latitude DECIMAL(9, 6),
+    longitude DECIMAL(9, 6),
+    mgrs_grid VARCHAR(50),
+    temperature_celsius DECIMAL(5, 2),
+    humidity_percent DECIMAL(5, 2),
+    wind_speed_kph DECIMAL(5, 2),
+    wind_direction_degrees INT,
+    air_pressure_mb DECIMAL(6, 2),
+    raw_json_data JSONB
+);
+
+CREATE TABLE IF NOT EXISTS user_prompts(
+    prompt_id SERIAL PRIMARY KEY,
+    grid_query VARCHAR(50),
+    prompt_text TEXT,
+    status VARCHAR(50) DEFAULT 'pending',
+    received_at TIMESTAMPTZ DEFAULT NOW(),
+    llm_response TEXT
+
 );
 
 /*

@@ -7,9 +7,12 @@ import mgrs
 import pika
 import time
 
+# FOR JOBS from the UI
 UI_JOBS_QUEUE = "ui_jobs"
+# FOR results going back to the User Interface
 UI_RESULTS_QUEUE =  "ui_results"
 GRID_SECTIONS_QUEUE = "grid_sections"
+
 
 def get_db_connection():
     # Establishes and returns a database connection using .env variables.
@@ -95,7 +98,22 @@ def store_data(cur, new_data: dict, mgrs_converter):
                 new_data.get('dvorak'), new_data.get('source'), json.dumps(new_data)
             )
         )
-        print(f"  - Successfully stored fix for system: {new_data.get('system')}")
+        print(f" Successfully stored fix for system: {new_data.get('system')}")
+
+        # Insert the structured data from the dictionary into the weather_reaadings table
+        cur.execute(
+            """
+            INSERT INTO weather_readings
+            (hash_id, station_name, latitude, longitude, mgrs_grid, temperature_celsius,
+             humidity_percent, wind_speed_kph, wind_direction_degrees, air_pressure_mb, raw_json_data)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
+            """,
+            (
+                hash_id, new_data.get('station'), lat, lon, mgrs_grid, new_data.get('temperature_celsius'), new_data.get('humidity_percent'),
+                new_data.get('wind_speed_kph'), new_data.get('wind_direction_degrees'), new_data.get('air_pressure_mb'), json.dumps(new_data)
+            )
+        )
+        print(f" Successfully stored weather data for station: {new_data.get('station')}")
 
     except Exception as e:
         print(f"  - DATABASE ERROR: Failed to store data: {e}")
@@ -166,15 +184,70 @@ def ui_consumer(mgrs_coordinates):
 
     def callback(ch, method, properties, body):
         if method.routing_key == 'ui_jobs':
+
+            #Receive grid coordinates
+            print(f" [x] Received ui_jobs: {body.decode()}")
             message_data = json.loads(body.decode('utf-8'))
-            mgrs_coordinates = message_data['payload']['query']
-            publish_ui(mgrs_coordinates)
-            print(f" [x] Received ui_jobs: {body}")
-            print(f"Sent {mgrs_coordinates} to front end")
+            mgrs_to_search = message_data['payload']['grid']
+            # publish_ui(mgrs_coordinates)
+
+            #Search database
+            conn = get_db_connection()
+            cur = conn.cursor()
+            search_results = search_database(cur, mgrs_to_search)
+            conn.close()
+
+            #Publish results
+            results_body = json.dumps(search_results)
+
+            #Call the publish_ui with the results
+            publish_ui(results_body)
+            print(f"Sent {len(search_results)} to front end")
+
         if method.routing_key == 'website_data':
             print(f" [x] Receiving web_data")
             message_data = json.loads(body.decode('utf-8'))
-            print(body)
+
+            try:
+                # Extract info from the incoming data
+                url = message_data.get('url', 'unknown_source')
+                new_hash = message_data.get('new_hash', str(hash(url)))
+                scraped_timestamp = message_data.get('scraped_timestamp', datetime.utcnow().strftime('%Y%m%d_%H%M%S'))
+
+                # Connect to database
+                conn = get_db_connection()
+                cur = conn.cursor()
+
+                # Create/get source
+                source_id = get_or_create_source_id(cur, url)
+                latest_hash = get_latest_hash_for_source(cur, source_id)
+
+                if latest_hash == new_hash:
+                    print("  - Hash unchanged. Skipping insert.")
+                    conn.close()
+                    return
+
+                # Attach metadata so store_data() can use it
+                message_data['metadata'] = {
+                    'source_id': source_id,
+                    'new_hash': new_hash,
+                    'scraped_timestamp': scraped_timestamp
+                }
+
+                # Convert coordinates and store into DB
+                mgrs_converter = mgrs.MGRS()
+                store_data(cur, message_data, mgrs_converter)
+
+                # Commit and close
+                conn.commit()
+                conn.close()
+                print(f"  - Web data stored successfully.\n")
+
+            except Exception as e:
+                print(f"  - ERROR while processing website_data: {e}")
+                if 'conn' in locals() and conn:
+                    conn.rollback()
+                    conn.close()
 
     channel.basic_consume(queue='ui_jobs', on_message_callback=callback, auto_ack=True)
     channel.basic_consume(queue='website_data', on_message_callback=callback, auto_ack=True)
@@ -192,13 +265,23 @@ def search_database(cur, user_input):
     # Write a DB query using the MGRS coordinates from the user.
     cur.execute(
         """
-        SELECT cf.system_name, cf.mgrs_grid, cf.latitude, cf.longitude
+        SELECT cf.system_name, cf.mgrs_grid, cf.latitude::float, cf.longitude::float
         FROM cyclone_fixes cf
         WHERE cf.mgrs_grid LIKE %s;
         """,
         (search_pattern,)
     )
     results = cur.fetchall() # This variable will hold the "query results".
+
+    cur.execute(
+        """
+        SELECT 'weather' AS type, wr.station_name, wr.mgrs_grid, wr.latitude::float, wr.longitude::float
+        FROM weather_readings wr
+        WHERE wr.mgrs_grid LIKE %s;
+        """,
+        (search_pattern,)
+    )
+    results.extend(cur.fetchall())
 
     if not results:
         print(f" No records found matching '{user_input}'.")
@@ -227,6 +310,7 @@ def main():
         # Ensure the database schema is created/updated
         with open('Tables.sql', 'r') as f:
             cur.execute(f.read())
+        conn.commit()
         print("Database schema created/updated successfully.")
 
         print(f"\nProcessing manifest file: '{manifest_path}'...")
@@ -294,9 +378,11 @@ def main():
 
         
 
-    mgrs_coordinates = ""
-    ui_consumer(mgrs_coordinates)
+    # mgrs_coordinates = ""
+    # ui_consumer(mgrs_coordinates)
 
 if __name__ == "__main__":
-    main()
+    # main()
+    mgrs_coordinates = ""
+    ui_consumer(mgrs_coordinates)
 
