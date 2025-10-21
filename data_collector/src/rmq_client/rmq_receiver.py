@@ -45,6 +45,8 @@ class Rmq_Receiver:
         print (f"Queued message: {message.get("site")}")
     
     # Setup each worker to watch it's respective channel
+    # instead have 1 consumer that spawns a worker when a message is seen
+    # play with exchanges and  
     def start_receiving(self, c_name: str):
         connection = pika.BlockingConnection(pika.ConnectionParameters(host=Config.RMQ_HOST))
         channel = connection.channel()
