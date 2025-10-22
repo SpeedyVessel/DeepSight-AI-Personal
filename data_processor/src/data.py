@@ -104,16 +104,21 @@ def store_data(cur, new_data: dict, mgrs_converter):
         cur.execute(
             """
             INSERT INTO weather_readings
-            (hash_id, station_name, latitude, longitude, mgrs_grid, temperature_celsius,
-             humidity_percent, wind_speed_kph, wind_direction_degrees, air_pressure_mb, raw_json_data)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
+            (hash_id, latitude, longitude, mgrs_grid, reading_time, temperature_2m, apparent_temperature, precipitation_probability,
+             precipitation, pressure_msl, surface_pressure, visibility,wind_speed_10m, wind_direction_10m, wind_gusts_10m, raw_json_data)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
             """,
             (
-                hash_id, new_data.get('station'), lat, lon, mgrs_grid, new_data.get('temperature_celsius'), new_data.get('humidity_percent'),
-                new_data.get('wind_speed_kph'), new_data.get('wind_direction_degrees'), new_data.get('air_pressure_mb'), json.dumps(new_data)
+                hash_id, lat, lon,mgrs_grid, new_data.get("date", [None])[0],  
+                (new_data.get("temperature_2m", [None])[0]), (new_data.get("apparent_temperature", [None])[0]),
+                (new_data.get("precipitation_probability", [None])[0]),(new_data.get("precipitation", [None])[0]),
+                (new_data.get("pressure_msl", [None])[0]), (new_data.get("surface_pressure", [None])[0]),
+                (new_data.get("visibility", [None])[0]), (new_data.get("wind_speed_10m", [None])[0]),
+                (new_data.get("wind_direction_10m", [None])[0]), (new_data.get("wind_gusts_10m", [None])[0]),
+                json.dumps(new_data)
             )
         )
-        print(f" Successfully stored weather data for station: {new_data.get('station')}")
+        print(f" Successfully stored weather data: {new_data.get('date')}")
 
     except Exception as e:
         print(f"  - DATABASE ERROR: Failed to store data: {e}")
@@ -122,8 +127,8 @@ def store_data(cur, new_data: dict, mgrs_converter):
 def query_display_data(cur):
     print("Data is in Database")
     try:
-        cur.execute(
-            """
+        # Cyclone data
+        cur.execute("""
             SELECT
                 s.url,
                 cf.system_name,
@@ -133,13 +138,32 @@ def query_display_data(cur):
             JOIN source_hashes sh ON cf.hash_id = sh.hash_id
             JOIN sources s ON sh.source_id = s.source_id
             ORDER BY sh.scraped_at;
-            """)
-        results = cur.fetchall()
+        """)
+        cyclone_results = cur.fetchall()
 
-        if not results:
+        # Weather data
+        cur.execute("""
+            SELECT
+                s.url,
+                wr.mgrs_grid,
+                wr.reading_time,
+                wr.temperature_2m,
+                wr.pressure_msl,
+                wr.wind_speed_10m
+            FROM weather_readings wr
+            JOIN source_hashes sh ON wr.hash_id = sh.hash_id
+            JOIN sources s ON sh.source_id = s.source_id
+            ORDER BY sh.scraped_at;
+        """)
+        weather_results = cur.fetchall()
+
+        total = len(cyclone_results) + len(weather_results)
+        if total == 0:
             print("No Data found in the table")
-            return
-        print(f"found {len(results)} data in the database ")
+            return       
+        print(f"found {total} records in the database ")
+        print(f"Cyclone fixes: {len(cyclone_results)}")
+        print(f" Weather reading: {len(weather_results)}")
 
     except Exception as e:
         print(f"Error can't read query {e}")
@@ -240,13 +264,14 @@ def ui_consumer(mgrs_coordinates):
 
                 # Commit and close
                 conn.commit()
-                conn.close()
                 print(f" Web data stored successfully.\n")
 
             except Exception as e:
                 print(f"  - ERROR while processing website_data: {e}")
                 if 'conn' in locals() and conn:
                     conn.rollback()
+            finally:
+                if 'conn' in locals() and conn:
                     conn.close()
 
     channel.basic_consume(queue='ui_jobs', on_message_callback=callback, auto_ack=True)
@@ -275,7 +300,7 @@ def search_database(cur, user_input):
 
     cur.execute(
         """
-        SELECT 'weather' AS type, wr.station_name, wr.mgrs_grid, wr.latitude::float, wr.longitude::float
+        SELECT wr.mgrs_grid, wr.latitude::float, wr.longitude::float, wr.temperature_2m, wr.pressure_msl
         FROM weather_readings wr
         WHERE wr.mgrs_grid LIKE %s;
         """,
@@ -288,10 +313,7 @@ def search_database(cur, user_input):
     else:
         print(f" Found {len(results)} matching records:")
         for row in results:
-            system_name, mgrs_grid, lat, lon = row
-            print(f" System: {system_name}")
-            print(f" MGRS: {mgrs_grid}")
-            print(f" Lat/Lon: {lat}, {lon}\n")
+            print(row)
     return results
 
 def main():

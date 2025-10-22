@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS cyclone_fixes (
     air_pressure_mb INT, 
     raw_json_data JSONB
 );
-
+/*
 -- Table for weather readings 
 CREATE TABLE IF NOT EXISTS weather_readings (
     reading_id SERIAL PRIMARY KEY,
@@ -40,6 +40,40 @@ CREATE TABLE IF NOT EXISTS weather_readings (
     wind_speed_kph DECIMAL(5, 2),
     wind_direction_degrees INT,
     air_pressure_mb DECIMAL(6, 2),
+    raw_json_data JSONB
+);*/
+
+CREATE TABLE IF NOT EXISTS weather_readings (
+    reading_id SERIAL PRIMARY KEY,
+    hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
+
+    -- Location metadata (you can fill these manually or from message metadata)
+    latitude DECIMAL(9,6),
+    longitude DECIMAL(9,6),
+    mgrs_grid VARCHAR(50),
+
+    -- Time for each hourly record
+    reading_time TIMESTAMP,
+
+    -- Variables from scraped_data_meteo.json
+    temperature_2m DECIMAL(5,2),
+    apparent_temperature DECIMAL(5,2),
+    precipitation_probability DECIMAL(5,2),
+    precipitation DECIMAL(5,2),
+    pressure_msl DECIMAL(7,2),
+    surface_pressure DECIMAL(7,2),
+    visibility DECIMAL(10,2),
+    wind_speed_10m DECIMAL(6,2),
+    wind_speed_80m DECIMAL(6,2),
+    wind_speed_120m DECIMAL(6,2),
+    wind_speed_180m DECIMAL(6,2),
+    wind_direction_10m DECIMAL(5,2),
+    wind_direction_80m DECIMAL(5,2),
+    wind_direction_120m DECIMAL(5,2),
+    wind_direction_180m DECIMAL(5,2),
+    wind_gusts_10m DECIMAL(6,2),
+
+    -- Raw backup
     raw_json_data JSONB
 );
 
