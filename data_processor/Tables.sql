@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS source_hashes (
 );
 
 -- Table for storm reports
-CREATE TABLE IF NOT EXISTS cyclone_fixes (
+CREATE TABLE IF NOT EXISTS cyclone_fix (
     report_id SERIAL PRIMARY KEY,
     hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
     system_name VARCHAR(255),
@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS cyclone_fixes (
     latitude DECIMAL(9, 6),
     longitude DECIMAL(9, 6),
     mgrs_grid VARCHAR(50),
+    dvorak_t_number TEXT,
+    imagery_source TEXT,
     air_pressure_mb INT, 
     raw_json_data JSONB
 );

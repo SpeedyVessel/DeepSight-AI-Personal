@@ -60,6 +60,7 @@ def parse_new_data(data_file_path: str) -> dict | None:
 
 def store_data(cur, new_data: dict, mgrs_converter):
     # Stores new data from a dictionary into the database.
+    print("Initiating try block")
     try:
         # Extract metadata and payload from the unified dictionary
         metadata = new_data.get('metadata', {})
@@ -86,10 +87,10 @@ def store_data(cur, new_data: dict, mgrs_converter):
             lon = float(lon_str[:-1]) * (1 if 'E' in lon_str.upper() else -1)
             mgrs_grid = mgrs_converter.toMGRS(lat, lon)
 
-        # Insert the structured data from the dictionary into the cyclone_fixes table
+        # Insert the structured data from the dictionary into the cyclone_fix table
         cur.execute(
             """
-            INSERT INTO cyclone_fixes
+            INSERT INTO cyclone_fix
             (hash_id, system_name, fix_time, latitude, longitude, mgrs_grid, dvorak_t_number, imagery_source, raw_json_data)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s);
             """,
@@ -118,6 +119,7 @@ def store_data(cur, new_data: dict, mgrs_converter):
                 json.dumps(new_data)
             )
         )
+        #print ("Test data")
         print(f" Successfully stored weather data: {new_data.get('date')}")
 
     except Exception as e:
@@ -134,7 +136,7 @@ def query_display_data(cur):
                 cf.system_name,
                 cf.fix_time,
                 cf.mgrs_grid
-            FROM cyclone_fixes cf
+            FROM cyclone_fix cf
             JOIN source_hashes sh ON cf.hash_id = sh.hash_id
             JOIN sources s ON sh.source_id = s.source_id
             ORDER BY sh.scraped_at;
@@ -291,7 +293,7 @@ def search_database(cur, user_input):
     cur.execute(
         """
         SELECT cf.system_name, cf.mgrs_grid, cf.latitude::float, cf.longitude::float
-        FROM cyclone_fixes cf
+        FROM cyclone_fix cf
         WHERE cf.mgrs_grid LIKE %s;
         """,
         (search_pattern,)
@@ -334,8 +336,17 @@ def main():
             cur.execute(f.read())
         conn.commit()
         print("Database schema created/updated successfully.")
+       
+        # Store parsed data
+        #store_data(cur, new_data, mgrs_converter)
+        #conn.commit()
+        #print("stored data into the database")
+
+        #Test data goes here
 
         query_display_data(cur)
+        print ("searched through the database")
+        #store_data(cur, mgrs_converter)
         
         #processing_end_time = datetime.now()
         #print(f" Data processing finished at: {processing_end_time} ")
@@ -353,8 +364,8 @@ def main():
             conn.close()
             print("Database connection closed.")
 
-    #mgrs_coordinates = ""
-    #ui_consumer(mgrs_coordinates)
+    mgrs_coordinates = ""
+    ui_consumer(mgrs_coordinates)
 
 if __name__ == "__main__":
     main()
