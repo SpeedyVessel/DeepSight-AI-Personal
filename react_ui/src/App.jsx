@@ -2,7 +2,7 @@ import { analyze } from './api'
 import { useState } from 'react'
 import { Formik } from 'formik'
 import * as Yup from 'yup'
-import SidebarPanels from './SidebarPanels.jsx';
+import SidebarPanels from './SidebarPanels.jsx'
 import {
   ThemeProvider,
   createTheme,
@@ -14,8 +14,16 @@ import {
   Typography,
   TextField,
   Autocomplete,
-  Box
+  Box,
+  Tooltip,
+  Fab,
 } from '@mui/material'
+import ViewSidebarIcon from '@mui/icons-material/ViewSidebar'
+
+// --- Layout constants ---
+const PANEL_WIDTH = 360
+const EDGE_CUSHION = 12
+const BUBBLE_MAX = { xs: '92%', md: '78%' }
 
 // --- MGRS helpers ---
 const normalizeGrid = s => (s || '').replace(/\s+/g, ' ').trim().toUpperCase()
@@ -45,7 +53,7 @@ function isValidMGRS (raw) {
   return false
 }
 
-// Yup schema (deduped)
+// Yup schema
 const formSchema = Yup.object({
   grid: Yup.string()
     .transform(v => normalizeGrid(v))
@@ -57,14 +65,12 @@ const formSchema = Yup.object({
     .required('Question is required'),
 })
 
-// === THEME (Option A: global input sizing) ===
+// Theme
 const theme = createTheme({
   palette: { mode: 'light', primary: { main: '#4f46e5' } },
   shape: { borderRadius: 16 },
   components: {
-    MuiTextField: {
-      defaultProps: { size: 'medium', fullWidth: true }
-    },
+    MuiTextField: { defaultProps: { size: 'medium', fullWidth: true } },
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
@@ -75,35 +81,52 @@ const theme = createTheme({
     },
     MuiAutocomplete: {
       defaultProps: { fullWidth: true },
-      styleOverrides: { inputRoot: { minHeight: 56, paddingTop: '0 !important', paddingBottom: '0 !important' } }
+      styleOverrides: {
+        inputRoot: { minHeight: 56, paddingTop: '0 !important', paddingBottom: '0 !important' }
+      }
     }
   }
 })
 
 export default function App () {
   const [messages, setMessages] = useState([])
-  const [sections, setSections] = useState(null)     // <- sidebar data
-  const [currentGrid, setCurrentGrid] = useState('') // <- for header chip
+  const [sections, setSections] = useState(null)
+  const [currentGrid, setCurrentGrid] = useState('')
+  const [sidebarOpen, setSidebarOpen] = useState(true)
 
   const recentCoords = ['32T KT 9876 5432', '36R XS 1111 2222', '18S UJ 2345 6789']
-  const panelWidth = 360
 
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
 
-      <Box sx={{
-        minHeight: '100vh',
-        display: 'grid',
-        gridTemplateColumns: { xs: '1fr', md: `minmax(0, 1fr) ${panelWidth}px` },
-        bgcolor: 'background.default'
-      }}>
+      <Box
+        sx={{
+          minHeight: '100vh',
+          display: 'grid',
+          gridTemplateColumns: {
+            xs: '1fr',
+            md: sidebarOpen ? `minmax(0, 1fr) ${PANEL_WIDTH}px` : '1fr'
+          },
+          bgcolor: 'background.default',
+          transition: 'grid-template-columns 200ms ease'
+        }}
+      >
         {/* LEFT COLUMN */}
-        <Box sx={{ px: { xs: 2, sm: 3, md: 4 }, py: 2 }}>
+        <Box sx={{ px: { xs: 2, sm: 3, md: 4 }, py: 2, position: 'relative' }}>
           <Box sx={{ mx: 'auto', width: '100%', maxWidth: 1400 }}>
-            <Stack direction='row' justifyContent='space-between' alignItems='center' mb={2}>
-              <Typography variant='h5' fontWeight={600}>DeepSight AI</Typography>
-              <Typography variant='body2' color='text.secondary'>Prototype • Last updated just now</Typography>
+            {/* header — move meta under bubble margin */}
+            <Stack
+              direction="row"
+              justifyContent="space-between"
+              alignItems="center"
+              mb={2}
+              sx={{ pr: { xs: 0, md: EDGE_CUSHION }, pl: { xs: 0, md: EDGE_CUSHION } }}
+            >
+              <Typography variant="h5" fontWeight={600}>DeepSight AI</Typography>
+              <Typography variant="body2" color="text.secondary">
+                Prototype • Last updated just now
+              </Typography>
             </Stack>
 
             <Formik
@@ -122,12 +145,17 @@ export default function App () {
                 setMessages(m => [...m, { role: 'ai', text: 'Thinking…', grid, ts: tempId }])
 
                 try {
-                  const data = await analyze({ grid, query }) // { summary, sections? }
+                  const data = await analyze({ grid, query })
                   const replyText = data?.summary || 'No summary returned.'
-                  setMessages(m => m.map(msg => (msg.ts === tempId ? { ...msg, ts: Date.now() + 1, text: replyText } : msg)))
-                  setSections(data?.sections ?? null) // <- sidebar data (or null to hide)
+                  setMessages(m =>
+                    m.map(msg => (msg.ts === tempId ? { ...msg, ts: Date.now() + 1, text: replyText } : msg))
+                  )
+                  setSections(data?.sections ?? null)
                 } catch (e) {
-                  setMessages(m => [...m, { role: 'ai', text: `${e.message || 'Network error.'}`, ts: Date.now() + 1 }])
+                  setMessages(m => [
+                    ...m,
+                    { role: 'ai', text: `Request failed: ${e.message || 'Network error.'}`, ts: Date.now() + 1 }
+                  ])
                 } finally {
                   helpers.setValues({ grid: values.grid, query: '' })
                   helpers.setTouched({ grid: false, query: false })
@@ -137,12 +165,26 @@ export default function App () {
               }}
             >
               {({ values, errors, touched, handleBlur, setFieldValue, handleSubmit, isValid, isSubmitting }) => (
-                <Grid container direction='column' sx={{ minHeight: 0 }}>
+                <Grid container direction="column" sx={{ minHeight: 0 }}>
+                  {/* INPUT ROW (flex, non-squishy) */}
                   <Grid item>
                     <form onSubmit={handleSubmit}>
-                      <Grid container spacing={2} alignItems='stretch'
-                        sx={{ p: 2, bgcolor: 'background.paper', boxShadow: 1, borderRadius: 3, mb: 3, width: '100%' }}>
-                        <Grid item xs={12} md={4}>
+                      <Box
+                        sx={{
+                          p: 2,
+                          bgcolor: 'background.paper',
+                          boxShadow: 1,
+                          borderRadius: 3,
+                          mb: 3,
+                          width: '100%',
+                          display: 'flex',
+                          flexDirection: { xs: 'column', md: 'row' },
+                          gap: 2,
+                          alignItems: 'stretch',
+                        }}
+                      >
+                        {/* GRID COORDS */}
+                        <Box sx={{ minWidth: 0, flex: { xs: '1 1 auto', md: '0 1 34%' } }}>
                           <Autocomplete
                             freeSolo
                             options={recentCoords}
@@ -160,8 +202,8 @@ export default function App () {
                             renderInput={params => (
                               <TextField
                                 {...params}
-                                name='grid'
-                                label='MGRS Grid Coordinates'
+                                name="grid"
+                                label="MGRS Grid Coordinates"
                                 onBlur={e => {
                                   const norm = normalizeGrid(e.target.value)
                                   setFieldValue('grid', norm, true)
@@ -173,45 +215,59 @@ export default function App () {
                               />
                             )}
                           />
-                        </Grid>
+                        </Box>
 
-                        <Grid item xs={12} md={7}>
+                        {/* QUERY */}
+                        <Box sx={{ minWidth: 0, flex: { xs: '1 1 auto', md: '1 1 0%' } }}>
                           <TextField
-                            name='query'
-                            label='Ask about risk, traffic, nearby ports…'
+                            name="query"
+                            label="Ask about risk, traffic, nearby ports…"
                             value={values.query}
                             onChange={e => setFieldValue('query', e.target.value)}
                             onBlur={handleBlur}
                             error={touched.query && Boolean(errors.query)}
                             helperText={touched.query && errors.query ? errors.query : ' '}
                           />
-                        </Grid>
+                        </Box>
 
-                        <Grid item xs={12} md='auto' sx={{ display: 'flex' }}>
+                        {/* SUBMIT BUTTON */}
+                        <Box sx={{ display: 'flex', alignItems: 'stretch', flex: '0 0 auto' }}>
                           <Button
-                            type='submit'
-                            variant='contained'
-                            size='medium'
-                            sx={{ px: 3, width: { xs: '100%', md: 'auto' }, height: { md: 56 }, alignSelf: 'stretch' }}
+                            type="submit"
+                            variant="contained"
+                            size="medium"
+                            sx={{
+                              px: 3,
+                              width: { xs: '100%', md: 'auto' },
+                              height: { md: 56 },
+                              alignSelf: 'stretch',
+                            }}
                             disabled={!isValid || isSubmitting || !values.grid || !values.query}
                           >
                             Submit
                           </Button>
-                        </Grid>
-                      </Grid>
+                        </Box>
+                      </Box>
                     </form>
                   </Grid>
 
-                  <Grid item xs zeroMinWidth sx={{ minHeight: 0 }}>
-                    <Grid container justifyContent='center' sx={{ height: '100%', overflow: 'auto' }}>
-                      <Grid item xs={12} md={10} lg={8}>
-                        <Stack spacing={1.5} sx={{ py: 1 }}>
-                          {messages.map((m, i) => (
-                            <MessageBubble key={i} role={m.role} text={m.text} />
-                          ))}
-                        </Stack>
-                      </Grid>
-                    </Grid>
+                  {/* CHAT */}
+                  <Grid item xs sx={{ minHeight: 0 }}>
+                    <Box
+                      sx={{
+                        position: 'relative',
+                        height: '100%',
+                        overflow: 'auto',
+                        pr: { xs: 0, md: EDGE_CUSHION },
+                        pl: { xs: 0, md: EDGE_CUSHION },
+                      }}
+                    >
+                      <Stack spacing={1.5} sx={{ py: 1 }}>
+                        {messages.map((m, i) => (
+                          <MessageBubble key={i} role={m.role} text={m.text} />
+                        ))}
+                      </Stack>
+                    </Box>
                   </Grid>
                 </Grid>
               )}
@@ -219,19 +275,48 @@ export default function App () {
           </Box>
         </Box>
 
-        {/* RIGHT COLUMN: sidebar */}
-        <Box sx={{
-          display: { xs: 'none', md: 'block' },
-          borderLeft: 1,
-          borderColor: 'divider',
-          height: '100vh',
-          position: 'sticky',
-          top: 0,
-          backgroundColor: 'background.paper'
-        }}>
-          <SidebarPanels grid={currentGrid || null} sections={sections} />
-        </Box>
+        {/* RIGHT SIDEBAR */}
+        {sidebarOpen && (
+          <Box
+            sx={{
+              display: { xs: 'none', md: 'block' },
+              borderLeft: 1,
+              borderColor: 'divider',
+              height: '100vh',
+              position: 'sticky',
+              top: 0,
+              backgroundColor: 'background.paper'
+            }}
+          >
+            <SidebarPanels
+              grid={currentGrid || null}
+              sections={sections}
+              onRequestClose={() => setSidebarOpen(false)}
+            />
+          </Box>
+        )}
       </Box>
+
+      {/* Reopen FAB when sidebar is closed (md+) */}
+      {!sidebarOpen && (
+        <Tooltip title="Show panels">
+          <Fab
+            color="primary"
+            size="small"
+            onClick={() => setSidebarOpen(true)}
+            sx={{
+              position: 'fixed',
+              right: 12,
+              top: 12,
+              display: { xs: 'none', md: 'flex' },
+              zIndex: (t) => t.zIndex.drawer + 1
+            }}
+            aria-label="Show panels"
+          >
+            <ViewSidebarIcon />
+          </Fab>
+        </Tooltip>
+      )}
     </ThemeProvider>
   )
 }
@@ -239,13 +324,21 @@ export default function App () {
 function MessageBubble ({ role, text }) {
   const isUser = role === 'user'
   return (
-    <Paper elevation={1} sx={{
-      alignSelf: isUser ? 'flex-end' : 'flex-start',
-      bgcolor: isUser ? 'primary.main' : 'background.paper',
-      color: isUser ? 'primary.contrastText' : 'text.primary',
-      px: 2, py: 1.5, width: 'fit-content', maxWidth: { xs: '85%', md: '70%' }, borderRadius: 3
-    }}>
-      <Typography variant='body2' whiteSpace='pre-line'>{text}</Typography>
+    <Paper
+      elevation={1}
+      sx={{
+        alignSelf: isUser ? 'flex-end' : 'flex-start',
+        marginRight: isUser ? `${EDGE_CUSHION}px` : 0,
+        marginLeft: !isUser ? `${EDGE_CUSHION}px` : 0,
+        bgcolor: isUser ? 'primary.main' : 'background.paper',
+        color: isUser ? 'primary.contrastText' : 'text.primary',
+        px: 2, py: 1.5,
+        width: 'fit-content',
+        maxWidth: BUBBLE_MAX,
+        borderRadius: 3
+      }}
+    >
+      <Typography variant="body2" whiteSpace="pre-line">{text}</Typography>
     </Paper>
   )
 }

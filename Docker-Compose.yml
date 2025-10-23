@@ -110,11 +110,7 @@ services:
       - app-network
 
   rmq_broker:
-<<<<<<< HEAD
-    profiles: ["comms", "demo", "full", "uidb", "rmq"]
-=======
     profiles: ["comms", "demo", "full", "rmq"]
->>>>>>> week_10_15
     image: rabbitmq:3-management
     container_name: rabbit_mq
     environment:
