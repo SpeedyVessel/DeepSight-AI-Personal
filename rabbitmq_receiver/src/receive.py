@@ -22,6 +22,7 @@ def main():
                 raise
     channel = connection.channel()
     
+<<<<<<< HEAD
     channel.queue_declare(queue='new_hashes')
     channel.queue_declare(queue='my_damn_data')
     channel.queue_declare(queue= 'testing')
@@ -41,6 +42,16 @@ def main():
     channel.basic_consume(queue='new_hashes', on_message_callback=callback, auto_ack=True)
     channel.basic_consume(queue='my_damn_data', on_message_callback=callback, auto_ack=True)
     channel.basic_consume(queue='testing', on_message_callback=callback, auto_ack=True)
+=======
+    channel.queue_declare(queue='hw_q')
+
+    def callback(ch, method, properties, body):
+        print("hellow from rk")
+        if method.routing_key == 'hw_q':
+            print(f" [x] print body: {body}")
+
+    channel.basic_consume(queue='hw_q', on_message_callback=callback, auto_ack=True)
+>>>>>>> week_10_15
 
     print(' [*] Waiting for messages. To exit press CTRL+C')
     channel.start_consuming()
