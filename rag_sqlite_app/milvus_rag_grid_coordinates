@@ -1,0 +1,191 @@
+import os
+import pandas as pd
+# Updated imports using community and core packages
+from langchain_community.llms import Ollama
+from langchain.docstore.document import Document
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_community.embeddings import OllamaEmbeddings
+from langchain_community.vectorstores import Milvus
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import PydanticOutputParser
+from pydantic import BaseModel, Field
+from typing import Optional
+
+# NOTE ON INSTALLATION:
+# Required Packages: pandas, langchain, langchain-community, pydantic, pymilvus
+# If 'pip' command is not recognized in PowerShell, use the full python path with -m pip:
+# E.g.: & C:/Users/Beyza/AppData/Local/Programs/Python/Python314/python.exe -m pip install pandas langchain langchain-community pydantic pymilvus
+# Additionally, to remove warnings, update the deprecated Ollama packages:
+# E.g.: & C:/Users/Beyza/AppData/Local/Programs/Python/Python314/python.exe -m pip install -U langchain-ollama
+# --------------------
+
+# --- 1. SETUP THE LLM ---
+ollama_host = os.getenv('OLLAMA_HOST', 'http://localhost:11434')
+try:
+    llm = Ollama(model="mistral", base_url=ollama_host)
+    print("Successfully connected to the Mistral model with Ollama.")
+except Exception as e:
+    print("Failed to connect to the Ollama model. Please ensure Ollama is running.")
+    print(f"Error: {e}")
+    exit()
+
+# --- 2. LOAD DATA FROM THE CSV FILE ---
+try:
+    # Use __file__ context if available, otherwise assume local execution
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    CSV_FILE = os.path.join(script_dir, 'sampledata.csv')
+except NameError:
+    CSV_FILE = 'sampledata.csv'
+
+if not os.path.exists(CSV_FILE):
+    print(f"Error: CSV file '{CSV_FILE}' not found.")
+    print("Please make sure the 'sampledata.csv' file is in the same directory as the script.")
+    exit()
+
+try:
+    df = pd.read_csv(CSV_FILE)
+    # Check for the mandatory GridCoordinates column
+    if 'GridCoordinates' not in df.columns:
+        raise ValueError("CSV file must contain a 'GridCoordinates' column.")
+    print(f"Successfully loaded {len(df)} records from the CSV file.")
+except Exception as e:
+    print(f"Failed to load data from the CSV file. Error: {e}")
+    exit()
+
+documents = []
+for index, row in df.iterrows():
+    # Construct the page content with the GridCoordinate for context
+    mgrs_coord = str(row['GridCoordinates']).strip()
+    
+    content = (
+        f"On {row['DateFull']} at MGRS grid coordinate {mgrs_coord}, "
+        f"the weather station reported an average temperature of {row['AvgTemp']}°F, "
+        f"a maximum of {row['MaxTemp']}°F, and a minimum of {row['MinTemp']}°F. "
+        f"Wind speed was {row['WindSpeed']} mph. "
+        f"Precipitation was {row['DataPrecipitation']} inches."
+    )
+    
+    doc = Document(
+        page_content=content,
+        metadata={
+            'source': os.path.basename(CSV_FILE),
+            'row_index': index,
+            'date': row['DateFull'],
+            # Store the MGRS coordinate directly for filtering
+            'mgrs': mgrs_coord 
+        }
+    )
+    documents.append(doc)
+
+# --- 3. SPLIT DOCUMENTS INTO CHUNKS ---
+text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
+docs = text_splitter.split_documents(documents)
+print(f"Processed the data into {len(docs)} chunks for the vector store.")
+
+# --- 4. CREATE EMBEDDINGS AND VECTOR STORE (USING Milvus) ---
+print("Creating embeddings and building the vector store...")
+embeddings = OllamaEmbeddings(model="mistral", base_url=ollama_host)
+try:
+    milvus_connection_args = {
+        "host": "localhost",
+        "port": "19530"
+    }
+    # Using a unique collection name to avoid conflicts with previous runs
+    vector = Milvus.from_documents(
+        docs,
+        embeddings,
+        collection_name="weather_mgrs_data",
+        connection_args=milvus_connection_args
+    )
+    print("Vector store created successfully using Milvus.")
+except Exception as e:
+    print(f"An error occurred while creating the Milvus vector store: {e}")
+    # Explicitly check for pymilvus error to guide the user
+    if "pymilvus" in str(e):
+        print("ACTION REQUIRED: Please install the Milvus dependency using the command below.")
+        print("& C:/Users/Beyza/AppData/Local/Programs/Python/Python314/python.exe -m pip install pymilvus")
+    exit()
+
+# --- 5. DEFINE ENTITY EXTRACTION PROMPT & CHAIN (WITH PydanticOutputParser) ---
+class Location(BaseModel):
+    # Field description updated to reflect MGRS
+    mgrs: Optional[str] = Field(description="The Military Grid Reference System (MGRS) coordinate string mentioned in the question.")
+
+parser = PydanticOutputParser(pydantic_object=Location)
+
+extraction_prompt = ChatPromptTemplate.from_messages([
+    ("system",
+     """You are a helpful assistant that extracts a single, complete MGRS coordinate string (e.g., 16S CC 74332 32906) from a user's question.
+     The coordinates may include spaces.
+     Please only return a JSON object with the string value, and do not include any other text.
+     If a coordinate is not mentioned, return null.
+
+     Example 1: What was the weather at 12S 43500 50000? -> {{"mgrs": "12S 43500 50000"}}
+     Example 2: Tell me about 06W UN 29013 73821 -> {{"mgrs": "06W UN 29013 73821"}}
+     
+     {format_instructions}
+     """),
+    ("user", "{input}")
+])
+extraction_chain = extraction_prompt | llm | parser
+
+# --- 6. DEFINE THE RAG PROMPT TEMPLATE (AS A STRING) ---
+rag_prompt_template_string = """
+Answer the following question based only on the provided context.
+Provide a concise answer and include the date and MGRS location from the context.
+If you don't know the answer, just say that you don't know based on the provided information.
+
+<context>
+{context}
+</context>
+
+Question: {input}
+"""
+
+# --- 7. INVOKE THE CHAIN WITH MANUAL, EXPLICIT STEPS ---
+# Test question using a GridCoordinate from your provided CSV (Anchorage, AK)
+question = "What were the max and min temperatures at grid coordinate 06W UN 29013 73821?"
+
+print(f"\nSending the following question to the RAG chain: '{question}'")
+
+try:
+    # Step 1: Use the LLM to extract the MGRS coordinate from the question
+    location = extraction_chain.invoke({"input": question, "format_instructions": parser.get_format_instructions()})
+    
+    # Strip whitespace to ensure a clean match against the database value
+    mgrs_query = location.mgrs.strip() if location.mgrs else None
+    print(f"Extracted MGRS from question: {mgrs_query}")
+
+    # Step 2: Manually build the filter and get the documents from the retriever
+    search_kwargs = {"k": 8}
+    
+    if mgrs_query:
+        # Build the filter expression for an EXACT string match on the 'mgrs' metadata field
+        filter_expr = f"mgrs == '{mgrs_query}'"
+        search_kwargs['expr'] = filter_expr
+        
+    # If no MGRS coordinate was extracted, the query will proceed without a filter,
+    # relying purely on semantic similarity (which will likely fail for specific data).
+    
+    retriever = vector.as_retriever(search_kwargs=search_kwargs)
+    retrieved_docs = retriever.invoke(question)
+    
+    print(f"Retrieved {len(retrieved_docs)} documents.")
+    
+    # Step 3: Manually format the prompt using Python's string formatting
+    formatted_prompt = rag_prompt_template_string.format(
+        input=question,
+        context='\n\n'.join([doc.page_content for doc in retrieved_docs])
+    )
+    
+    # Step 4: Invoke the LLM directly with the formatted prompt string
+    response = llm.invoke(formatted_prompt)
+    
+    print("\n--- RAG Response ---")
+    print(response)
+    print("--------------------\n")
+
+except Exception as e:
+    print(f"An error occurred while invoking the RAG chain: {e}")
+    print("NOTE: Ensure your Milvus server is running and accessible on localhost:19530.")
+    print("Also, check that the 'GridCoordinates' column in your CSV has clean, matching data.")

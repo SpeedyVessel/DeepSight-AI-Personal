@@ -20,5 +20,8 @@ COPY . .
 # Create directory for database
 RUN mkdir -p /app/data
 
+# Set Python to unbuffered mode for real-time logs
+ENV PYTHONUNBUFFERED=1
+
 # Default command
-CMD ["python", "RAG_with_milvus.py"]
+CMD ["python", "RAG_consumer_publisher.py"]
