@@ -1,11 +1,4 @@
-import logging
-import json
-import time
-import random
-import requests
-import pika
-import sys
-import os
+import logging, json, time, random, requests, pika, sys, os, threading, queue
 from pathlib import Path
 from datetime import datetime, timezone
 from src.config import Config
@@ -13,23 +6,15 @@ from abc import ABC, abstractmethod
 from hashlib import blake2b
 from typing import Any
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.FileHandler(Config.LOG_FILE),
-        logging.StreamHandler(),
-    ]
-)
-
 class BaseScraper(ABC):
-    def __init__(self, url, max_retries = None, scrape_interval=None):
+    def __init__(self, url, max_retries = None, scrape_interval=360):
         self.url = url
         self.max_retries = max_retries
-        self.scrape_interval = scrape_interval
+        self.scrape_interval = scrape_interval 
         self.new_hashes = {}
         self.stored_hashes = {}
         self.location = {}
+        self.request_queue = queue.Queue()
         self.logger = logging.getLogger(f"scraper.{self.__class__.__name__}")
 
     @abstractmethod
@@ -42,12 +27,40 @@ class BaseScraper(ABC):
         '''transforms data from website into a json string'''
         pass
 
-    def scrape(self):
+    def start(self):
+        self.thread = threading.Thread(target=self._run, daemon=False)
+        self.thread.start()
+    
+    def trigger_now(self, message):
+        self.request_queue.put(message)
+
+    def _run(self):
+        last_scheduled = time.time()
+
+        while True:
+            time_until_next = (self.scrape_interval) - (time.time() - last_scheduled)
+
+            try:
+                message = self.request_queue.get(timeout=time_until_next)
+                self.scrape(message)
+            except queue.Empty:
+                self.scrape(None)
+
+
+
+    def scrape(self, message):
         # use Config value if no parameter is passed in.
         if self.max_retries is None:
             self.max_retries = Config.MAX_RETRIES
         
-        # self.stored_hashes = self.receive_stored_hashes()
+        if  message:
+            self.set_stored_hashes(message.get("stored_hashes"))
+            self.set_location(message.get("location"))
+        else:
+            self.set_stored_hashes({})
+            self.set_location(["25.000", "71.000"])
+
+        site_data = None
 
         for attempt in range(self.max_retries):
             try:
@@ -56,7 +69,8 @@ class BaseScraper(ABC):
                 self.logger.info(f"Waiting {delay:.2f} seconds before request...")
                 time.sleep(delay)
                 self.logger.info(f"Scraping {self.url} ...")
-                site_data = self.scrape_website(52.52, 13.41)
+                site_data = self.scrape_website()
+                break
 
             except requests.exceptions.RequestException as e:
                 self.logger.error(f"Attempt {attempt + 1} failed: {e}")
@@ -83,8 +97,58 @@ class BaseScraper(ABC):
         is_new = new[0] != old[0]
         print(f"This is a new hash: {is_new}")
         return is_new
+
+    def get_new_hashes(self) -> dict:
+        return self.new_hashes
     
-    # RMQ producers and consumers   
+    def set_new_hash(self, n_hash: str):        
+        self.new_hashes[self.url] = self.validate_hash(n_hash)
+
+    def get_stored_hashes(self) -> dict:
+        return self.stored_hashes
+    
+    def set_stored_hashes(self, s_hash: dict[str, str]):
+        hashes_from_db = s_hash
+
+        for key, hash_value in hashes_from_db.items():
+            self.stored_hashes[key] = self.validate_hash(hash_value, key)
+    
+    def get_location(self) -> list[str, str]:
+        return self.location
+    
+    def set_location(self, lat: str, lng: str):
+        try:
+            lat_val = float(lat)
+            lng_val = float(lng)
+        except ValueError:
+            raise ValueError(f"Latitude and Longitude must be floats. Got {lat}, {lng}")
+        
+        if not -90 <= lat_val <= 90:
+            raise ValueError(f"Latitude must be between -90 and 90, got {lat_val}")
+        if not -180 <= lng_val <= 180:
+            raise ValueError(f"Longitude must be between -180 and 180. got {lng_val}")
+        
+        self.location = [lat, lng]
+
+    # Helper method to validate hashes
+    def validate_hash(self, value: str, label="hash") -> str:
+        if not isinstance(label, str):
+            raise TypeError("Key must be a string")
+        
+        if not isinstance(value, str):
+            raise TypeError("Hash must be a string")
+        
+        if len(value) != 128:
+            raise ValueError(f"Blake2B hash must be a 128 characters, got {len(value)}")
+        
+        try:
+            int(value, 16)
+        except ValueError: 
+            raise ValueError(f"Hash must be a hexidecimal got: {value}")
+        
+        return value
+    
+        # RMQ producers and consumers   
     def publish_site_data(self, site_data: dict[str, Any]):
         connection = pika.BlockingConnection(pika.ConnectionParameters(host=Config.RMQ_HOST))
         channel = connection.channel()
@@ -128,56 +192,6 @@ class BaseScraper(ABC):
                 sys.exit(0)
             except:
                 (os._exit(0))
-
-    def get_new_hashes(self) -> dict:
-        return self.new_hashes
-    
-    def set_new_hash(self, n_hash: str):        
-        self.new_hashes[self.url] = self.validate_hash(n_hash)
-
-    def get_stored_hashes(self) -> dict:
-        return self.stored_hashes
-    
-    def set_stored_hashes(self, s_hash: str):
-        hashes_from_db = json.loads(s_hash)
-
-        for key, hash_value in hashes_from_db.items():
-            self.stored_hashes[key] = self.validate_hash(hash_value, key)
-    
-    def get_location(self) -> list[str, str]:
-        return self.location
-    
-    def set_location(self, lat: str, lng: str):
-        try:
-            lat_val = float(lat)
-            lng_val = float(lng)
-        except ValueError:
-            raise ValueError(f"Latitude and Longitude must be floats. Got {lat}, {lng}")
-        
-        if not -90 <= lat_val <= 90:
-            raise ValueError(f"Latitude must be between -90 and 90, got {lat_val}")
-        if not -180 <= lng_val <= 180:
-            raise ValueError(f"Longitude must be between -180 and 180. got {lng_val}")
-        
-        self.location = [lat, lng]
-
-    # Helper method to validate hashes
-    def validate_hash(self, value: str, label="hash") -> str:
-        if not isinstance(label, str):
-            raise TypeError("Key must be a string")
-        
-        if not isinstance(value, str):
-            raise TypeError("Hash must be a string")
-        
-        if len(value) != 128:
-            raise ValueError(f"Blake2B hash must be a 128 characters, got {len(value)}")
-        
-        try:
-            int(value, 16)
-        except ValueError: 
-            raise ValueError(f"Hash must be a hexidecimal got: {value}")
-        
-        return value
 
 
     #TODO: remove these 2 save methods, only for dev printout

@@ -35,7 +35,7 @@ services:
       - app-network
 
   webscraper:
-    profiles: ["webscraper", "demo", "full"]
+    profiles: ["webscraper", "demo", "full", "webdb"]
     build: 
       context: ./data_collector
       dockerfile: Dockerfile
@@ -106,7 +106,7 @@ services:
       - app-network
 
   rmq_broker:
-    profiles: ["comms", "demo", "full", "uidb"]
+    profiles: ["comms", "demo", "full", "uidb", "webdb"]
     image: rabbitmq:3-management
     container_name: rabbit_mq
     environment:

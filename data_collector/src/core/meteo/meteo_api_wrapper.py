@@ -6,14 +6,12 @@ from retry_requests import retry
 from ..base_scraper import BaseScraper
 
 class Meteo_api_wrapper(BaseScraper):
-	def __init__(self, lat, lng, hashes):
+	def __init__(self):
 		super().__init__("https://api.open-meteo.com/v1/forecast")
 		# Setup the Open-Meteo API client with cache and retry on error
 		self.cache_session = requests_cache.CachedSession('.cache', expire_after = 3600)
 		self.retry_session = retry(self.cache_session, retries = 5, backoff_factor = 0.2)
 		self.openmeteo = openmeteo_requests.Client(session = self.retry_session)
-		self.set_location(lat, lng)
-		self.set_stored_hashes(hashes)
 		# Make sure all required weather variables are listed here
 		# The order of variables in hourly or daily is important to assign them correctly below
 		self.params = {

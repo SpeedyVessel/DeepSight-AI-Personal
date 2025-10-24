@@ -1,19 +1,29 @@
+from src.config import Config
 from .core.metoc import Scraper_jtwc
 from .core.meteo import Meteo_api_wrapper
 from .core.aviation_weather import Weather_data
 from .rmq_client import Rmq_Receiver
-import time, sys
+import time, sys, logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler(Config.LOG_FILE),
+        logging.StreamHandler(),
+    ]
+)
 
 def main():
-    # Quick test of a single scraper
-    #scrapers = [Scraper_jtwc(), Weather_data()]
-    #
-    #for scraper in scrapers:
-    #    scraper.scrape()
-    scraper=Meteo_api_wrapper()
-    scraper.scrape()
+    channels = ["site", "saved_hashes"]
+    scrapers = {
+        "meteo": Meteo_api_wrapper()
+    }
 
-    receiver = Rmq_Receiver()
+    for scraper in scrapers.values():
+        scraper.start()
+
+    receiver = Rmq_Receiver(channels, scrapers)
     receiver.consume()
 
     print("All services running. Press CTRL+C to stop.")
