@@ -62,7 +62,7 @@ services:
         max-file: "3"
 
   data_processor:
-    profiles: ["db", "full", "uidb", "webdb"]
+    profiles: ["db", "full", "uidb", "webdb", "ragdb"]
     build: 
       context: ./data_processor
       dockerfile: Dockerfile
@@ -91,7 +91,7 @@ services:
 #======================================================================
 
   postgres:
-    profiles: ["db", "full", "uidb", "webdb"]
+    profiles: ["db", "full", "uidb", "webdb", "ragdb"]
     image: postgres:15
     container_name: postgres_db
     environment:
@@ -110,7 +110,7 @@ services:
       - app-network
 
   rmq_broker:
-    profiles: ["comms", "demo", "full", "uidb", "rmq", "webdb"]
+    profiles: ["comms", "demo", "full", "uidb", "rmq", "webdb", "ragdb"]
     image: rabbitmq:3-management
     container_name: rabbit_mq
     environment:
@@ -168,7 +168,7 @@ services:
 # VECTOR DATABASE SERVICES
 #====================================================================== 
   etcd:
-    profiles: ["milvus"]
+    profiles: ["milvus", "ragdb"]
     container_name: milvus-etcd
     image: quay.io/coreos/etcd:v3.5.18
     environment:
@@ -188,7 +188,7 @@ services:
       - app-network
 
   minio:
-    profiles: ["milvus"]
+    profiles: ["milvus", "ragdb"]
     container_name: milvus-minio
     image: minio/minio:RELEASE.2024-12-18T13-15-44Z
     environment:
@@ -209,7 +209,7 @@ services:
       - app-network
 
   standalone:
-    profiles: ["milvus"]
+    profiles: ["milvus", "ragdb"]
     container_name: milvus-standalone
     image: milvusdb/milvus:v2.6.2
     command: ["milvus", "run", "standalone"]
@@ -241,7 +241,7 @@ services:
 #======================================================================
 
   ollama:
-    profiles: ["rag", "full"]
+    profiles: ["rag", "full", "ragdb"]
     image: ollama/ollama:latest
     container_name: ollama
     volumes:
@@ -256,7 +256,7 @@ services:
       - app-network
 
   rag-app:
-    profiles: ["rag", "full"]
+    profiles: ["rag", "full", "ragdb"]
     build:
       context: ./rag_sqlite_app
       dockerfile: Dockerfile
@@ -272,7 +272,7 @@ services:
       - OLLAMA_HOST=http://ollama:11434
 
   rag-setup:
-    profiles: ["rag", "full"]
+    profiles: ["rag", "full", "ragdb"]
     build:
       context: ./rag_sqlite_app
       dockerfile: Dockerfile

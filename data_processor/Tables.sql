@@ -79,13 +79,17 @@ CREATE TABLE IF NOT EXISTS weather_readings (
     raw_json_data JSONB
 );
 
-CREATE TABLE IF NOT EXISTS user_prompts(
-    prompt_id SERIAL PRIMARY KEY,
-    grid_query VARCHAR(50),
-    prompt_text TEXT,
-    status VARCHAR(50) DEFAULT 'pending',
+CREATE TABLE IF NOT EXISTS llm_responses(
+    -- prompt_id SERIAL PRIMARY KEY,
+    id SERIAL PRIMARY KEY,
+    -- grid_query VARCHAR(50),
+    mgrs_filter VARCHAR(50),
+    -- prompt_text TEXT,
+    user_prompt TEXT,
+    -- status VARCHAR(50) DEFAULT 'pending',
+    llm_answer TEXT,
     received_at TIMESTAMPTZ DEFAULT NOW(),
-    llm_response TEXT
+    -- llm_response TEXT
 
 );
 

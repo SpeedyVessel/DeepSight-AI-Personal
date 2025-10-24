@@ -170,6 +170,8 @@ def query_display_data(cur):
     except Exception as e:
         print(f"Error can't read query {e}")
 
+# ------------------------------ UI Producer ------------------------------------ #
+
 def publish_ui(data_dictionary): #dictionary in ()
         #def publish_my_damn_data(data_dictionary: dict)
         connection = pika.BlockingConnection(pika.ConnectionParameters(host=os.getenv("RMQ_HOST")))
@@ -184,6 +186,29 @@ def publish_ui(data_dictionary): #dictionary in ()
         channel.basic_publish(exchange='', routing_key='ui_results', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
         print("Sent ui_results")
         connection.close()
+
+# ------------------------------ LLM Producer ------------------------------------ #
+
+def publish_indexing_request(scraped_data: dict, grid_coordinates: str):
+    # Publishes data and grid coordinates to the LLM for processing.
+    try:
+        connection = pika.BlockingConnection(pika.ConnectionParameters(host=os.getenv("RMQ_HOST")))
+        channel = connection.channel()
+        # Declare the queue that LLM will consume from
+        channel.queue_declare(queue='indexing_requests')
+        # Package the grid and scraped data together
+        payload = {
+            "grid": grid_coordinates,
+            "data": scraped_data
+        }
+        message_body = json.dumps(payload)
+        print(message_body)
+        # Publish message to LLM
+        channel.basic_publish( exchange='', routing_key='indexing_requests', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
+        print(f" Sent data and grid '{grid_coordinates}' to LLM for indexing")
+        connection.close()
+    except Exception as e:
+        print(f"Failed to publish to LLM: {e}")
 
 def ui_consumer(mgrs_coordinates):
     rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
@@ -207,8 +232,12 @@ def ui_consumer(mgrs_coordinates):
     
     channel.queue_declare(queue='ui_jobs')
     channel.queue_declare(queue='website_data')
+    channel.queue_declare(queue='rag_responses')
 
     def callback(ch, method, properties, body):
+
+        # ----------------- UI Consumer ------------------------------------ #
+
         if method.routing_key == 'ui_jobs':
 
             #Receive grid coordinates
@@ -229,6 +258,8 @@ def ui_consumer(mgrs_coordinates):
             #Call the publish_ui with the results
             publish_ui(results_body)
             print(f"Sent {len(search_results)} to front end")
+
+            # -------------- WEB SCRAPER CONSUMER ----------------------------- #
 
         if method.routing_key == 'website_data':
             print(f" [x] Receiving web_data")
@@ -275,9 +306,39 @@ def ui_consumer(mgrs_coordinates):
             finally:
                 if 'conn' in locals() and conn:
                     conn.close()
+        
+            # --------------------------- RAG RESPONSE CONSUMER --------------------------- #
+
+        if method.routing_key == 'rag_responses':
+            print(f" [x] Received response from LLM: {body.decode()}")
+            try:
+                response = json.loads(body.decode('utf-8'))
+                mgrs_filter = response.get('mgrs_filter', '')
+                user_prompt = response.get('original_prompt', '')
+                llm_answer = response.get('llm_answer', '')
+
+                conn = get_db_connection()
+                cur = conn.cursor()
+
+                # Insert directly into llm_responses table
+                cur.execute("""
+                    INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
+                    VALUES (%s, %s, %s);
+                """, (mgrs_filter, user_prompt, llm_answer))
+
+                conn.commit()
+                conn.close()
+
+                print(f" Stored LLM response for grid '{mgrs_filter}' in llm_responses table.")
+
+            except json.JSONDecodeError:
+                print(" Failed to decode LLM response.")
+            except Exception as e:
+                print(f"Database insert failed: {e}")
 
     channel.basic_consume(queue='ui_jobs', on_message_callback=callback, auto_ack=True)
     channel.basic_consume(queue='website_data', on_message_callback=callback, auto_ack=True)
+    channel.basic_consume(queue='rag_responses', on_message_callback=callback, auto_ack=True)
 
     print(' [*] Waiting for messages. To exit press CTRL+C')
     channel.start_consuming()
