@@ -2,6 +2,7 @@ import openmeteo_requests
 import pandas as pd
 import requests_cache
 import json
+from datetime import datetime
 from retry_requests import retry
 from ..base_scraper import BaseScraper
 
@@ -69,7 +70,10 @@ class Meteo_api_wrapper(BaseScraper):
 		    inclusive = "left"
 		)
 
-		hourly_data = {"date": date_range.astype(str).tolist()}
+		hourly_data = {
+			"url": self.url,
+			"scraped_timestamp": datetime.utcnow().strftime('%Y%m%d_%H%M%S'),
+			"date": date_range.astype(str).tolist()}
 
 		hourly_data["temperature_2m"] = hourly_temperature_2m.tolist()
 		hourly_data["apparent_temperature"] = hourly_apparent_temperature.tolist()
@@ -92,6 +96,7 @@ class Meteo_api_wrapper(BaseScraper):
 		return hourly_data
 	
 	def parse_content(self, data: dict) -> str:
+		data["new_hash"]=self.new_hashes
 		json_data = json.dumps(data)
 		self.hash_scraped_data(json_data)
 		if self.is_new_hash(self.url):
