@@ -9,8 +9,7 @@ from typing import Any
 class BaseScraper(ABC):
     def __init__(self, url, max_retries = None, scrape_interval=360):
         self.url = url
-        self.max_retries = max_retries
-        self.scrape_interval = scrape_interval 
+        self.max_retries = max_retries 
         self.new_hashes = {}
         self.stored_hashes = {}
         self.location = {}
@@ -27,38 +26,19 @@ class BaseScraper(ABC):
         '''transforms data from website into a json string'''
         pass
 
-    def start(self):
-        self.thread = threading.Thread(target=self._run, daemon=False)
-        self.thread.start()
-    
-    def trigger_now(self, message):
-        self.request_queue.put(message)
-
-    def _run(self):
-        last_scheduled = time.time()
-
-        while True:
-            time_until_next = (self.scrape_interval) - (time.time() - last_scheduled)
-
-            try:
-                message = self.request_queue.get(timeout=time_until_next)
-                self.scrape(message)
-            except queue.Empty:
-                self.scrape(None)
-
-
-
     def scrape(self, message):
         # use Config value if no parameter is passed in.
         if self.max_retries is None:
             self.max_retries = Config.MAX_RETRIES
-        
+        location = []
         if  message:
             self.set_stored_hashes(message.get("stored_hashes"))
-            self.set_location(message.get("location"))
+            location = message.get("location")
+            self.set_location(location.get("lat"), location.get("lng"))
         else:
             self.set_stored_hashes({})
-            self.set_location(["25.000", "71.000"])
+            self.set_location("25.000", "71.000")
+            location = self.get_location()
 
         site_data = None
 
@@ -95,9 +75,27 @@ class BaseScraper(ABC):
         new = self.new_hashes.get(href)
         old = self.stored_hashes.get(href)
         is_new = new[0] != old[0]
-        print(f"This is a new hash: {is_new}")
+        self.logger.info(f"This is a new hash: {is_new}")
         return is_new
-
+    
+    def validate_hash(self, value: str, label="hash") -> str:
+        if not isinstance(label, str):
+            raise TypeError("Key must be a string")
+        
+        if not isinstance(value, str):
+            raise TypeError("Hash must be a string")
+        
+        if len(value) != 128:
+            raise ValueError(f"Blake2B hash must be a 128 characters, got {len(value)}")
+        
+        try:
+            int(value, 16)
+        except ValueError: 
+            raise ValueError(f"Hash must be a hexidecimal got: {value}")
+        
+        return value
+    
+    # getters/setters
     def get_new_hashes(self) -> dict:
         return self.new_hashes
     
@@ -128,27 +126,9 @@ class BaseScraper(ABC):
         if not -180 <= lng_val <= 180:
             raise ValueError(f"Longitude must be between -180 and 180. got {lng_val}")
         
-        self.location = [lat, lng]
-
-    # Helper method to validate hashes
-    def validate_hash(self, value: str, label="hash") -> str:
-        if not isinstance(label, str):
-            raise TypeError("Key must be a string")
-        
-        if not isinstance(value, str):
-            raise TypeError("Hash must be a string")
-        
-        if len(value) != 128:
-            raise ValueError(f"Blake2B hash must be a 128 characters, got {len(value)}")
-        
-        try:
-            int(value, 16)
-        except ValueError: 
-            raise ValueError(f"Hash must be a hexidecimal got: {value}")
-        
-        return value
+        self.location = [lat, lng]    
     
-        # RMQ producers and consumers   
+    # RMQ producers   
     def publish_site_data(self, site_data: dict[str, Any]):
         connection = pika.BlockingConnection(pika.ConnectionParameters(host=Config.RMQ_HOST))
         channel = connection.channel()
@@ -161,7 +141,6 @@ class BaseScraper(ABC):
         connection.close()
 
     def publish_updated_hash(self):
-        self.logger.info(Config.RMQ_HOST)
         connection = pika.BlockingConnection(pika.ConnectionParameters(host=Config.RMQ_HOST))
         channel = connection.channel()
 
@@ -172,27 +151,26 @@ class BaseScraper(ABC):
         print("Sent new hashes")
         connection.close()
 
-    def receive_stored_hashes(self):
-        try: 
-            connection = pika.BlockingConnection(pika.ConnectionParameters(host=Config.RMQ_HOST))
-            channel = connection.channel()
-            
-            channel.queue_declare(queue='old_hashes')
+    # Spawn worker threads 
+    def start(self):
+        self.thread = threading.Thread(target=self._run, daemon=False)
+        self.thread.start()
+    
+    def trigger_now(self, message):
+        self.request_queue.put(message)
 
-            #TODO: this needs to build our stored hashes dict
-            def callback(ch, method, properties, body):
-                self.stored_hashes = json.loads(body)
-                print(f" [x] Received {body}")
+    def _run(self):
+        last_scheduled = time.time()
 
-            print(' [*] Waiting for messages. To exit press CTRL+C')
-            channel.start_consuming()
-        except KeyboardInterrupt:
-            print('Interrupted')
-            try: 
-                sys.exit(0)
-            except:
-                (os._exit(0))
+        while True:
+            time_until_next = (Config.SCRAPE_INTERVAL_SECONDS) - (time.time() - last_scheduled)
 
+            try:
+                message = self.request_queue.get(timeout=max(0, time_until_next))
+                self.scrape(message)
+            except queue.Empty:
+                self.scrape(None)
+                last_scheduled = time.time() 
 
     #TODO: remove these 2 save methods, only for dev printout
     def save_scraped_data(self, web_data: dict, href: str, base_filename="scraped_data"):

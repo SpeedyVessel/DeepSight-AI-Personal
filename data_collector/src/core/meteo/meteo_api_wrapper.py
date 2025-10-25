@@ -1,13 +1,12 @@
-import openmeteo_requests
-import pandas as pd
-import requests_cache
-import json
+import openmeteo_requests, pandas as pd, requests_cache, json
 from retry_requests import retry
 from ..base_scraper import BaseScraper
+from ...rmq_client import Rmq_Publisher
 
 class Meteo_api_wrapper(BaseScraper):
-	def __init__(self):
+	def __init__(self, publisher: Rmq_Publisher):
 		super().__init__("https://api.open-meteo.com/v1/forecast")
+		self.publisher = publisher
 		# Setup the Open-Meteo API client with cache and retry on error
 		self.cache_session = requests_cache.CachedSession('.cache', expire_after = 3600)
 		self.retry_session = retry(self.cache_session, retries = 5, backoff_factor = 0.2)
@@ -25,8 +24,9 @@ class Meteo_api_wrapper(BaseScraper):
 		}
 
 	def scrape_website(self) -> dict:
-		self.params["latitude"]=self.get_location[0]
-		self.params["longitude"]=self.get_location[1]
+		location = self.get_location()
+		self.params["latitude"]=location[0]
+		self.params["longitude"]=location[1]
 		
 		responses = self.openmeteo.weather_api(self.url, params=self.params)
 
@@ -55,12 +55,6 @@ class Meteo_api_wrapper(BaseScraper):
 		hourly_wind_direction_180m = hourly.Variables(14).ValuesAsNumpy()
 		hourly_wind_gusts_10m = hourly.Variables(15).ValuesAsNumpy()
 
-		#hourly_data = {"date": pd.date_range(
-		#	start = pd.to_datetime(hourly.Time(), unit = "s", utc = True),
-		#	end = pd.to_datetime(hourly.TimeEnd(), unit = "s", utc = True),
-		#	freq = pd.Timedelta(seconds = hourly.Interval()),
-		#	inclusive = "left"
-		#)}
 		# Create date range and convert to list of strings
 		date_range = pd.date_range(
 		    start = pd.to_datetime(hourly.Time(), unit = "s", utc = True),
@@ -96,8 +90,10 @@ class Meteo_api_wrapper(BaseScraper):
 	def parse_content(self, data: dict) -> str:
 		json_data = json.dumps(data)
 		self.hash_scraped_data(json_data)
+		
 		if self.is_new_hash(self.url):
-			self.publish_site_data(json_data)
-			self.publish_updated_hash()
-			self.save_hash_data()
+			self.publisher.publish("website_data", json_data)
+		
+		self.publisher.publish("new_hashes", self.new_hashes)
+		self.save_hash_data()
 			
