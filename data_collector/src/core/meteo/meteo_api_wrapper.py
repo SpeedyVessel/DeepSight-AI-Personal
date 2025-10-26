@@ -1,4 +1,12 @@
+<<<<<<< HEAD
 import openmeteo_requests, pandas as pd, requests_cache, json
+=======
+import openmeteo_requests
+import pandas as pd
+import requests_cache
+import json
+from datetime import datetime
+>>>>>>> beyza_10-26
 from retry_requests import retry
 from ..base_scraper import BaseScraper
 
@@ -61,7 +69,10 @@ class Meteo_api_wrapper(BaseScraper):
 		    inclusive = "left"
 		)
 
-		hourly_data = {"date": date_range.astype(str).tolist()}
+		hourly_data = {
+			"url": self.url,
+			"scraped_timestamp": datetime.utcnow().strftime('%Y%m%d_%H%M%S'),
+			"date": date_range.astype(str).tolist()}
 
 		hourly_data["temperature_2m"] = hourly_temperature_2m.tolist()
 		hourly_data["apparent_temperature"] = hourly_apparent_temperature.tolist()
@@ -81,17 +92,22 @@ class Meteo_api_wrapper(BaseScraper):
 		hourly_data["wind_gusts_10m"] = hourly_wind_gusts_10m.tolist()
 
 		hourly_dataframe = pd.DataFrame(data = hourly_data)
-		self.save_scraped_data(hourly_data, "meteo")
-		print("\nHourly data\n", hourly_dataframe)
 		return hourly_data
 	
 	def parse_content(self, data: dict) -> str:
+		data["new_hash"]=self.new_hashes
 		json_data = json.dumps(data)
 		self.hash_scraped_data(json_data)
 		
 		if self.is_new_hash(self.url):
+<<<<<<< HEAD
 			self.publish_site_data(data)
 		
 		self.publish_updated_hash()
 		self.save_hash_data()
+=======
+			self.logger.info("XXXXXXXXXXXXXXXXXXXXPublishing Data to DB via RMQXXXXXXXXXXXXXXXXXXXXXXXXX")
+			self.publish_site_data(json_data)
+			self.publish_updated_hash()
+>>>>>>> beyza_10-26
 			

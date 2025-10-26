@@ -91,6 +91,10 @@ services:
     environment:
       - DB_PATH=/app/data/maritime_data.db
       - PYTHONPATH=/app:/app/
+      - RMQ_HOST=rmq_broker
+      - RMQ_PORT=5672
+      - RMQ_USER=${RABBITMQ_USER:-guest}
+      - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
     develop:
       watch:
         - action: sync+restart

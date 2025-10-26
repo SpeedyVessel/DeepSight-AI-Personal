@@ -28,4 +28,4 @@ RUN chown -R processor:processor /app
 # Switch to non-root user
 USER processor
 
-CMD ["python", "src/consumer.py"]
+CMD ["python", "-u", "src/data.py"]

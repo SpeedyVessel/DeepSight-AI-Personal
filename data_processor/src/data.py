@@ -4,7 +4,17 @@ import json
 from dotenv import load_dotenv
 from datetime import datetime
 import mgrs
+import pika
+import time
 
+# ------------------------------------------------ Global Variables --------------------------------------------------------- #
+# FOR JOBS from the UI
+UI_JOBS_QUEUE = "ui_jobs"
+# FOR results going back to the User Interface
+UI_RESULTS_QUEUE =  "ui_results"
+GRID_SECTIONS_QUEUE = "grid_sections"
+
+# ------------------------------------------------- DB Connection ------------------------------------------------------------ #
 def get_db_connection():
     # Establishes and returns a database connection using .env variables.
     load_dotenv()
@@ -13,6 +23,7 @@ def get_db_connection():
         password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
     )
 
+# ------------------------------------------------- DB Helpers ---------------------------------------------------------------- # 
 def get_or_create_source_id(cur, url):
     # Finds a source by URL or creates it if it doesn't exist.
     cur.execute("SELECT source_id FROM sources WHERE url = %s;", (url,))
@@ -51,6 +62,7 @@ def parse_new_data(data_file_path: str) -> dict | None:
 
 def store_data(cur, new_data: dict, mgrs_converter):
     # Stores new data from a dictionary into the database.
+    print("Initiating try block")
     try:
         # Extract metadata and payload from the unified dictionary
         metadata = new_data.get('metadata', {})
@@ -77,10 +89,10 @@ def store_data(cur, new_data: dict, mgrs_converter):
             lon = float(lon_str[:-1]) * (1 if 'E' in lon_str.upper() else -1)
             mgrs_grid = mgrs_converter.toMGRS(lat, lon)
 
-        # Insert the structured data from the dictionary into the cyclone_fixes table
+        # Insert the structured data from the dictionary into the cyclone_fix table
         cur.execute(
             """
-            INSERT INTO cyclone_fixes
+            INSERT INTO cyclone_fix
             (hash_id, system_name, fix_time, latitude, longitude, mgrs_grid, dvorak_t_number, imagery_source, raw_json_data)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s);
             """,
@@ -89,7 +101,28 @@ def store_data(cur, new_data: dict, mgrs_converter):
                 new_data.get('dvorak'), new_data.get('source'), json.dumps(new_data)
             )
         )
-        print(f"  - Successfully stored fix for system: {new_data.get('system')}")
+        print(f" Successfully stored fix for system: {new_data.get('system')}")
+
+        # Insert the structured data from the dictionary into the weather_reaadings table
+        cur.execute(
+            """
+            INSERT INTO weather_readings
+            (hash_id, latitude, longitude, mgrs_grid, reading_time, temperature_2m, apparent_temperature, precipitation_probability,
+             precipitation, pressure_msl, surface_pressure, visibility,wind_speed_10m, wind_direction_10m, wind_gusts_10m, raw_json_data)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
+            """,
+            (
+                hash_id, lat, lon,mgrs_grid, new_data.get("date", [None])[0],  
+                (new_data.get("temperature_2m", [None])[0]), (new_data.get("apparent_temperature", [None])[0]),
+                (new_data.get("precipitation_probability", [None])[0]),(new_data.get("precipitation", [None])[0]),
+                (new_data.get("pressure_msl", [None])[0]), (new_data.get("surface_pressure", [None])[0]),
+                (new_data.get("visibility", [None])[0]), (new_data.get("wind_speed_10m", [None])[0]),
+                (new_data.get("wind_direction_10m", [None])[0]), (new_data.get("wind_gusts_10m", [None])[0]),
+                json.dumps(new_data)
+            )
+        )
+        #print ("Test data")
+        print(f" Successfully stored weather data: {new_data.get('date')}")
 
     except Exception as e:
         print(f"  - DATABASE ERROR: Failed to store data: {e}")
@@ -98,31 +131,271 @@ def store_data(cur, new_data: dict, mgrs_converter):
 def query_display_data(cur):
     print("Data is in Database")
     try:
-        cur.execute(
-            """
+        # Cyclone data
+        cur.execute("""
             SELECT
                 s.url,
                 cf.system_name,
                 cf.fix_time,
                 cf.mgrs_grid
-            FROM cyclone_fixes cf
+            FROM cyclone_fix cf
             JOIN source_hashes sh ON cf.hash_id = sh.hash_id
             JOIN sources s ON sh.source_id = s.source_id
             ORDER BY sh.scraped_at;
-            """)
-        results = cur.fetchall()
+        """)
+        cyclone_results = cur.fetchall()
 
-        if not results:
+        # Weather data
+        cur.execute("""
+            SELECT
+                s.url,
+                wr.mgrs_grid,
+                wr.reading_time,
+                wr.temperature_2m,
+                wr.pressure_msl,
+                wr.wind_speed_10m
+            FROM weather_readings wr
+            JOIN source_hashes sh ON wr.hash_id = sh.hash_id
+            JOIN sources s ON sh.source_id = s.source_id
+            ORDER BY sh.scraped_at;
+        """)
+        weather_results = cur.fetchall()
+
+        total = len(cyclone_results) + len(weather_results)
+        if total == 0:
             print("No Data found in the table")
-            return
-        print(f"found {len(results)} data in the database ")
+            return       
+        print(f"found {total} records in the database ")
+        print(f"Cyclone fixes: {len(cyclone_results)}")
+        print(f" Weather reading: {len(weather_results)}")
 
     except Exception as e:
         print(f"Error can't read query {e}")
 
+# ------------------------------ UI Producer ------------------------------------ #
+
+def publish_ui(data_dictionary): #dictionary in ()
+        #def publish_my_damn_data(data_dictionary: dict)
+        connection = pika.BlockingConnection(pika.ConnectionParameters(host=os.getenv("RMQ_HOST")))
+        channel = connection.channel()
+        #my_damn_data = "Data...Damn" # json dumps
+
+        #channel.queue_declare(queue='my_damn_data')
+        channel.queue_declare(queue='ui_results')
+        message_body = data_dictionary
+        #message_body = json.dumps(my_damn_data)
+
+        channel.basic_publish(exchange='', routing_key='ui_results', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
+        print("Sent ui_results")
+        connection.close()
+
+# ------------------------------ LLM Producer ------------------------------------ #
+
+def publish_indexing_request(scraped_data: dict, grid_coordinates: str):
+    # Publishes data and grid coordinates to the LLM for processing.
+    try:
+        connection = pika.BlockingConnection(pika.ConnectionParameters(host=os.getenv("RMQ_HOST")))
+        channel = connection.channel()
+        # Declare the queue that LLM will consume from
+        channel.queue_declare(queue='indexing_requests')
+        # Package the grid and scraped data together
+        payload = {
+            "grid": grid_coordinates,
+            "data": scraped_data
+        }
+        message_body = json.dumps(payload)
+        print(message_body)
+        # Publish message to LLM
+        channel.basic_publish( exchange='', routing_key='indexing_requests', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
+        print(f" Sent data and grid '{grid_coordinates}' to LLM for indexing")
+        connection.close()
+    except Exception as e:
+        print(f"Failed to publish to LLM: {e}")
+
+def ui_consumer(mgrs_coordinates):
+    rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
+    max_retries = 10
+    retry_delay = 3
+
+    for attempt in range(max_retries):
+        try:
+            print(f"{attempt + 1}/{max_retries}: Connecting to: {rmq_host}...")
+            connection = pika.BlockingConnection(pika.ConnectionParameters(host=rmq_host))
+            print("Connected Successfully!")
+            break
+        except pika.exceptions.AMQPConnectionError as e:
+            if attempt < max_retries - 1:
+                print(f"Connection failed: {e}. Retrying in {retry_delay}s...")
+                time.sleep(retry_delay)
+            else:
+                print("Max retries reached. Exiting.")
+                raise
+    channel = connection.channel()
+    
+    channel.queue_declare(queue='ui_jobs')
+    channel.queue_declare(queue='website_data')
+    channel.queue_declare(queue='rag_responses')
+
+    def callback(ch, method, properties, body):
+
+        # ----------------- UI Consumer ------------------------------------ #
+
+        if method.routing_key == 'ui_jobs':
+
+            #Receive grid coordinates
+            print(f" [x] Received ui_jobs: {body.decode()}")
+            message_data = json.loads(body.decode('utf-8'))
+            mgrs_to_search = message_data['payload']['grid']
+            # publish_ui(mgrs_coordinates)
+
+            #Search database
+            conn = get_db_connection()
+            cur = conn.cursor()
+            search_results = search_database(cur, mgrs_to_search)
+            conn.close()
+
+            #Publish results
+            results_body = json.dumps(search_results)
+
+            #Call the publish_ui with the results
+            publish_ui(results_body)
+            print(f"Sent {len(search_results)} to front end")
+
+            # -------------- WEB SCRAPER CONSUMER ----------------------------- #
+
+        if method.routing_key == 'website_data':
+            print(f" [x] Receiving web_data")
+            message_data = json.loads(body.decode('utf-8'))
+            print(message_data)
+            print(type(message_data))
+<<<<<<< HEAD
+
+            try:
+                url = message_data.get('url', 'unknown_source')
+                print(url)
+                new_hash = message_data.get('new_hash', str(hash(url)))
+=======
+            
+            try:
+                url = message_data.get('url', 'unknown_source')
+                print(url)
+                new_hash = message_data.get('new_hash', str(hash(url)))S
+>>>>>>> web_db
+                print(new_hash)
+                scraped_timestamp = message_data.get('scraped_timestamp', datetime.utcnow().strftime('%Y%m%d_%H%M%S'))
+                print(scraped_timestamp)
+
+                # Connect to database
+                conn = get_db_connection()
+                cur = conn.cursor()
+
+                # Create/get source
+                source_id = get_or_create_source_id(cur, url)
+                latest_hash = get_latest_hash_for_source(cur, source_id)
+
+                if latest_hash == new_hash:
+                    print(" Hash unchanged. Skipping insert.")
+                    conn.close()
+                    return
+
+                # Attach metadata so store_data() can use it
+                message_data['metadata'] = {
+                    'source_id': source_id,
+                    'new_hash': new_hash,
+                    'scraped_timestamp': scraped_timestamp
+                }
+
+                # Convert coordinates and store into DB
+                mgrs_converter = mgrs.MGRS()
+                store_data(cur, message_data, mgrs_converter)
+
+                # Commit and close
+                conn.commit()
+                print(f" Web data stored successfully.\n")
+
+            except Exception as e:
+                print(f"  - ERROR while processing website_data: {e}")
+                if 'conn' in locals() and conn:
+                    conn.rollback()
+            finally:
+                if 'conn' in locals() and conn:
+                    conn.close()
+        
+            # --------------------------- RAG RESPONSE CONSUMER --------------------------- #
+
+        if method.routing_key == 'rag_responses':
+            print(f" [x] Received response from LLM: {body.decode()}")
+            try:
+                response = json.loads(body.decode('utf-8'))
+                mgrs_filter = response.get('mgrs_filter', '')
+                user_prompt = response.get('original_prompt', '')
+                llm_answer = response.get('llm_answer', '')
+
+                conn = get_db_connection()
+                cur = conn.cursor()
+
+                # Insert directly into llm_responses table
+                cur.execute("""
+                    INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
+                    VALUES (%s, %s, %s);
+                """, (mgrs_filter, user_prompt, llm_answer))
+
+                conn.commit()
+                conn.close()
+
+                print(f" Stored LLM response for grid '{mgrs_filter}' in llm_responses table.")
+
+            except json.JSONDecodeError:
+                print(" Failed to decode LLM response.")
+            except Exception as e:
+                print(f"Database insert failed: {e}")
+
+    channel.basic_consume(queue='ui_jobs', on_message_callback=callback, auto_ack=True)
+    channel.basic_consume(queue='website_data', on_message_callback=callback, auto_ack=True)
+    channel.basic_consume(queue='rag_responses', on_message_callback=callback, auto_ack=True)
+
+    print(' [*] Waiting for messages. To exit press CTRL+C')
+    channel.start_consuming()
+
+
+def search_database(cur, user_input):
+    # Searches the database for an MGRS grid based on user input.
+    print(f"\n--- Searching for MGRS grid beginning with '{user_input}' ---")
+    # The user's input is the MGRS location to search for.
+    search_pattern = f"{user_input}%"
+    
+    # Write a DB query using the MGRS coordinates from the user.
+    cur.execute(
+        """
+        SELECT cf.system_name, cf.mgrs_grid, cf.latitude::float, cf.longitude::float
+        FROM cyclone_fix cf
+        WHERE cf.mgrs_grid LIKE %s;
+        """,
+        (search_pattern,)
+    )
+    results = cur.fetchall() # This variable will hold the "query results".
+
+    cur.execute(
+        """
+        SELECT wr.mgrs_grid, wr.latitude::float, wr.longitude::float, wr.temperature_2m, wr.pressure_msl
+        FROM weather_readings wr
+        WHERE wr.mgrs_grid LIKE %s;
+        """,
+        (search_pattern,)
+    )
+    results.extend(cur.fetchall())
+
+    if not results:
+        print(f" No records found matching '{user_input}'.")
+    else:
+        print(f" Found {len(results)} matching records:")
+        for row in results:
+            print(row)
+    return results
+
 def main():
     # Main function to process the JSON manifest and update the database.
-    manifest_path = 'hash_data.json'
+    #manifest_path = 'hash_data.json'
     mgrs_converter = mgrs.MGRS()
     conn = None
 
@@ -136,47 +409,22 @@ def main():
         # Ensure the database schema is created/updated
         with open('Tables.sql', 'r') as f:
             cur.execute(f.read())
-        print("Database schema created/updated successfully.")
-
-        print(f"\nProcessing manifest file: '{manifest_path}'...")
-        with open(manifest_path, 'r') as f:
-            hash_data = json.load(f)
-
-        for url, (new_hash, scraped_timestamp) in hash_data.items():
-            print(f"\nChecking source: {url}")
-            
-            source_id = get_or_create_source_id(cur, url)
-            latest_db_hash = get_latest_hash_for_source(cur, source_id)
-
-            if latest_db_hash == new_hash:
-                # prints the timestamp even if the hash is unchanged.
-                print(f"  - Hash is unchanged. Manifest timestamp is '{scraped_timestamp}'. No action needed.")
-            else:
-                # This line prints the raw timestamp from the hash manifest.
-                print(f" Processing data scraped at: '{scraped_timestamp}'")
-
-                filename_from_url = url.split('/')[-1] # Gets 'wp2725fix.txt'
-                identifier = filename_from_url.replace('fix.txt', '') # Gets 'wp2725'
-                data_file_path = os.path.join("scraped_data", f"scraped_data_{identifier}.json")
-                
-                # PARSE the data from the file into a dictionary
-                parsed_data = parse_new_data(data_file_path)
-
-                # STORE the data if parsing was successful
-                if parsed_data:
-                    # Augment the parsed data with the necessary metadata before storing
-                    parsed_data['metadata'] = {
-                        'source_id': source_id,
-                        'new_hash': new_hash,
-                        'scraped_timestamp': scraped_timestamp
-                    }
-                    store_data(cur, parsed_data, mgrs_converter)
-
-        # Commit the entire transaction if all files processed successfully
         conn.commit()
-        print("\n--- Data processing complete. ---")
+        print("Database schema created/updated successfully.")
+       
+        # Store parsed data
+        #store_data(cur, new_data, mgrs_converter)
+        #conn.commit()
+        #print("stored data into the database")
+
+        #Test data goes here
 
         query_display_data(cur)
+        print ("searched through the database")
+        #store_data(cur, mgrs_converter)
+        
+        #processing_end_time = datetime.now()
+        #print(f" Data processing finished at: {processing_end_time} ")
 
     except FileNotFoundError as e:
         print(f"FATAL ERROR: A required file was not found: {e.filename}")
@@ -191,9 +439,11 @@ def main():
             conn.close()
             print("Database connection closed.")
 
-        processing_end_time = datetime.now()
-        print(f" Data processing finished at: {processing_end_time} ")
+    mgrs_coordinates = ""
+    ui_consumer(mgrs_coordinates)
 
 if __name__ == "__main__":
     main()
+    # mgrs_coordinates = ""
+    # ui_consumer(mgrs_coordinates)
 

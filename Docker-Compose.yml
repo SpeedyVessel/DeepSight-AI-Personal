@@ -62,7 +62,7 @@ services:
         max-file: "3"
 
   data_processor:
-    profiles: ["db", "full",]
+    profiles: ["db", "full", "uidb", "webdb", "ragdb"]
     build: 
       context: ./data_processor
       dockerfile: Dockerfile
@@ -76,6 +76,10 @@ services:
       - DB_PASSWORD=${DB_PASSWORD}
       - DB_HOST=${DB_HOST}
       - DB_PORT=${DB_PORT}
+      - RMQ_HOST=rmq_broker
+      - RMQ_PORT=5672
+      - RMQ_USER=${RABBITMQ_USER:-guest}
+      - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
       # - CSV_FILEPATH=${CSV_FILEPATH}
     # restart will change once this service is listening for events(ie api calls, rmq messages)
     restart: no
@@ -87,7 +91,7 @@ services:
 #======================================================================
 
   postgres:
-    profiles: ["db", "full",]
+    profiles: ["db", "full", "uidb", "webdb", "ragdb"]
     image: postgres:15
     container_name: postgres_db
     environment:
@@ -106,7 +110,11 @@ services:
       - app-network
 
   rmq_broker:
+<<<<<<< HEAD
     profiles: ["comms", "demo", "full", "uidb", "webdb"]
+=======
+    profiles: ["comms", "demo", "full", "uidb", "rmq", "webdb", "ragdb"]    
+>>>>>>> beyza_10-26
     image: rabbitmq:3-management
     container_name: rabbit_mq
     environment:
@@ -122,9 +130,16 @@ services:
       start_period: 30s
     networks:
       - app-network
+    ports:
+    - "15672:15672" # Management UI remove later
+    - "5672:5672"   # AMQP protocol remove later
 
   rabbitmq_receiver:
+<<<<<<< HEAD
     profiles: ["demo", "uidb"] 
+=======
+    profiles: ["demo", "full", "rmq"] 
+>>>>>>> beyza_10-26
     build:
       context: .
       dockerfile: rabbitmq_receiver/Dockerfile
@@ -164,7 +179,7 @@ services:
 # VECTOR DATABASE SERVICES
 #====================================================================== 
   etcd:
-    profiles: ["milvus"]
+    profiles: ["milvus", "ragdb","rag","full"]    
     container_name: milvus-etcd
     image: quay.io/coreos/etcd:v3.5.18
     environment:
@@ -184,7 +199,7 @@ services:
       - app-network
 
   minio:
-    profiles: ["milvus"]
+    profiles: ["milvus", "ragdb","rag","full"]   
     container_name: milvus-minio
     image: minio/minio:RELEASE.2024-12-18T13-15-44Z
     environment:
@@ -205,7 +220,7 @@ services:
       - app-network
 
   standalone:
-    profiles: ["milvus"]
+    profiles: ["milvus", "ragdb","rag","full"]   
     container_name: milvus-standalone
     image: milvusdb/milvus:v2.6.2
     command: ["milvus", "run", "standalone"]
@@ -237,7 +252,7 @@ services:
 #======================================================================
 
   ollama:
-    profiles: ["rag", "full"]
+    profiles: ["rag", "full", "ragdb"]
     image: ollama/ollama:latest
     container_name: ollama
     volumes:
@@ -250,9 +265,11 @@ services:
       start_period: 60s
     networks:
       - app-network
+    ports:
+      - "11434:11434"
 
   rag-app:
-    profiles: ["rag", "full"]
+    profiles: ["rag", "full", "ragdb"]
     build:
       context: ./rag_sqlite_app
       dockerfile: Dockerfile
@@ -262,13 +279,26 @@ services:
     depends_on:
       ollama:
         condition: service_healthy
+      rmq_broker:
+        condition: service_healthy  
+      standalone:
+        condition: service_healthy 
+      etcd:
+        condition: service_healthy  
+      minio:
+        condition: service_healthy 
     networks:
       - app-network
     environment:
       - OLLAMA_HOST=http://ollama:11434
+      - RMQ_HOST=rmq_broker
+      - RMQ_PORT=5672
+      - RMQ_USER=${RABBITMQ_USER:-guest}
+      - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+    restart: unless-stopped
 
   rag-setup:
-    profiles: ["rag", "full"]
+    profiles: ["rag", "full", "ragdb"]
     build:
       context: ./rag_sqlite_app
       dockerfile: Dockerfile
@@ -278,7 +308,7 @@ services:
     networks:
       - app-network
     command: ["python", "setup_database.py"]
-
+    restart: "no"
 #======================================================================
 # PERSISTENT STORAGE  
 #======================================================================

@@ -14,6 +14,7 @@ logging.basicConfig(
     ]
 )
 
+
 def main():
     exchange_name = "events"
     rmq_host = Config.RMQ_HOST

@@ -153,11 +153,42 @@ class BaseScraper(ABC):
             time_until_next = (Config.SCRAPE_INTERVAL_SECONDS) - (time.time() - last_scheduled)
 
             try:
+<<<<<<< HEAD
                 message = self.request_queue.get(timeout=max(0, time_until_next))
                 self.scrape(message)
             except queue.Empty:
                 self.scrape(None)
                 last_scheduled = time.time() 
+=======
+                # add a delay to scrape attempts to not overload the web server with our scrape attempts
+                delay = random.uniform(Config.DELAY_MIN, Config.DELAY_MAX)
+                self.logger.info(f"Waiting {delay:.2f} seconds before request...")
+                time.sleep(delay)
+                self.logger.info(f"Scraping {self.url} ...")
+                site_data = self.scrape_website(52.52, 13.41)
+
+                break
+            except requests.exceptions.RequestException as e:
+                self.logger.error(f"Attempt {attempt + 1} failed: {e}")
+
+        # TODO: updat success block, publish results, log success or failure. 
+        if site_data:
+            self.publish_updated_hash()
+            self.publish_site_data(site_data)
+            self.parse_content(site_data)
+            self.logger.info(f"Scraping completed. Files saved")
+        else:
+            self.logger.error(f"Failed to scrape {self.url} after {self.max_retries} attempts")
+
+    #TODO: do we need this method?
+    def build_data_dict(self, site_data) -> dict[str, Any]:
+        base_data = {
+                'url': self.url,
+                'scraped_at': datetime.now(timezone.utc).isoformat()
+            }
+        result = {**base_data, **site_data}
+        return result
+>>>>>>> beyza_10-26
 
     #TODO: remove these 2 save methods, only for dev printout
     def save_scraped_data(self, web_data: dict, href: str, base_filename="scraped_data"):
