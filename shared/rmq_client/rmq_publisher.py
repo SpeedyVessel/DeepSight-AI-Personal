@@ -1,12 +1,12 @@
 import logging, pika, json, threading, pika
-from src.config import Config
 from typing import Any
 
 
 class Rmq_Publisher():
-    def __init__(self, host, channels: list[str] = None):
+    def __init__(self, host, exchange_name: str = None, exchange_type: str = 'topic'):
         self.host = host
-        self.channels = channels or []
+        self.exchange_name = exchange_name
+        self.exchange_type = exchange_type
         self.logger = logging.getLogger("Rmq_Publisher")
         self.connection = None
         self.channel = None
@@ -18,7 +18,15 @@ class Rmq_Publisher():
         try:
             self.connection = pika.BlockingConnection(pika.ConnectionParameters(self.host))
             self.channel = self.connection.channel()
-            self.logger.info("Connected to RabbitMQ")
+
+            self.channel.exchange_declare(
+                exchange=self.exchange_name,
+                exchange_type=self.exchange_type,
+                durable=True
+            )
+
+            self.logger.info(f"Connected to RabbitMQ, exchange: '{self.exchange_name}'")
+
         except Exception as e:
             self.logger.error(f"Failed to connect: {e}")
             raise
@@ -28,22 +36,29 @@ class Rmq_Publisher():
     def ensure_connection(self):
         if self.connection is None or self.connection.is_closed:
             self.logger.warning("Connection lost, reconnecting...")
+            self.connect()
     
     # Publish method to rmq_broker
     # Do not modify!
-    def publish(self, c_name: str, data: dict[str, Any]) -> bool:
+    def publish(self, routing_key: str, data: dict[str, Any]) -> bool:
         try:
             self.ensure_connection()
-
-            if self.channels and c_name not in self.channels:
-                self.logger.warning(f"Queue '{c_name}' not in channel list")
-                return False
             
             # Serialize message
-            message_body = json.dumps(data)
+            message_body = json.dumps(data)            
 
-            self.channel.basic_publish(exchange="", routing_key=c_name, body=message_body, properties=pika.BasicProperties(content_type='application.json', delivery_mode=2))
+            self.channel.basic_publish(
+                exchange=self.exchange_name,
+                routing_key=routing_key,
+                body=message_body,
+                properties=pika.BasicProperties(
+                    content_type='application.json',
+                    delivery_mode=2
+                )
+            )
+            self.logger.info(f"Published to '{routing_key}' on exchange '{self.exchange_name}'")
             return True
+            
         except json.JSONEncodeError as e:
             self.logger.error(f"Failed to serialize message: {e}")
             return False
@@ -57,4 +72,4 @@ class Rmq_Publisher():
     def close(self):
         if self.connection and not self.connection.is_closed:
             self.connection.close()
-            self.logger.infor("Connection closed")
+            self.logger.info("Connection closed")

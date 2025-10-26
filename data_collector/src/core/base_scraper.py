@@ -7,8 +7,9 @@ from hashlib import blake2b
 from typing import Any
 
 class BaseScraper(ABC):
-    def __init__(self, url, max_retries = None, scrape_interval=360):
+    def __init__(self, url, publisher, max_retries = None, scrape_interval=360):
         self.url = url
+        self.publisher = publisher
         self.max_retries = max_retries 
         self.new_hashes = {}
         self.stored_hashes = {}
@@ -130,33 +131,19 @@ class BaseScraper(ABC):
     
     # RMQ producers   
     def publish_site_data(self, site_data: dict[str, Any]):
-        connection = pika.BlockingConnection(pika.ConnectionParameters(host=Config.RMQ_HOST))
-        channel = connection.channel()
-
-        channel.queue_declare(queue='website_data')
-        message_body = json.dumps(site_data)
-
-        channel.basic_publish(exchange='', routing_key='website_data', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
-        print("Sent website_data")
-        connection.close()
+        self.publisher.publish("data.scraped", site_data)
+        self.logger.info("Published website data")
 
     def publish_updated_hash(self):
-        connection = pika.BlockingConnection(pika.ConnectionParameters(host=Config.RMQ_HOST))
-        channel = connection.channel()
-
-        channel.queue_declare(queue='new_hashes')
-        message_body = json.dumps(self.new_hashes)
-
-        channel.basic_publish(exchange='', routing_key='new_hashes', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
-        print("Sent new hashes")
-        connection.close()
+        self.publisher.publish("hash.updated", self.get_new_hashes())
+        self.logger.info("Published new hashes")
 
     # Spawn worker threads 
     def start(self):
         self.thread = threading.Thread(target=self._run, daemon=False)
         self.thread.start()
     
-    def trigger_now(self, message):
+    def handle_message(self, message):
         self.request_queue.put(message)
 
     def _run(self):

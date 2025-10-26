@@ -37,8 +37,8 @@ services:
   webscraper:
     profiles: ["webscraper", "demo", "full", "webdb"]
     build: 
-      context: ./data_collector
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: data_collector/Dockerfile
     container_name: webscraper 
     environment:
       - PYTHONUNBUFFERED=1  # Real-time logs
@@ -124,10 +124,10 @@ services:
       - app-network
 
   rabbitmq_receiver:
-    profiles: ["demo", "full", "uidb"] 
+    profiles: ["demo", "uidb"] 
     build:
-      context: ./rabbitmq_receiver
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: rabbitmq_receiver/Dockerfile
     container_name: rabbitmq_receiver
     environment:
       - RMQ_HOST=rmq_broker
@@ -142,10 +142,10 @@ services:
       - app-network
 
   rabbitmq_sender:
-    profiles: ["comms", "full"]
+    profiles: ["comms","demo"]
     build:
-      context: ./rabbitmq_sender
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: rabbitmq_sender/Dockerfile
     container_name: rabbitmq_sender
     environment:
       - RMQ_HOST=rmq_broker

@@ -1,12 +1,10 @@
 import openmeteo_requests, pandas as pd, requests_cache, json
 from retry_requests import retry
 from ..base_scraper import BaseScraper
-from ...rmq_client import Rmq_Publisher
 
 class Meteo_api_wrapper(BaseScraper):
-	def __init__(self, publisher: Rmq_Publisher):
-		super().__init__("https://api.open-meteo.com/v1/forecast")
-		self.publisher = publisher
+	def __init__(self, publisher):
+		super().__init__("https://api.open-meteo.com/v1/forecast", publisher)
 		# Setup the Open-Meteo API client with cache and retry on error
 		self.cache_session = requests_cache.CachedSession('.cache', expire_after = 3600)
 		self.retry_session = retry(self.cache_session, retries = 5, backoff_factor = 0.2)
@@ -92,8 +90,8 @@ class Meteo_api_wrapper(BaseScraper):
 		self.hash_scraped_data(json_data)
 		
 		if self.is_new_hash(self.url):
-			self.publisher.publish("website_data", json_data)
+			self.publish_site_data(data)
 		
-		self.publisher.publish("new_hashes", self.new_hashes)
+		self.publish_updated_hash()
 		self.save_hash_data()
 			

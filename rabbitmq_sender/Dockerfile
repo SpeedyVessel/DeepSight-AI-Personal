@@ -3,13 +3,16 @@ FROM python:3.12-slim
 # Set working directory
 WORKDIR /app
 
+COPY ../shared/ /tmp/shared
+RUN pip install /tmp/shared
+
 # Upgrade pip and copy requirements first (for better caching)
 RUN pip install --upgrade pip
-COPY requirements.txt .
+COPY rabbitmq_sender/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy source code
-COPY src/ ./src/
+COPY rabbitmq_sender/src/ ./src/
 
 # Create data directory if needed
 RUN mkdir -p /app/data

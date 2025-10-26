@@ -1,12 +1,31 @@
-import pika
+#!/usr/bin/env python
 import os
+from rmq_client import Rmq_Publisher
 
-connection = pika.BlockingConnection(
-    pika.ConnectionParameters(os.getenv('RMQ_HOST')))
-channel = connection.channel()
 
-channel.queue_declare(queue='hello')
+def main():
+    rmq_host = os.getenv('RMQ_HOST', 'rabbitmq')
+    exchange_name = "events"
+    
+    print(f"Connecting to {rmq_host}...")
+    publisher = Rmq_Publisher(rmq_host, exchange_name)
+    
+    # Send scrape request to webscraper
+    scrape_request = {
+        'source': 'meteo',
+        'location': {
+            'lat': '39.7392',
+            'lng': '-104.9903'
+        },
+        'stored_hashes': {}
+    }
+    
+    publisher.publish('site.meteo', scrape_request)
+    print(" [x] Sent scrape request to webscraper (routing key: site.meteo)")
+    
+    publisher.close()
+    print(" [✓] Message sent!")
 
-channel.basic_publish(exchange='', routing_key='hello', body='Hello World!')
-print(" [x] Sent 'Hello World!'")
-connection.close()
+
+if __name__ == '__main__':
+    main()

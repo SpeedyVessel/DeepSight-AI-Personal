@@ -1,53 +1,58 @@
 #!/usr/bin/env python
-import pika, sys, os
+import sys
+import os
 import time
+from rmq_client import Rmq_Receiver
+
+
+def handle_scraped_data(message):
+    """Handle data.scraped messages from webscraper"""
+    print(f"\n [x] Received Scraped Data:")
+    print(f"     Date entries: {len(message.get('date', []))}")
+    print(f"     Temperature range: {message.get('temperature_2m', [])[0:3]}")
+    print(f"     Source: {message.get('source', 'unknown')}")
+
+
+def handle_hash_update(message):
+    """Handle hash.updated messages from webscraper"""
+    print(f"\n [x] Received Hash Update:")
+    for url, hash_val in message.items():
+        print(f"     {url}: {hash_val[:16]}...")
+
 
 def main():
-    rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
-    max_retries = 10
-    retry_delay = 3
-
-    for attempt in range(max_retries):
-        try:
-            print(f"{attempt + 1}/{max_retries}: Connecting to: {rmq_host}...")
-            connection = pika.BlockingConnection(pika.ConnectionParameters(host=rmq_host))
-            print("Connected Successfully!")
-            break
-        except pika.exceptions.AMQPConnectionError as e:
-            if attempt < max_retries - 1:
-                print(f"Connection failed: {e}. Retrying in {retry_delay}s...")
-                time.sleep(retry_delay)
-            else:
-                print("Max retries reached. Exiting.")
-                raise
-    channel = connection.channel()
+    rmq_host = os.getenv('RMQ_HOST', 'rabbitmq')
+    exchange_name = "events"
     
-    channel.queue_declare(queue='new_hashes')
-    channel.queue_declare(queue='website_data')
-    channel.queue_declare(queue="UI_JOBS_QUEUE")
+    # Define queue bindings - what messages we want to receive
+    queue_bindings = {
+        "data_processor_scraped": "data.scraped",    # Scraped weather data
+        "data_processor_hashes": "hash.updated"      # Hash updates
+    }
+    
+    # Map routing key prefixes to handlers
+    handlers = {
+        "data.scraped": handle_scraped_data,
+        "hash.updated": handle_hash_update
+    }
+    
+    print(f"Connecting to {rmq_host}...")
+    receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, handlers)
+    
+    print(' [*] Waiting for messages from webscraper...')
+    print(' [*] Listening for: data.scraped, hash.updated')
+    print(' [*] Press CTRL+C to exit\n')
+    
+    receiver.consume()
+    
+    # Keep main thread alive
+    while True:
+        time.sleep(1)
 
-    def callback(ch, method, properties, body):
-        if method.routing_key == 'new_hashes':
-            print(f" [x] Received New Hashes: {body}")
-        if method.routing_key == 'website_data':
-            print(f" [x] Received Website Data: {body}")
-        if method.routing_key == 'UI_JOBS_QUEUE':
-            print(f" [x] Received UI JOBS: {body}")
-
-    channel.basic_consume(queue='new_hashes', on_message_callback=callback, auto_ack=True)
-    channel.basic_consume(queue='website_data', on_message_callback=callback, auto_ack=True)
-    channel.basic_consume(queue='UI_JOBS_QUEUE', on_message_callback=callback, auto_ack=True)
-
-
-    print(' [*] Waiting for messages. To exit press CTRL+C')
-    channel.start_consuming()
 
 if __name__ == '__main__':
     try:
         main()
     except KeyboardInterrupt:
-        print('Interrupted')
-        try:
-            sys.exit(0)
-        except SystemExit:
-            os._exit(0)
+        print('\n [!] Interrupted')
+        sys.exit(0)

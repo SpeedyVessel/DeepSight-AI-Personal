@@ -2,9 +2,11 @@ FROM mcr.microsoft.com/playwright/python:v1.55.0-noble
 
 WORKDIR /app
 
+COPY ../shared/ /tmp/shared
+RUN pip install /tmp/shared
 
 # Copy requirements FIRST (separate from your code)
-COPY requirements.txt .
+COPY data_collector/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 
@@ -12,7 +14,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN mkdir -p /app/webdata /app/logs
 
 # Copy only source code
-COPY src/ ./src/
+COPY data_collector/src/ ./src/
 
 # Create non-root user for security
 RUN groupadd -r scraper && useradd -r -g scraper scraper
