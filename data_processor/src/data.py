@@ -268,11 +268,19 @@ def ui_consumer(mgrs_coordinates):
             message_data = json.loads(body.decode('utf-8'))
             print(message_data)
             print(type(message_data))
+<<<<<<< HEAD
 
             try:
                 url = message_data.get('url', 'unknown_source')
                 print(url)
                 new_hash = message_data.get('new_hash', str(hash(url)))
+=======
+            
+            try:
+                url = message_data.get('url', 'unknown_source')
+                print(url)
+                new_hash = message_data.get('new_hash', str(hash(url)))S
+>>>>>>> web_db
                 print(new_hash)
                 scraped_timestamp = message_data.get('scraped_timestamp', datetime.utcnow().strftime('%Y%m%d_%H%M%S'))
                 print(scraped_timestamp)
