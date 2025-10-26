@@ -43,7 +43,7 @@ parser = PydanticOutputParser(pydantic_object=Location)
 extraction_prompt = ChatPromptTemplate.from_messages([
     ("system",
      """You are a helpful assistant that extracts a single, complete MGRS coordinate string (e.g., 16S CC 74332 32906) from a user's question.
-     The coordinates may include spaces. Please only return a JSON object with the string value, and do not include any other text.
+    CRITICAL: You must remove all spaces from the MGRS string before returning it (e.g., 16SCC7433232906). Please only return a JSON object with the string value, and do not include any other text.
      If a coordinate is not mentioned, return null.
 
      Example 1: What was the weather at 12S 43500 50000? -> {{"mgrs": "12S 43500 50000"}}
@@ -113,12 +113,14 @@ def load_data_and_setup_vector_store(data_records: list) -> Milvus:
         Ensures the value is a stripped, non-empty string suitable for Milvus scalar fields.
         Avoids complex Pandas reliance for robustness.
         """
+        
         if value is None:
             return default_prefix
 
         # Convert to string and strip whitespace
         s = str(value).strip()
-        
+        # --- ADDING THIS LINE TO REMOVE ALL SPACES FOR ROBUST FILTERING ---
+        s = s.replace(' ', '')
         # Check for common "empty" string representations like 'nan' or empty string
         s_lower = s.lower()
         # Removed pd.isna() check here
