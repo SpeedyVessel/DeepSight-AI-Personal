@@ -110,11 +110,7 @@ services:
       - app-network
 
   rmq_broker:
-<<<<<<< HEAD
-    profiles: ["comms", "demo", "full", "uidb", "webdb"]
-=======
     profiles: ["comms", "demo", "full", "uidb", "rmq", "webdb", "ragdb"]    
->>>>>>> beyza_10-26
     image: rabbitmq:3-management
     container_name: rabbit_mq
     environment:
@@ -135,11 +131,7 @@ services:
     - "5672:5672"   # AMQP protocol remove later
 
   rabbitmq_receiver:
-<<<<<<< HEAD
-    profiles: ["demo", "uidb"] 
-=======
     profiles: ["demo", "full", "rmq"] 
->>>>>>> beyza_10-26
     build:
       context: .
       dockerfile: rabbitmq_receiver/Dockerfile

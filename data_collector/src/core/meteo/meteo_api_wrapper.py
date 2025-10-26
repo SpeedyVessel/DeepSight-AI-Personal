@@ -1,12 +1,4 @@
-<<<<<<< HEAD
 import openmeteo_requests, pandas as pd, requests_cache, json
-=======
-import openmeteo_requests
-import pandas as pd
-import requests_cache
-import json
-from datetime import datetime
->>>>>>> beyza_10-26
 from retry_requests import retry
 from ..base_scraper import BaseScraper
 
@@ -100,14 +92,8 @@ class Meteo_api_wrapper(BaseScraper):
 		self.hash_scraped_data(json_data)
 		
 		if self.is_new_hash(self.url):
-<<<<<<< HEAD
 			self.publish_site_data(data)
 		
 		self.publish_updated_hash()
 		self.save_hash_data()
-=======
-			self.logger.info("XXXXXXXXXXXXXXXXXXXXPublishing Data to DB via RMQXXXXXXXXXXXXXXXXXXXXXXXXX")
-			self.publish_site_data(json_data)
-			self.publish_updated_hash()
->>>>>>> beyza_10-26
 			

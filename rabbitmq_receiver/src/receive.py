@@ -24,7 +24,6 @@ def main():
     rmq_host = os.getenv('RMQ_HOST', 'rabbitmq')
     exchange_name = "events"
     
-<<<<<<< HEAD
     # Define queue bindings - what messages we want to receive
     queue_bindings = {
         "data_processor_scraped": "data.scraped",    # Scraped weather data
@@ -50,30 +49,6 @@ def main():
     while True:
         time.sleep(1)
 
-=======
-    channel.queue_declare(queue='new_hashes')
-    channel.queue_declare(queue='my_damn_data')
-    channel.queue_declare(queue= 'testing')
-    channel.queue_declare(queue='website_data')
-    channel.queue_declare(queue="UI_JOBS_QUEUE")
-
-    def callback(ch, method, properties, body):
-        if method.routing_key == 'new_hashes':
-            print(f" [x] Received New Hashes: {body}")
-        if method.routing_key == 'my_damn_data':
-            print(f" [x] Received Website Data: {body}")
-        if method.routing_key == 'testing':
-            print(f" [x] Received Website Data: {body}")
-        if method.routing_key == 'UI_JOBS_QUEUE':
-            print(f" [x] Received UI JOBS: {body}")
-
-    channel.basic_consume(queue='new_hashes', on_message_callback=callback, auto_ack=True)
-    channel.basic_consume(queue='my_damn_data', on_message_callback=callback, auto_ack=True)
-    channel.basic_consume(queue='testing', on_message_callback=callback, auto_ack=True)
-
-    print(' [*] Waiting for messages. To exit press CTRL+C')
-    channel.start_consuming()
->>>>>>> beyza_10-26
 
 if __name__ == '__main__':
     try:
