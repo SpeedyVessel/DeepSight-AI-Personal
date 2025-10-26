@@ -7,13 +7,14 @@ import mgrs
 import pika
 import time
 
+# ------------------------------------------------ Global Variables --------------------------------------------------------- #
 # FOR JOBS from the UI
 UI_JOBS_QUEUE = "ui_jobs"
 # FOR results going back to the User Interface
 UI_RESULTS_QUEUE =  "ui_results"
 GRID_SECTIONS_QUEUE = "grid_sections"
 
-
+# ------------------------------------------------- DB Connection ------------------------------------------------------------ #
 def get_db_connection():
     # Establishes and returns a database connection using .env variables.
     load_dotenv()
@@ -22,6 +23,7 @@ def get_db_connection():
         password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
     )
 
+# ------------------------------------------------- DB Helpers ---------------------------------------------------------------- # 
 def get_or_create_source_id(cur, url):
     # Finds a source by URL or creates it if it doesn't exist.
     cur.execute("SELECT source_id FROM sources WHERE url = %s;", (url,))

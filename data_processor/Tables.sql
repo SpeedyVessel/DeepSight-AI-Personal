@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS llm_responses(
     user_prompt TEXT,
     -- status VARCHAR(50) DEFAULT 'pending',
     llm_answer TEXT,
-    received_at TIMESTAMPTZ DEFAULT NOW(),
+    received_at TIMESTAMPTZ DEFAULT NOW()
     -- llm_response TEXT
 
 );
