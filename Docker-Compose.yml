@@ -5,8 +5,8 @@ services:
   api_server:
     profiles: ["ui", "full","uidb"]
     build:
-      context: ./fastapi_server
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: fastapi_server/Dockerfile
     container_name: fastapi_server
     environment:
       - RMQ_HOST=rmq_broker
