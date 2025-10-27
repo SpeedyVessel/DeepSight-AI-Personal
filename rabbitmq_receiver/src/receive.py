@@ -19,6 +19,15 @@ def handle_hash_update(message):
     for url, hash_val in message.items():
         print(f"     {url}: {hash_val[:16]}...")
 
+def handle_rag_response(message):
+    """Handle rag.response messages from RAG pipeline"""
+    print(f"\n [x] Received RAG Response:")
+    print(f"     Original Prompt: {message.get('original_prompt', 'N/A')}")
+    print(f"     MGRS Filter: {message.get('mgrs_filter', 'None')}")
+    print(f"     Retrieved Docs: {message.get('retrieved_count', 0)}")
+    print(f"     Answer: {message.get('llm_answer', message.get('error', 'No response'))}")
+    print(f"     Timestamp: {message.get('timestamp', 'N/A')}")
+
 
 def main():
     rmq_host = os.getenv('RMQ_HOST', 'rabbitmq')
@@ -27,20 +36,22 @@ def main():
     # Define queue bindings - what messages we want to receive
     queue_bindings = {
         "data_processor_scraped": "data.scraped",    # Scraped weather data
-        "data_processor_hashes": "hash.updated"      # Hash updates
+        "data_processor_hashes": "hash.updated",      # Hash updates
+        "data_processor_rag": "rag.response"
     }
     
     # Map routing key prefixes to handlers
     handlers = {
         "data.scraped": handle_scraped_data,
-        "hash.updated": handle_hash_update
+        "hash.updated": handle_hash_update,
+        "rag.response": handle_rag_response
     }
     
     print(f"Connecting to {rmq_host}...")
     receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, handlers)
     
     print(' [*] Waiting for messages from webscraper...')
-    print(' [*] Listening for: data.scraped, hash.updated')
+    print(' [*] Listening for: data.scraped, hash.updated, rag.response')
     print(' [*] Press CTRL+C to exit\n')
     
     receiver.consume()

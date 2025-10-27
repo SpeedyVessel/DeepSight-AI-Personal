@@ -5,17 +5,20 @@ WORKDIR /app
 # Upgrade pip
 RUN pip install --upgrade pip
 
+COPY shared/ /tmp/shared
+RUN pip install /tmp/shared
+
 # Install system dependencies for SQLite and FAISS
 RUN apt-get update && apt-get install -y \
     sqlite3 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements and install dependencies
-COPY requirements.txt .
+COPY rag_sqlite_app/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application files
-COPY . .
+COPY rag_sqlite_app/ .
 
 # Create directory for database
 RUN mkdir -p /app/data

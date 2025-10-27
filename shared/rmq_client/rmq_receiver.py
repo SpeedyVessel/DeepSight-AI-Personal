@@ -2,7 +2,6 @@ import logging, pika, json, threading
 from typing import Any
 
 class Rmq_Receiver:
-    # Modify: handler: dict[str, <yourHandlerClass> or any_def_method() if nothing else suits then 'any']
     def __init__(self, host, exchange: str, queue_bindings: dict[str, str], handlers: dict[str, Any]):
         self.host = host
         self.exchange = exchange
@@ -11,16 +10,13 @@ class Rmq_Receiver:
         self.logger = logging.getLogger("RMQ_Receiver")
     
     # Code that is called when a message is received.
-    # Modify: self.scrapers to self.<your_handlers>
-    # Modify: message.get("<label for your message>")
     # your handlers are classes/methods that will receive the message
     def callback(self, ch, method, properties, body):
         try:
             message = json.loads(body)
             routing_key = method.routing_key
-            handler_key = routing_key
 
-            handler = self.handlers.get(handler_key)
+            handler = self.handlers.get(routing_key)
 
             if handler:
                 if hasattr(handler, 'handle_message'):
@@ -28,7 +24,7 @@ class Rmq_Receiver:
                 else:
                     handler(message)
             else:
-                self.logger.warning(f"No handler for: {handler_key}")
+                self.logger.warning(f"No handler for: {routing_key}")
             
             ch.basic_ack(delivery_tag=method.delivery_tag)
 
@@ -36,8 +32,7 @@ class Rmq_Receiver:
             self.logger.error(f"{e}")
             ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
 
-    # Each thread starts listening to it's respective channel
-    # Do not modify!  
+    # Each thread starts listening to it's respective channel  
     def start_receiving(self, q_name: str, routing_key: str):
         connection = pika.BlockingConnection(pika.ConnectionParameters(self.host))
         channel = connection.channel()
@@ -67,7 +62,6 @@ class Rmq_Receiver:
         channel.start_consuming()
     
     # Start consumer threads, 1 per channel listed in main
-    # Do not modify!
     def consume(self):
         for q_name, routing_key in self.queue_bindings.items():
             t = threading.Thread(

@@ -18,14 +18,21 @@ logging.basicConfig(
 def main():
     exchange_name = "events"
     rmq_host = Config.RMQ_HOST
-    
+
+    # this object will be passed into your code.  allowing you to call publisher.publish(<routing_key>, dict[str, any]) 
+    # that's it for the publisher!
     publisher = Rmq_Publisher(rmq_host, exchange_name)
 
+    # Dictionaries of routing keys : handlers
+    # Routing keys are messages you would like to receive.
+    # handlers are any callable code (can be object, method, lambda etc)
     scrapers = {
         "site.meteo": Meteo_api_wrapper(publisher),
         #"site.oni": Scraper_ONI_WTS(publisher),
     }
-
+    
+    # Dictionary of queue name : routing key
+    # These are the queues you consume from, along with routing keys
     queue_bindings ={
         "meteo_queue": "site.meteo",
         # "oni_queue": "site.oni",
@@ -37,14 +44,13 @@ def main():
         scraper.start()
     print("All services running. Press CTRL+C to stop.")
 
-    signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
-    signal.signal(signal.SIGTERM, shut_down)  # Docker stop
-
     def shut_down(sig, frame):
          logging.info(f"Shutting down")
          publisher.close()
          sys.exit(0)
-    
+
+    signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
+    signal.signal(signal.SIGTERM, shut_down)  # Docker stop
 
     while True:
         time.sleep(1)

@@ -5,9 +5,11 @@ import json
 import pika
 import pandas as pd # Kept for future flexibility, though not used for primary data loading here
 import uuid
+import logging, signal
 
 from typing import Optional
 from pydantic import BaseModel, Field
+from rmq_client import Rmq_Receiver, Rmq_Publisher
 
 # LangChain and Vector Store Imports
 from langchain_community.llms import Ollama
@@ -17,6 +19,30 @@ from langchain_community.embeddings import OllamaEmbeddings
 from langchain_community.vectorstores import Milvus
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import PydanticOutputParser
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.StreamHandler(),
+    ]
+)
+#RMQ publisher setup
+exchange_name = "events"
+rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
+
+# this object will be passed into your code.  allowing you to call publisher.publish(<routing_key>, dict[str, any]) 
+# that's it for the publisher!
+publisher = Rmq_Publisher(rmq_host, exchange_name)
+
+def shut_down(sig, frame):
+     logging.info(f"Shutting down")
+     publisher.close()
+     sys.exit(0)
+
+signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
+signal.signal(signal.SIGTERM, shut_down)  # Docker stop
+
 
 # --- RAG PIPELINE COMPONENTS (Moved to global scope for reuse) ---
 
@@ -72,28 +98,6 @@ If you don't know the answer, just say that you don't know based on the provided
 Question: {input}
 """
 # ----------------------------------------------------------------------
-
-def setup_rabbitmq_connection():
-    """Establishes connection to RabbitMQ with retries."""
-    rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
-    max_retries = 10
-    retry_delay = 5
-
-    for attempt in range(max_retries):
-        try:
-            print(f"RMQ Setup: {attempt + 1}/{max_retries}: Connecting to: {rmq_host}...")
-            # Pika.ConnectionParameters(host=rmq_host) is often sufficient in Docker Compose
-            connection = pika.BlockingConnection(pika.ConnectionParameters(host=rmq_host))
-            print("RMQ Setup: Connected Successfully!")
-            return connection
-        except pika.exceptions.AMQPConnectionError as e:
-            if attempt < max_retries - 1:
-                print(f"RMQ Setup: Connection failed: {e}. Retrying in {retry_delay}s...")
-                time.sleep(retry_delay)
-            else:
-                print("RMQ Setup: Max retries reached. Exiting.")
-                raise e
-    return None
 
 def load_data_and_setup_vector_store(data_records: list) -> Milvus:
     """
@@ -236,18 +240,16 @@ def load_data_and_setup_vector_store(data_records: list) -> Milvus:
 
 # --- GLOBAL VECTOR STORE AND CONNECTION SETUP ---
 vector_store = None # Initialize as None, will be set by the indexing message
-rmq_connection = setup_rabbitmq_connection()
 
 
 # --- RABBITMQ MESSAGE HANDLERS ---
 
-def handle_indexing_request(ch, method, properties, body):
+def handle_indexing_request(data_records):
     """Callback function for incoming dataset/indexing messages."""
     global vector_store
     
     try:
         # Expecting the entire dataset as a list of dictionaries in the message body
-        data_records = json.loads(body)
         print(f"\n--- Indexing Request Received: {len(data_records)} records ---")
         
         # Build the new vector store and update the global reference
@@ -255,19 +257,18 @@ def handle_indexing_request(ch, method, properties, body):
         vector_store = new_vector_store
         
         print("--- Indexing Complete. RAG Processor is ready for queries. ---")
-        ch.basic_ack(method.delivery_tag)
         
     except json.JSONDecodeError:
         print(f"Indexing Error: Failed to decode JSON body. Nacking.")
-        ch.basic_nack(method.delivery_tag)
     except Exception as e:
         print(f"Indexing Error: Failed during vector store creation: {e}")
         import traceback
         traceback.print_exc()
-        ch.basic_nack(method.delivery_tag)
 
 
-def process_rag_query(question: str, channel, properties):
+def process_rag_query(message):
+    question = message.get("prompt", "")
+
     """Executes the RAG pipeline for a given question and publishes the answer."""
     print(f"\n--- RAG Processing Started for: '{question}' ---")
     
@@ -276,7 +277,7 @@ def process_rag_query(question: str, channel, properties):
         error_msg = "RAG Error: Core components (Vector Store or LLM) are not initialized. Please ensure the 'indexing_requests' queue was processed successfully."
         print(error_msg)
         response_payload = {"original_prompt": question, "error": error_msg, "timestamp": time.time()}
-        publish_answer(response_payload, channel, properties)
+        publisher.publish("rag.response", response_payload)
         return
         
     try:
@@ -328,91 +329,30 @@ def process_rag_query(question: str, channel, properties):
         }
         
     # --- RabbitMQ Producer Action (Send the answer back) ---
-    publish_answer(response_payload, channel, properties)
+    publisher.publish("rag.response", response_payload)
     print(f"--- RAG Processing Finished ---")
 
-
-def publish_answer(payload, channel, properties):
-    """Publishes the final structured answer to the response queue."""
-    channel.queue_declare(queue='rag_responses')
-    
-    response_queue = 'rag_responses'
-    response_body = json.dumps(payload)
-    
-    channel.basic_publish(
-        exchange='',
-        routing_key=response_queue,
-        body=response_body,
-        properties=pika.BasicProperties(
-            correlation_id=properties.correlation_id # Use original correlation ID
-        )
-    )
-    print(f"RMQ Producer: Published answer to queue '{response_queue}'")
-
-
-def callback(ch, method, properties, body):
-    """Callback function for incoming RAG query messages."""
-    
-    # We expect the body to be a JSON string containing the user's prompt
-    try:
-        message = json.loads(body)
-        prompt = message.get("prompt", "")
-        
-        if not prompt:
-            print(f"Consumer: Received empty or invalid message body: {body}. Skipping.")
-            ch.basic_ack(method.delivery_tag)
-            return
-
-        print(f"Consumer: Received new prompt: {prompt}")
-        
-        # Process the RAG query
-        process_rag_query(prompt, ch, properties)
-
-        # Acknowledge the message to remove it from the queue
-        ch.basic_ack(method.delivery_tag)
-        
-    except json.JSONDecodeError:
-        print(f"Consumer: Failed to decode JSON body: {body}. Nacking.")
-        ch.basic_nack(method.delivery_tag) # Negative acknowledgment if message is corrupt
-    except Exception as e:
-        print(f"Consumer: An unexpected error occurred: {e}")
-        ch.basic_nack(method.delivery_tag)
-
-
-def start_consumer(connection):
-    """Starts consuming messages from the defined queues."""
-    channel = connection.channel()
-    
-    # 1. Indexing Queue (Receives the dataset)
-    channel.queue_declare(queue='indexing_requests')
-    channel.basic_consume(queue='indexing_requests', on_message_callback=handle_indexing_request)
-    
-    # 2. RAG Prompt Queue (Receives user questions)
-    channel.queue_declare(queue='rag_prompts')
-    channel.basic_consume(queue='rag_prompts', on_message_callback=callback)
-    
-    # 3. Response Queue (For sending final answers)
-    channel.queue_declare(queue='rag_responses')
-
-    print('RAG Consumer: [*] Waiting for messages on "indexing_requests" and "rag_prompts". To exit press CTRL+C')
-    
-    # Set the QOS to only dispatch one message at a time to this consumer
-    channel.basic_qos(prefetch_count=1)
-    
-    channel.start_consuming()
-
-
 if __name__ == '__main__':
-    if rmq_connection:
-        try:
-            # The service starts waiting for an indexing request before it can answer queries.
-            start_consumer(rmq_connection)
-        except KeyboardInterrupt:
-            print('RAG Consumer: Interrupted. Closing connection.')
-            rmq_connection.close()
-            try:
-                sys.exit(0)
-            except SystemExit:
-                os._exit(0)
-    else:
-        print("RAG Processor failed to start due to connection error.")
+
+    # Dictionaries of routing keys : handlers
+    # Routing keys are messages you would like to receive.
+    # handlers are any callable code (can be object, method, lambda etc)
+    handlers = {
+        "rag.process": process_rag_query,
+        "rag.index": handle_indexing_request
+    }
+
+    # Dictionary of queue name : routing key
+    # These are the queues you consume from, along with routing keys
+    queue_bindings ={
+        "rag_requests": "rag.process",
+        "rag_data": "rag.index"
+    }
+
+    # This builds your receiver object, and will spawn a thread for each entry in your queue_bindings dictionary
+    # Everytime you get a message it will be routed to the appropriate handler in your handlers dictionary
+    receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, handlers)
+    receiver.consume()
+
+    while True:
+        time.sleep(1)

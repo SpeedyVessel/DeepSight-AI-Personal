@@ -110,7 +110,7 @@ services:
       - app-network
 
   rmq_broker:
-    profiles: ["comms", "demo", "full", "uidb", "rmq", "webdb", "ragdb"]    
+    profiles: ["comms", "demo", "full", "uidb", "rmq", "webdb", "ragdb", "rag"]    
     image: rabbitmq:3-management
     container_name: rabbit_mq
     environment:
@@ -263,8 +263,8 @@ services:
   rag-app:
     profiles: ["rag", "full", "ragdb"]
     build:
-      context: ./rag_sqlite_app
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: rag_sqlite_app/Dockerfile
     container_name: rag_app
     volumes:
       - rag_data:/app/data
@@ -292,8 +292,8 @@ services:
   rag-setup:
     profiles: ["rag", "full", "ragdb"]
     build:
-      context: ./rag_sqlite_app
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: rag_sqlite_app/Dockerfile
     container_name: rag_setup
     volumes:
       - rag_data:/app/data
