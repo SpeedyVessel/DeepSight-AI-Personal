@@ -43,7 +43,7 @@ def main():
     # Map routing key prefixes to handlers
     handlers = {
         "data.scraped": handle_scraped_data,
-        "hash.updated": handle_hash_update,
+        "hashes.updated": handle_hash_update,
         "rag.response": handle_rag_response
     }
     

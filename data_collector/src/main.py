@@ -27,14 +27,15 @@ def main():
     # Routing keys are messages you would like to receive.
     # handlers are any callable code (can be object, method, lambda etc)
     scrapers = {
-        "site.meteo": Meteo_api_wrapper(publisher),
+        "scrape.meteo": Meteo_api_wrapper(publisher),
         #"site.oni": Scraper_ONI_WTS(publisher),
     }
     
     # Dictionary of queue name : routing key
     # These are the queues you consume from, along with routing keys
     queue_bindings ={
-        "meteo_queue": "site.meteo",
+        "scrape_queue": "scrape.meteo",
+        "stored_hashes": "hashes.stored"
         # "oni_queue": "site.oni",
     }
     receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, scrapers)

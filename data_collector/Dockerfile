@@ -2,7 +2,7 @@ FROM mcr.microsoft.com/playwright/python:v1.55.0-noble
 
 WORKDIR /app
 
-COPY ../shared/ /tmp/shared
+COPY shared/ /tmp/shared
 RUN pip install /tmp/shared
 
 # Copy requirements FIRST (separate from your code)

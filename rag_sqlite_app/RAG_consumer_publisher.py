@@ -244,14 +244,34 @@ vector_store = None # Initialize as None, will be set by the indexing message
 
 # --- RABBITMQ MESSAGE HANDLERS ---
 
-def handle_indexing_request(data_records):
+def handle_indexing_request(message):
     """Callback function for incoming dataset/indexing messages."""
     global vector_store
     
     try:
         # Expecting the entire dataset as a list of dictionaries in the message body
-        print(f"\n--- Indexing Request Received: {len(data_records)} records ---")
-        
+        print(f"\n--- Indexing Request Received: {len(message)} records ---")
+        if isinstance(message, dict) and "date" in message:
+            dates = message.get("date", [])
+            temps = message.get("temperature_2m", [])
+            precip = message.get("precipitation", [])
+            pressure = message.get("pressure_msl", [])
+            wind = message.get("wind_speed_10m", [])
+
+            data_records = []
+            for i in range(len(dates)):
+                record = {
+                    "DateFull": dates[i],
+                    "GridCoordinates": message.get("mgrs_grid", "UNKNOWN"),
+                    "temperature_2m": temps[i] if i < len(temps) else None,
+                    "precipitation": precip[i] if i < len(precip) else None,
+                    "pressure_msl": pressure[i] if i < len(pressure) else None,
+                    "wind_speed_10m": wind[i] if i < len(wind) else None,
+                }
+                data_records.append(record)
+        else:
+            data_records = message
+
         # Build the new vector store and update the global reference
         new_vector_store = load_data_and_setup_vector_store(data_records)
         vector_store = new_vector_store
@@ -339,14 +359,16 @@ if __name__ == '__main__':
     # handlers are any callable code (can be object, method, lambda etc)
     handlers = {
         "rag.process": process_rag_query,
-        "rag.index": handle_indexing_request
+        "rag.index": handle_indexing_request,
+        "data.scraped": handle_indexing_request
     }
 
     # Dictionary of queue name : routing key
     # These are the queues you consume from, along with routing keys
     queue_bindings ={
         "rag_requests": "rag.process",
-        "rag_data": "rag.index"
+        "rag_data": "rag.index",
+        "web_data": "data.scraped"
     }
 
     # This builds your receiver object, and will spawn a thread for each entry in your queue_bindings dictionary

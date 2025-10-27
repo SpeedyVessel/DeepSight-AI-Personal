@@ -20,8 +20,8 @@ def main():
         'stored_hashes': {}
     }
     
-    publisher.publish('site.meteo', scrape_request)
-    print(" [x] Sent scrape request to webscraper (routing key: site.meteo)")
+    publisher.publish('scrape.meteo', scrape_request)
+    print(" [x] Sent scrape request to webscraper (routing key: scrape.meteo)")
     
     publisher.close()
     print(" [✓] Message sent!")

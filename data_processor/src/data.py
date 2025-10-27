@@ -6,8 +6,20 @@ from datetime import datetime
 import mgrs
 import pika
 import time
+import logging, signal, sys
+from rmq_client import Rmq_Publisher, Rmq_Receiver
 
-# ------------------------------------------------ Global Variables --------------------------------------------------------- #
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.StreamHandler(),
+    ]
+)
+
+logger = logging.getLogger()
+
+# ------------------------------------------------ Global Variables ---------------------------------------------------------- #
 # FOR JOBS from the UI
 UI_JOBS_QUEUE = "ui_jobs"
 # FOR results going back to the User Interface
@@ -23,7 +35,44 @@ def get_db_connection():
         password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
     )
 
-# ------------------------------------------------- DB Helpers ---------------------------------------------------------------- # 
+# ------------------------------------------------- RMQ Connection ----------------------------------------------------------- #
+#RMQ publisher setup
+exchange_name = "events"
+rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
+
+# this object will be callable within the rest of your code.  allowing you to call publisher.publish(<routing_key>, dict[str, any]) 
+# that's it for the publisher!
+# Retry connection to RabbitMQ
+max_retries = 10
+retry_delay = 3
+
+publisher = None
+for attempt in range(max_retries):
+    try:
+        logger.info(f"Attempt {attempt + 1}/{max_retries}: Connecting to RabbitMQ at {rmq_host}...")
+        publisher = Rmq_Publisher(rmq_host, exchange_name)
+        logger.info("Connected to RabbitMQ successfully!")
+        break
+    except Exception as e:
+        if attempt < max_retries - 1:
+            logger.warning(f"Connection failed: {e}. Retrying in {retry_delay}s...")
+            time.sleep(retry_delay)
+        else:
+            logger.error("Max retries reached. Could not connect to RabbitMQ.")
+            raise
+
+if not publisher:
+    raise RuntimeError("Failed to initialize RabbitMQ publisher")
+
+def shut_down(sig, frame):
+     logging.info(f"Shutting down")
+     publisher.close()
+     sys.exit(0)
+
+signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
+signal.signal(signal.SIGTERM, shut_down)  # Docker stop
+
+# ------------------------------------------------- DB Helpers --------------------------------------------------------------- # 
 def get_or_create_source_id(cur, url):
     # Finds a source by URL or creates it if it doesn't exist.
     cur.execute("SELECT source_id FROM sources WHERE url = %s;", (url,))
@@ -174,190 +223,257 @@ def query_display_data(cur):
 
 # ------------------------------ UI Producer ------------------------------------ #
 
-def publish_ui(data_dictionary): #dictionary in ()
-        #def publish_my_damn_data(data_dictionary: dict)
-        connection = pika.BlockingConnection(pika.ConnectionParameters(host=os.getenv("RMQ_HOST")))
-        channel = connection.channel()
-        #my_damn_data = "Data...Damn" # json dumps
+#def publish_ui(data_dictionary): #dictionary in ()
+#        connection = pika.BlockingConnection(pika.ConnectionParameters(host=os.getenv("RMQ_HOST")))
+#        channel = connection.channel()
+#
+#        channel.queue_declare(queue='ui_results')
+#        message_body = data_dictionary
+#
+#        channel.basic_publish(exchange='', routing_key='ui_results', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
+#        print("Sent ui_results")
+#        connection.close()
+#
+## ------------------------------ LLM Producer ------------------------------------ #
+#
+#def publish_indexing_request(scraped_data: dict, grid_coordinates: str):
+#    # Publishes data and grid coordinates to the LLM for processing.
+#    try:
+#        connection = pika.BlockingConnection(pika.ConnectionParameters(host=os.getenv("RMQ_HOST")))
+#        channel = connection.channel()
+#        # Declare the queue that LLM will consume from
+#        channel.queue_declare(queue='indexing_requests')
+#        # Package the grid and scraped data together
+#        payload = {
+#            "grid": grid_coordinates,
+#            "data": scraped_data
+#        }
+#        message_body = json.dumps(payload)
+#        print(message_body)
+#        publisher.publish("rag.index", payload)
+#        print(f" Sent data and grid '{grid_coordinates}' to LLM for indexing")
+#    except Exception as e:
+#        print(f"Failed to publish to LLM: {e}")
+#
+#def ui_consumer(mgrs_coordinates):
+#    rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
+#    max_retries = 10
+#    retry_delay = 3
+#
+#    for attempt in range(max_retries):
+#        try:
+#            print(f"{attempt + 1}/{max_retries}: Connecting to: {rmq_host}...")
+#            connection = pika.BlockingConnection(pika.ConnectionParameters(host=rmq_host))
+#            print("Connected Successfully!")
+#            break
+#        except pika.exceptions.AMQPConnectionError as e:
+#            if attempt < max_retries - 1:
+#                print(f"Connection failed: {e}. Retrying in {retry_delay}s...")
+#                time.sleep(retry_delay)
+#            else:
+#                print("Max retries reached. Exiting.")
+#                raise
+#    channel = connection.channel()
+#    
+#    channel.queue_declare(queue='ui_jobs')
+#    channel.queue_declare(queue='website_data')
+#    channel.queue_declare(queue='rag_responses')
+#
+#    def callback(ch, method, properties, body):
+#
+#        # ----------------- UI Consumer ------------------------------------ #
+#
+#        if method.routing_key == 'ui_jobs':
+#
+#            #Receive grid coordinates
+#            print(f" [x] Received ui_jobs: {body.decode()}")
+#            message_data = json.loads(body.decode('utf-8'))
+#            mgrs_to_search = message_data['payload']['grid']
+#            # publish_ui(mgrs_coordinates)
+#
+#            #Search database
+#            conn = get_db_connection()
+#            cur = conn.cursor()
+#            search_results = search_database(cur, mgrs_to_search)
+#            conn.close()
+#
+#            #Publish results
+#            results_body = json.dumps(search_results)
+#
+#            results_dict = json.loads(results_body)
+#
+#            #Call the publish_ui with the results
+#            publish_ui(results_body)
+#            print(f"Sent {len(search_results)} to front end")
+#
+#            # -------------- WEB SCRAPER CONSUMER ----------------------------- #
+#
+#        if method.routing_key == 'website_data':
+#            print(f" [x] Receiving web_data")
+#            message_data = json.loads(body.decode('utf-8'))
+#            print(message_data)
+#            print(type(message_data))
+#            
+#            try:
+#                url = message_data.get('url', 'unknown_source')
+#                print(url)
+#                new_hash = message_data.get('new_hash', str(hash(url)))
+#                print(new_hash)
+#                scraped_timestamp = message_data.get('scraped_timestamp', datetime.utcnow().strftime('%Y%m%d_%H%M%S'))
+#                print(scraped_timestamp)
+#
+#                # Connect to database
+#                conn = get_db_connection()
+#                cur = conn.cursor()
+#
+#                # Create/get source
+#                source_id = get_or_create_source_id(cur, url)
+#                latest_hash = get_latest_hash_for_source(cur, source_id)
+#
+#                if latest_hash == new_hash:
+#                    print(" Hash unchanged. Skipping insert.")
+#                    conn.close()
+#                    return
+#
+#                # Attach metadata so store_data() can use it
+#                message_data['metadata'] = {
+#                    'source_id': source_id,
+#                    'new_hash': new_hash,
+#                    'scraped_timestamp': scraped_timestamp
+#                }
+#
+#                # Convert coordinates and store into DB
+#                mgrs_converter = mgrs.MGRS()
+#                store_data(cur, message_data, mgrs_converter)
+#
+#                # Commit and close
+#                conn.commit()
+#                print(f" Web data stored successfully.\n")
+#
+#            except Exception as e:
+#                print(f"  - ERROR while processing website_data: {e}")
+#                if 'conn' in locals() and conn:
+#                    conn.rollback()
+#            finally:
+#                if 'conn' in locals() and conn:
+#                    conn.close()
+#        
+#            # --------------------------- RAG RESPONSE CONSUMER --------------------------- #
+##
+##        if method.routing_key == 'rag_responses':
+#            print(f" [x] Received response from LLM: {body.decode()}")
+#            try:
+#                response = json.loads(body.decode('utf-8'))
+#                mgrs_filter = response.get('mgrs_filter', '')
+#                user_prompt = response.get('original_prompt', '')
+#                llm_answer = response.get('llm_answer', '')
+#
+#                conn = get_db_connection()
+#                cur = conn.cursor()
+#
+#                # Insert directly into llm_responses table
+#                cur.execute("""
+#                    INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
+#                    VALUES (%s, %s, %s);
+#                """, (mgrs_filter, user_prompt, llm_answer))
+#
+#                conn.commit()
+#                conn.close()
+#
+#                print(f" Stored LLM response for grid '{mgrs_filter}' in llm_responses table.")
+#
+#            except json.JSONDecodeError:
+#                print(" Failed to decode LLM response.")
+#            except Exception as e:
+#                print(f"Database insert failed: {e}")
+#
+#    channel.basic_consume(queue='ui_jobs', on_message_callback=callback, auto_ack=True)
+#    channel.basic_consume(queue='website_data', on_message_callback=callback, auto_ack=True)
+#    channel.basic_consume(queue='rag_responses', on_message_callback=callback, auto_ack=True)
+#
+#    print(' [*] Waiting for messages. To exit press CTRL+C')
+#    channel.start_consuming()
 
-        #channel.queue_declare(queue='my_damn_data')
-        channel.queue_declare(queue='ui_results')
-        message_body = data_dictionary
-        #message_body = json.dumps(my_damn_data)
+def handle_ui_jobs(message_data):
+    mgrs_to_search = message_data['payload']['grid']
+    # publish_ui(mgrs_coordinates)
 
-        channel.basic_publish(exchange='', routing_key='ui_results', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
-        print("Sent ui_results")
-        connection.close()
+    #Search database
+    conn = get_db_connection()
+    cur = conn.cursor()
+    search_results = search_database(cur, mgrs_to_search)
+    conn.close()
 
-# ------------------------------ LLM Producer ------------------------------------ #
+    #Publish results
+    results_body = json.dumps(search_results)
 
-def publish_indexing_request(scraped_data: dict, grid_coordinates: str):
-    # Publishes data and grid coordinates to the LLM for processing.
-    try:
-        connection = pika.BlockingConnection(pika.ConnectionParameters(host=os.getenv("RMQ_HOST")))
-        channel = connection.channel()
-        # Declare the queue that LLM will consume from
-        channel.queue_declare(queue='indexing_requests')
-        # Package the grid and scraped data together
-        payload = {
-            "grid": grid_coordinates,
-            "data": scraped_data
-        }
-        message_body = json.dumps(payload)
-        print(message_body)
-        # Publish message to LLM
-        channel.basic_publish( exchange='', routing_key='indexing_requests', body=message_body, properties=pika.BasicProperties(content_type='application/json'))
-        print(f" Sent data and grid '{grid_coordinates}' to LLM for indexing")
-        connection.close()
-    except Exception as e:
-        print(f"Failed to publish to LLM: {e}")
+    #Call the publish_ui with the results
+    publisher.publish("ui_response", results_body)
+    print(f"Sent {len(search_results)} to front end")
 
-def ui_consumer(mgrs_coordinates):
-    rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
-    max_retries = 10
-    retry_delay = 3
-
-    for attempt in range(max_retries):
-        try:
-            print(f"{attempt + 1}/{max_retries}: Connecting to: {rmq_host}...")
-            connection = pika.BlockingConnection(pika.ConnectionParameters(host=rmq_host))
-            print("Connected Successfully!")
-            break
-        except pika.exceptions.AMQPConnectionError as e:
-            if attempt < max_retries - 1:
-                print(f"Connection failed: {e}. Retrying in {retry_delay}s...")
-                time.sleep(retry_delay)
-            else:
-                print("Max retries reached. Exiting.")
-                raise
-    channel = connection.channel()
+def handle_website_data(message_data):
+    logger.info(f" [x] Receiving web_data")
+    print(message_data)
+    print(type(message_data))
     
-    channel.queue_declare(queue='ui_jobs')
-    channel.queue_declare(queue='website_data')
-    channel.queue_declare(queue='rag_responses')
-
-    def callback(ch, method, properties, body):
-
-        # ----------------- UI Consumer ------------------------------------ #
-
-        if method.routing_key == 'ui_jobs':
-
-            #Receive grid coordinates
-            print(f" [x] Received ui_jobs: {body.decode()}")
-            message_data = json.loads(body.decode('utf-8'))
-            mgrs_to_search = message_data['payload']['grid']
-            # publish_ui(mgrs_coordinates)
-
-            #Search database
-            conn = get_db_connection()
-            cur = conn.cursor()
-            search_results = search_database(cur, mgrs_to_search)
+    try:
+        url = message_data.get('url', 'unknown_source')
+        print(url)
+        new_hash = message_data.get('new_hash', str(hash(url)))
+        print(new_hash)
+        scraped_timestamp = message_data.get('scraped_timestamp', datetime.utcnow().strftime('%Y%m%d_%H%M%S'))
+        print(scraped_timestamp)
+        # Connect to database
+        conn = get_db_connection()
+        cur = conn.cursor()
+        # Create/get source
+        source_id = get_or_create_source_id(cur, url)
+        latest_hash = get_latest_hash_for_source(cur, source_id)
+        if latest_hash == new_hash:
+            print(" Hash unchanged. Skipping insert.")
+            conn.close()
+            return
+        # Attach metadata so store_data() can use it
+        message_data['metadata'] = {
+            'source_id': source_id,
+            'new_hash': new_hash,
+            'scraped_timestamp': scraped_timestamp
+        }
+        # Convert coordinates and store into DB
+        mgrs_converter = mgrs.MGRS()
+        store_data(cur, message_data, mgrs_converter)
+        # Commit and close
+        conn.commit()
+        print(f" Web data stored successfully.\n")
+    except Exception as e:
+        print(f"  - ERROR while processing website_data: {e}")
+        if 'conn' in locals() and conn:
+            conn.rollback()
+    finally:
+        if 'conn' in locals() and conn:
             conn.close()
 
-            #Publish results
-            results_body = json.dumps(search_results)
-
-            #Call the publish_ui with the results
-            publish_ui(results_body)
-            print(f"Sent {len(search_results)} to front end")
-
-            # -------------- WEB SCRAPER CONSUMER ----------------------------- #
-
-        if method.routing_key == 'website_data':
-            print(f" [x] Receiving web_data")
-            message_data = json.loads(body.decode('utf-8'))
-            print(message_data)
-            print(type(message_data))
-<<<<<<< HEAD
-
-            try:
-                url = message_data.get('url', 'unknown_source')
-                print(url)
-                new_hash = message_data.get('new_hash', str(hash(url)))
-=======
-            
-            try:
-                url = message_data.get('url', 'unknown_source')
-                print(url)
-                new_hash = message_data.get('new_hash', str(hash(url)))S
->>>>>>> web_db
-                print(new_hash)
-                scraped_timestamp = message_data.get('scraped_timestamp', datetime.utcnow().strftime('%Y%m%d_%H%M%S'))
-                print(scraped_timestamp)
-
-                # Connect to database
-                conn = get_db_connection()
-                cur = conn.cursor()
-
-                # Create/get source
-                source_id = get_or_create_source_id(cur, url)
-                latest_hash = get_latest_hash_for_source(cur, source_id)
-
-                if latest_hash == new_hash:
-                    print(" Hash unchanged. Skipping insert.")
-                    conn.close()
-                    return
-
-                # Attach metadata so store_data() can use it
-                message_data['metadata'] = {
-                    'source_id': source_id,
-                    'new_hash': new_hash,
-                    'scraped_timestamp': scraped_timestamp
-                }
-
-                # Convert coordinates and store into DB
-                mgrs_converter = mgrs.MGRS()
-                store_data(cur, message_data, mgrs_converter)
-
-                # Commit and close
-                conn.commit()
-                print(f" Web data stored successfully.\n")
-
-            except Exception as e:
-                print(f"  - ERROR while processing website_data: {e}")
-                if 'conn' in locals() and conn:
-                    conn.rollback()
-            finally:
-                if 'conn' in locals() and conn:
-                    conn.close()
-        
-            # --------------------------- RAG RESPONSE CONSUMER --------------------------- #
-
-        if method.routing_key == 'rag_responses':
-            print(f" [x] Received response from LLM: {body.decode()}")
-            try:
-                response = json.loads(body.decode('utf-8'))
-                mgrs_filter = response.get('mgrs_filter', '')
-                user_prompt = response.get('original_prompt', '')
-                llm_answer = response.get('llm_answer', '')
-
-                conn = get_db_connection()
-                cur = conn.cursor()
-
-                # Insert directly into llm_responses table
-                cur.execute("""
-                    INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
-                    VALUES (%s, %s, %s);
-                """, (mgrs_filter, user_prompt, llm_answer))
-
-                conn.commit()
-                conn.close()
-
-                print(f" Stored LLM response for grid '{mgrs_filter}' in llm_responses table.")
-
-            except json.JSONDecodeError:
-                print(" Failed to decode LLM response.")
-            except Exception as e:
-                print(f"Database insert failed: {e}")
-
-    channel.basic_consume(queue='ui_jobs', on_message_callback=callback, auto_ack=True)
-    channel.basic_consume(queue='website_data', on_message_callback=callback, auto_ack=True)
-    channel.basic_consume(queue='rag_responses', on_message_callback=callback, auto_ack=True)
-
-    print(' [*] Waiting for messages. To exit press CTRL+C')
-    channel.start_consuming()
-
-
+def handle_rag_response(response):
+    logger.info(f" [x] Received response from LLM: {response}")
+    try:
+        mgrs_filter = response.get('mgrs_filter', '')
+        user_prompt = response.get('original_prompt', '')
+        llm_answer = response.get('llm_answer', '')
+        conn = get_db_connection()
+        cur = conn.cursor()
+        # Insert directly into llm_responses table
+        cur.execute("""
+            INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
+            VALUES (%s, %s, %s);
+        """, (mgrs_filter, user_prompt, llm_answer))
+        conn.commit()
+        conn.close()
+        print(f" Stored LLM response for grid '{mgrs_filter}' in llm_responses table.")
+    except json.JSONDecodeError:
+        print(" Failed to decode LLM response.")
+    except Exception as e:
+        print(f"Database insert failed: {e}")
+    
 def search_database(cur, user_input):
     # Searches the database for an MGRS grid based on user input.
     print(f"\n--- Searching for MGRS grid beginning with '{user_input}' ---")
@@ -440,7 +556,31 @@ def main():
             print("Database connection closed.")
 
     mgrs_coordinates = ""
-    ui_consumer(mgrs_coordinates)
+
+        # Dictionaries of routing keys : handlers
+    # Routing keys are messages you would like to receive.
+    # handlers are any callable code (can be object, method, lambda etc)
+    handlers = {
+        "user.input": handle_ui_jobs,
+        "data.scraped": handle_website_data,
+        "rag.response": handle_rag_response
+    }
+
+    # Dictionary of queue name : routing key
+    # These are the queues you consume from, along with routing keys
+    queue_bindings ={
+        "ui_jobs": "user.input",
+        "website_data": "data.scraped", 
+        "rag_responses": "rag.response"
+    }
+
+    # This builds your receiver object, and will spawn a thread for each entry in your queue_bindings dictionary
+    # Everytime you get a message it will be routed to the appropriate handler in your handlers dictionary
+    receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, handlers)
+    receiver.consume()
+
+    while True:
+        time.sleep(1)
 
 if __name__ == "__main__":
     main()

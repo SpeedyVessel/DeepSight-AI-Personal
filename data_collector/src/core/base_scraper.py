@@ -135,7 +135,7 @@ class BaseScraper(ABC):
         self.logger.info("Published website data")
 
     def publish_updated_hash(self):
-        self.publisher.publish("hash.updated", self.get_new_hashes())
+        self.publisher.publish("hashes.updated", self.get_new_hashes())
         self.logger.info("Published new hashes")
 
     # Spawn worker threads 
