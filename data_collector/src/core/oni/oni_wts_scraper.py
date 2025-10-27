@@ -7,6 +7,31 @@ from pathlib import Path
 import json, re, os
 from io import BytesIO
 from pypdf import PdfReader
+import tempfile
+from io import BytesIO
+from pypdf import PdfReader
+import ocrmypdf
+
+def extract_pdf_text(pdf_bytes: bytes) -> str:
+    """Extract text from PDF, using OCR if needed."""
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as temp_in:
+        temp_in.write(pdf_bytes)
+        temp_in.flush()
+
+        temp_out = tempfile.NamedTemporaryFile(suffix="_ocr.pdf", delete=False)
+        temp_out.close()
+
+        try:
+            ocrmypdf.ocr(temp_in.name, temp_out.name, force_ocr=True, skip_text=True, quiet=True)
+            reader = PdfReader(temp_out.name)
+            chunks = []
+            for page in reader.pages:
+                text = page.extract_text() or ""
+                chunks.append(text)
+            return "\n".join(chunks).strip()
+        except Exception as e:
+            print("OCR failed:", e)
+            return ""
 
 def extract_pdf_text(pdf_bytes: bytes) -> str:
     """Extract text using pypdf (fast, simple)."""
