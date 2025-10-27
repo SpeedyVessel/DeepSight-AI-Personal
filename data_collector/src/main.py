@@ -28,7 +28,8 @@ def main():
     # handlers are any callable code (can be object, method, lambda etc)
     scrapers = {
         "scrape.meteo": Meteo_api_wrapper(publisher),
-        #"site.oni": Scraper_ONI_WTS(publisher),
+        #"scrape.oni": Scraper_ONI_WTS(publisher),
+        #"scrape.noaa": Noaa_api_wrapper(publisher),
     }
     
     # Dictionary of queue name : routing key
