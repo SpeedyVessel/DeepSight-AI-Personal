@@ -3,7 +3,7 @@ FROM python:3.12-slim
 # Set working directory
 WORKDIR /app
 
-COPY ../shared/ /tmp/shared
+COPY shared/ /tmp/shared
 RUN pip install /tmp/shared
 
 # Upgrade pip and copy requirements first (for better caching)

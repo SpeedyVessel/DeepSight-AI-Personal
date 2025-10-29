@@ -1,1 +1,2 @@
-from .meteo_api_wrapper import Meteo_api_wrapper
+from .meteo_api_weather import Meteo_api_weather
+from .meteo_api_wave import Meteo_api_wave

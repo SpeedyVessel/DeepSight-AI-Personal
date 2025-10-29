@@ -1,4 +1,4 @@
-import logging, pika, json, threading
+import logging, pika, json, threading, time
 from typing import Any
 
 class Rmq_Receiver:
@@ -34,29 +34,40 @@ class Rmq_Receiver:
 
     # Each thread starts listening to it's respective channel  
     def start_receiving(self, q_name: str, routing_key: str):
-        connection = pika.BlockingConnection(pika.ConnectionParameters(self.host))
-        channel = connection.channel()
+        max_retries = 5
+        retry_delay = 5
 
-        channel.exchange_declare(
-            exchange=self.exchange,
-            exchange_type='topic',
-            durable=True
-        )
+        for attempt in range(max_retries):
+            try:
+                connection = pika.BlockingConnection(pika.ConnectionParameters(self.host))
+                channel = connection.channel()
 
-        channel.queue_declare(queue=q_name, durable=True)
-        channel.queue_bind(
-            queue=q_name,
-            exchange=self.exchange,
-            routing_key=routing_key
-        )
+                channel.exchange_declare(
+                    exchange=self.exchange,
+                    exchange_type='topic',
+                    durable=True
+                )
 
-        channel.basic_qos(prefetch_count=20)
+                channel.queue_declare(queue=q_name, durable=True)
+                channel.queue_bind(
+                    queue=q_name,
+                    exchange=self.exchange,
+                    routing_key=routing_key
+                )
 
-        channel.basic_consume(
-            queue=q_name,
-            on_message_callback=self.callback,
-            auto_ack=False
-        )
+                channel.basic_qos(prefetch_count=20)
+
+                channel.basic_consume(
+                    queue=q_name,
+                    on_message_callback=self.callback,
+                    auto_ack=False
+                )
+            except:
+                if attempt < max_retries - 1:
+                    print(f"Connection failed, retrying in {retry_delay}s... {attempt+1}")
+                    time.sleep(retry_delay)
+                else:
+                    raise
 
         self.logger.info(f" [*] Listening: '{q_name}' -> '{routing_key}'")
         channel.start_consuming()

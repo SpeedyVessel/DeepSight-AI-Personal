@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from retry_requests import retry
 from ..base_scraper import BaseScraper
 
-class Meteo_api_wrapper(BaseScraper):
+class Meteo_api_weather(BaseScraper):
 	def __init__(self, publisher):
 		super().__init__("https://api.open-meteo.com/v1/forecast", publisher)
 		# Setup the Open-Meteo API client with cache and retry on error
@@ -64,8 +64,8 @@ class Meteo_api_wrapper(BaseScraper):
 
 		hourly_data = {
 			"url": self.url,
-			"scraped_timestamp": datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S'),
-			"date": date_range.astype(str).tolist()}
+			"scraped_timestamp": datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+		}
 
 		hourly_data["temperature_2m"] = hourly_temperature_2m.tolist()
 		hourly_data["apparent_temperature"] = hourly_apparent_temperature.tolist()
@@ -93,7 +93,7 @@ class Meteo_api_wrapper(BaseScraper):
 		self.hash_scraped_data(json_data)
 		
 		if self.is_new_hash(self.url):
-			self.publish_site_data(data)
+			self.publisher.publish("newdata.weather", data)
 		
 		self.publish_updated_hash()
 		self.save_hash_data()

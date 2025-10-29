@@ -38,7 +38,7 @@ class BaseScraper(ABC):
             self.set_location(location.get("lat"), location.get("lng"))
         else:
             self.set_stored_hashes({})
-            self.set_location("25.000", "71.000")
+            self.set_location("45.000", "-125.000")
             location = self.get_location()
 
         site_data = None

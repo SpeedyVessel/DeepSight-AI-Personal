@@ -5,12 +5,16 @@ import time
 from rmq_client import Rmq_Receiver
 
 
-def handle_scraped_data(message):
-    """Handle data.scraped messages from webscraper"""
+def handle_weather_data(message):
+    """Handle newdata.weather messages from webscraper"""
     print(f"\n [x] Received Scraped Data:")
     print(f"     Date entries: {len(message.get('date', []))}")
     print(f"     Temperature range: {message.get('temperature_2m', [])[0:3]}")
     print(f"     Source: {message.get('source', 'unknown')}")
+
+def handle_wave_data(message):
+    """Handle newdata.wave messages from webscraper"""
+    print(message)
 
 
 def handle_hash_update(message):
@@ -35,14 +39,16 @@ def main():
     
     # Define queue bindings - what messages we want to receive
     queue_bindings = {
-        "data_processor_scraped": "data.scraped",    # Scraped weather data
-        "data_processor_hashes": "hash.updated",      # Hash updates
+        "scraped_data": "newdata.weather",    # Scraped weather data
+        "scraped_data": "newdata.wave",
+        "new_hashes": "hash.updated",      # Hash updates
         "data_processor_rag": "rag.response"
     }
     
     # Map routing key prefixes to handlers
     handlers = {
-        "data.scraped": handle_scraped_data,
+        "newdata.weather": handle_weather_data,
+        "newdata.wave": handle_wave_data,
         "hashes.updated": handle_hash_update,
         "rag.response": handle_rag_response
     }

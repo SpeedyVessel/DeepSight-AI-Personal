@@ -133,7 +133,7 @@ services:
     - "5672:5672"   # AMQP protocol remove later
 
   rabbitmq_receiver:
-    profiles: ["demo", "full", "rmq"] 
+    profiles: ["demo", "rmq"] 
     build:
       context: .
       dockerfile: rabbitmq_receiver/Dockerfile
