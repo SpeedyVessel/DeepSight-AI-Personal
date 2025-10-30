@@ -29,6 +29,7 @@ def main():
     scrapers = {
         "scrape.weather": Meteo_api_weather(publisher),
         "scrape.wave": Meteo_api_wave(publisher),
+    
         #"scrape.oni": Scraper_ONI_WTS(publisher),
         #"scrape.noaa": Noaa_api_wrapper(publisher),
     }

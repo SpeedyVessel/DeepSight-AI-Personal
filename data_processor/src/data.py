@@ -244,7 +244,7 @@ def handle_ui_jobs(message_data):
     publisher.publish("ui_response", results_body)
     print(f"Sent {len(search_results)} to front end")
 
-def handle_website_data(message_data):
+def handle_weather_data(message_data):
     logger.info(f" [x] Receiving web_data")
     #print(message_data)
     print(type(message_data))
@@ -304,12 +304,25 @@ def handle_website_data(message_data):
         # Show current database contents
         query_display_data(cur)
     except Exception as e:
-        print(f"  - ERROR while processing website_data: {e}")
+        print(f"  - ERROR while processing weather_data: {e}")
         if 'conn' in locals() and conn:
             conn.rollback()
     finally:
         if 'conn' in locals() and conn:
             conn.close()
+
+def handle_wave_data(resonse):
+    #TODO parse and store wave data message
+    pass
+
+def handle_new_hashes(response):
+    #TODO parse and store new hashes
+    pass
+
+def get_stored_hashes():
+    stored_hashes = {}
+    #TODO retrieve and publish stored hashes
+    publisher.publish("hashes.stored", stored_hashes)
 
 def handle_rag_response(response):
     response = parse_message_to_dict(response)
@@ -419,16 +432,22 @@ def main():
     # handlers are any callable code (can be object, method, lambda etc)
     handlers = {
         "user.input": handle_ui_jobs,
-        "data.scraped": handle_website_data,
-        "rag.response": handle_rag_response
+        "rag.response": handle_rag_response,
+        "newdata.weather": handle_weather_data,
+        "newdata.wave": handle_wave_data,
+        "hashes.updated": handle_new_hashes,
+        "hashes.stored": get_stored_hashes
     }
 
     # Dictionary of queue name : routing key
     # These are the queues you consume from, along with routing keys
     queue_bindings ={
         "ui_jobs": "user.input",
-        "website_data": "data.scraped", 
-        "rag_responses": "rag.response"
+        "rag_responses": "rag.response",
+        "weather_data": "newdata.weather",
+        "wave_data": "newdata.wave", 
+        "new_hashes": "hashes.updated",
+        "hash_request": "hashes.stored"
     }
 
     # This builds your receiver object, and will spawn a thread for each entry in your queue_bindings dictionary
