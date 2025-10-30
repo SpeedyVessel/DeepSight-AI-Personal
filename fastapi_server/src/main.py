@@ -162,6 +162,7 @@ async def analyze(body: AnalyzeRequest):
         "version": 1,
     }
     publisher.publish("user.input", msg)
+    publisher.publish("rag.process", msg)
     return AnalyzeQueuedResponse(job_id=job_id, status="QUEUED")
 
 # -------------------- API: poll results -------------------

@@ -67,6 +67,8 @@ class Meteo_api_wave(BaseScraper):
         wave_data= {
             "url": self.url,
             "scraped_timestamp": datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S'),
+            "latitude": self.params["latitude"],
+			"longitude": self.params["longitude"],
             "wave_height": current_wave_height,
             "wave_direction": current_wave_direction,
             "wave_period": current_wave_period,

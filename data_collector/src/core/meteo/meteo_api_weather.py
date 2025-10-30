@@ -64,7 +64,9 @@ class Meteo_api_weather(BaseScraper):
 
 		hourly_data = {
 			"url": self.url,
-			"scraped_timestamp": datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+			"scraped_timestamp": datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S'),
+			"latitude": self.params["latitude"],
+			"longitude": self.params["longitude"]
 		}
 
 		hourly_data["temperature_2m"] = hourly_temperature_2m.tolist()
