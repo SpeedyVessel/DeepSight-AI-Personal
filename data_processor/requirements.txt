@@ -4,3 +4,4 @@ geopy
 mgrs
 packaging
 pika
+pandas
