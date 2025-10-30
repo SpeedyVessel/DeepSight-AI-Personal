@@ -115,14 +115,7 @@ export default function App () {
         {/* LEFT COLUMN */}
         <Box sx={{ px: { xs: 2, sm: 3, md: 4 }, py: 2, position: 'relative' }}>
           <Box sx={{ mx: 'auto', width: '100%', maxWidth: 1400 }}>
-            {/* header — move meta under bubble margin */}
-            <Stack
-              direction="row"
-              justifyContent="space-between"
-              alignItems="center"
-              mb={2}
-              sx={{ pr: { xs: 0, md: EDGE_CUSHION }, pl: { xs: 0, md: EDGE_CUSHION } }}
-            >
+            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
               <Typography variant="h5" fontWeight={600}>DeepSight AI</Typography>
               <Typography variant="body2" color="text.secondary">
                 Prototype • Last updated just now
@@ -291,7 +284,7 @@ export default function App () {
             <SidebarPanels
               grid={currentGrid || null}
               sections={sections}
-              onRequestClose={() => setSidebarOpen(false)}
+              onRequestClose={() => setSidebarOpen(false)} // <<— sidebar controls the toggle
             />
           </Box>
         )}
@@ -323,6 +316,7 @@ export default function App () {
 
 function MessageBubble ({ role, text }) {
   const isUser = role === 'user'
+
   return (
     <Paper
       elevation={1}
@@ -332,7 +326,8 @@ function MessageBubble ({ role, text }) {
         marginLeft: !isUser ? `${EDGE_CUSHION}px` : 0,
         bgcolor: isUser ? 'primary.main' : 'background.paper',
         color: isUser ? 'primary.contrastText' : 'text.primary',
-        px: 2, py: 1.5,
+        px: 2,
+        py: 1.5,
         width: 'fit-content',
         maxWidth: BUBBLE_MAX,
         borderRadius: 3
