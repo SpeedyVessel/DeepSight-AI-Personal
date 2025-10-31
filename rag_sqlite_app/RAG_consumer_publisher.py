@@ -360,7 +360,7 @@ if __name__ == '__main__':
     handlers = {
         "rag.process": process_rag_query,
         "rag.index": handle_indexing_request,
-        "data.scraped": handle_indexing_request
+        "newdata.weather": handle_indexing_request
     }
 
     # Dictionary of queue name : routing key
@@ -368,7 +368,7 @@ if __name__ == '__main__':
     queue_bindings ={
         "rag_requests": "rag.process",
         "rag_data": "rag.index",
-        "web_data": "data.scraped"
+        "web_data": "newdata.weather"
     }
 
     # This builds your receiver object, and will spawn a thread for each entry in your queue_bindings dictionary

@@ -1,6 +1,13 @@
 import logging, pika, json, threading, pika
 from typing import Any
 
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.StreamHandler(),
+    ]
+)
 
 class Rmq_Publisher():
     def __init__(self, host, exchange_name: str = None, exchange_type: str = 'topic'):
@@ -59,7 +66,7 @@ class Rmq_Publisher():
             self.logger.info(f"Published to '{routing_key}' on exchange '{self.exchange_name}'")
             return True
             
-        except json.JSONEncodeError as e:
+        except TypeError as e:
             self.logger.error(f"Failed to serialize message: {e}")
             return False
         except Exception as e:

@@ -31,9 +31,6 @@ class Meteo_api_weather(BaseScraper):
 
 		# Process first location. Add a for-loop for multiple locations or weather models
 		response = responses[0]
-		print(f"Coordinates: {response.Latitude()}°N {response.Longitude()}°E")
-		print(f"Elevation: {response.Elevation()} m asl")
-		print(f"Timezone difference to GMT+0: {response.UtcOffsetSeconds()}s")
 
 		# Process hourly data. The order of variables needs to be the same as requested.
 		hourly = response.Hourly()
@@ -64,7 +61,7 @@ class Meteo_api_weather(BaseScraper):
 
 		hourly_data = {
 			"url": self.url,
-			"scraped_timestamp": datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S'),
+			"timestamp": datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S'),
 			"latitude": self.params["latitude"],
 			"longitude": self.params["longitude"]
 		}
@@ -86,7 +83,6 @@ class Meteo_api_weather(BaseScraper):
 		hourly_data["wind_direction_180m"] = hourly_wind_direction_180m.tolist()
 		hourly_data["wind_gusts_10m"] = hourly_wind_gusts_10m.tolist()
 
-		hourly_dataframe = pd.DataFrame(data = hourly_data)
 		return hourly_data
 	
 	def parse_content(self, data: dict) -> str:

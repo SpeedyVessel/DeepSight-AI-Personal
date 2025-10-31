@@ -27,18 +27,18 @@ class Meteo_api_wave(BaseScraper):
         responses = self.openmeteo.weather_api(self.url, params=self.params)
 
         response = responses[0]
-        print(f"Coordinates: {response.Latitude()}°N {response.Longitude()}°E")
-        print(f"Elevation: {response.Elevation()} m asl")
-        print(f"Timezone difference to GMT+0: {response.UtcOffsetSeconds()}s")
-        print(f"API URL: {self.url}")  # or however you're accessing it
+        #print(f"Coordinates: {response.Latitude()}°N {response.Longitude()}°E")
+        #print(f"Elevation: {response.Elevation()} m asl")
+        #print(f"Timezone difference to GMT+0: {response.UtcOffsetSeconds()}s")
+        #print(f"API URL: {self.url}")  # or however you're accessing it
         current = response.Current()
-        print(f"Number of variables: {current.VariablesLength()}")
-        for i in range(current.VariablesLength()):
-            try:
-                val = current.Variables(i).Value()
-                print(f"Variable {i}: {val}")
-            except Exception as e:
-                print(f"Variable {i}: Error - {e}")
+        #print(f"Number of variables: {current.VariablesLength()}")
+        #for i in range(current.VariablesLength()):
+        #    try:
+        #        val = current.Variables(i).Value()
+        #        print(f"Variable {i}: {val}")
+        #    except Exception as e:
+        #        print(f"Variable {i}: Error - {e}")
 
         # Process current data. The order of variables needs to be the same as requested.
         
@@ -66,7 +66,7 @@ class Meteo_api_wave(BaseScraper):
 
         wave_data= {
             "url": self.url,
-            "scraped_timestamp": datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S'),
+            "timestamp": datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S'),
             "latitude": self.params["latitude"],
 			"longitude": self.params["longitude"],
             "wave_height": current_wave_height,
@@ -91,8 +91,6 @@ class Meteo_api_wave(BaseScraper):
             "ocean_current_direction": current_ocean_current_direction,
             "sea_level_height_msl": current_sea_level_height_msl
         }
-
-        print(type(wave_data["wave_height"]))
 
         return wave_data
 

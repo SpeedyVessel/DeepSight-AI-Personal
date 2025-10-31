@@ -1,5 +1,14 @@
 import logging, pika, json, threading, time
+from datetime import datetime
 from typing import Any
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.StreamHandler(),
+    ]
+)
 
 class Rmq_Receiver:
     def __init__(self, host, exchange: str, queue_bindings: dict[str, str], handlers: dict[str, Any]):
@@ -27,9 +36,10 @@ class Rmq_Receiver:
                 self.logger.warning(f"No handler for: {routing_key}")
             
             ch.basic_ack(delivery_tag=method.delivery_tag)
+            self.logger.info(f"Received message from {routing_key}")
 
         except Exception as e:
-            self.logger.error(f"{e}")
+            self.logger.error(f"Callback error: {e}", exc_info=True)            
             ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
 
     # Each thread starts listening to it's respective channel  
@@ -62,6 +72,9 @@ class Rmq_Receiver:
                     on_message_callback=self.callback,
                     auto_ack=False
                 )
+                self.logger.info(f" [*] Listening: '{q_name}' -> '{routing_key}'")
+                channel.start_consuming()
+                break
             except:
                 if attempt < max_retries - 1:
                     print(f"Connection failed, retrying in {retry_delay}s... {attempt+1}")
@@ -69,8 +82,7 @@ class Rmq_Receiver:
                 else:
                     raise
 
-        self.logger.info(f" [*] Listening: '{q_name}' -> '{routing_key}'")
-        channel.start_consuming()
+        
     
     # Start consumer threads, 1 per channel listed in main
     def consume(self):

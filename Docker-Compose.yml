@@ -39,7 +39,10 @@ services:
     build: 
       context: .
       dockerfile: data_collector/Dockerfile
-    container_name: webscraper 
+    container_name: webscraper
+    depends_on:
+      rmq_broker:
+        condition: service_healthy
     environment:
       - PYTHONUNBUFFERED=1  # Real-time logs
       - DATA_DIR=/app/webdata
@@ -121,7 +124,7 @@ services:
     volumes:
       - rmq_data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
       interval: 10s
       timeout: 10s
       retries: 3
@@ -151,7 +154,7 @@ services:
       - app-network
 
   rabbitmq_sender:
-    profiles: ["comms","demo"]
+    profiles: ["comms"]
     build:
       context: .
       dockerfile: rabbitmq_sender/Dockerfile
