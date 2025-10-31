@@ -158,11 +158,16 @@ async def analyze(body: AnalyzeRequest):
         "job_id": job_id,
         "task": "analyze_coords",
         "created_at": dt.datetime.utcnow().isoformat() + "Z",
-        "payload": {"grid": grid, "query": query},
+        "payload": {
+            "grid": grid, 
+            "query": query
+            },
+        "request_id": job_id,
         "version": 1,
     }
+        
     publisher.publish("user.input", msg)
-    publisher.publish("rag.process", msg)
+    #publisher.publish("rag.process", msg)
     return AnalyzeQueuedResponse(job_id=job_id, status="QUEUED")
 
 # -------------------- API: poll results -------------------
