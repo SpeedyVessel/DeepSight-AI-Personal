@@ -26,6 +26,7 @@ UI_JOBS_QUEUE = "ui_jobs"
 # FOR results going back to the User Interface
 UI_RESULTS_QUEUE =  "ui_results"
 GRID_SECTIONS_QUEUE = "grid_sections"
+OUTSTANDING_REQUESTS = {}
 
 # ------------------------------------------------- DB Connection ------------------------------------------------------------ #
 def get_db_connection():
@@ -346,46 +347,50 @@ def query_display_data(cur):
 def handle_ui_jobs(message_data):
     message_data = parse_message_to_dict(message_data)
     logger.info(f"Received UI request for grid: {message_data['payload']['grid']}")
-    
+
     mgrs_grid = message_data['payload']['grid']
-    
-    # Search database for existing data
+    user_prompt = message_data['payload'].get('query', 'Summarize weather data')
+    job_id = message_data.get('request_id')  # remember: FastAPI set request_id = job_id
+
+    # Record mapping so we can reconcile later:
+    OUTSTANDING_REQUESTS[user_prompt] = {
+        "job_id": job_id,
+        "mgrs_grid": mgrs_grid
+    }
+
+    # Now: do we already have data for this grid?
     conn = get_db_connection()
     cur = conn.cursor()
-    
-    # Check if we have data for this grid
+
     cur.execute("""
         SELECT COUNT(*) FROM locations 
         WHERE mgrs_grid = %s
     """, (mgrs_grid,))
-    
+
     location_exists = cur.fetchone()[0] > 0
-    
+
     if location_exists:
-        # We have data - search and return results
-        logger.info(f"Data exists for grid {mgrs_grid}, searching database")
-        search_results = search_database(cur, mgrs_grid)
+        logger.info(f"Data exists for grid {mgrs_grid}, querying DB and sending to RAG")
+
+        # OPTION A: You *could* search DB and try to send that data to RAG for indexing.
+        # BUT to avoid changing RAG, we're not forcing that right now.
+        # We're just going to send the prompt to RAG so it answers.
+
+        rag_request = {
+            "prompt": user_prompt
+            # that's it — keep it simple so RAG is happy
+        }
+
+        publisher.publish("rag.process", rag_request)
+
         conn.close()
-        
-        if search_results:
-            # Send to RAG for processing
-            rag_request = {
-                'grid': mgrs_grid,
-                'data': search_results,
-                'query': message_data['payload'].get('query', 'Summarize weather data'),
-                'request_id': message_data.get('request_id')
-            }
-            publisher.publish("rag.request", rag_request)
-            logger.info(f"Sent {len(search_results)} results to RAG")
-        else:
-            # Location exists but no recent data - trigger scraper
-            logger.warning(f"No recent data for grid {mgrs_grid}, triggering scraper")
-            trigger_scraper_for_location(mgrs_grid, message_data.get('request_id'))
+        return
+
     else:
-        # No data for this location - trigger scraper
+        # No local data → trigger scrapers like you already do
         logger.info(f"No data for grid {mgrs_grid}, triggering scraper")
         conn.close()
-        trigger_scraper_for_location(mgrs_grid, message_data.get('request_id'))
+        trigger_scraper_for_location(mgrs_grid, job_id)
 
 
 def trigger_scraper_for_location(mgrs_grid, request_id=None):
@@ -518,12 +523,12 @@ def check_pending_requests(lat, lon):
             if search_results:
                 # Send to RAG
                 rag_request = {
-                    'grid': mgrs_grid,
-                    'data': search_results,
-                    'query': 'Summarize weather and wave conditions',
-                    'request_id': request_id
+                    "job_id": message_data.get("request_id"),   # which is our job_id
+                    "mgrs_grid": mgrs_grid,
+                    "prompt": message_data['payload'].get('query', 'Summarize weather data'),
+                    "records": search_results
                 }
-                publisher.publish("rag.request", rag_request)
+                publisher.publish("rag.process", rag_request)
                 logger.info(f"Forwarded {len(search_results)} results to RAG for request {request_id}")
             
             # Remove from pending
