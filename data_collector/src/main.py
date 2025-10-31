@@ -27,9 +27,11 @@ def main():
     # Dictionaries of routing keys : handlers
     # Routing keys are messages you would like to receive.
     # handlers are any callable code (can be object, method, lambda etc)
+    weather_scraper = Meteo_api_weather(publisher)
+    wave_scraper = Meteo_api_wave(publisher)
     scrapers = {
-        "scrape.weather": Meteo_api_weather(publisher),
-        "scrape.wave": Meteo_api_wave(publisher),
+        "scrape.weather": weather_scraper,
+        "scrape.wave": wave_scraper,
     
         #"scrape.oni": Scraper_ONI_WTS(publisher),
         #"scrape.noaa": Noaa_api_wrapper(publisher),
@@ -40,10 +42,15 @@ def main():
     queue_bindings ={
         "weather_queue": "scrape.weather",
         "wave_queue": "scrape.wave",
-        "stored_hashes": "hashes.stored"
+        "hash_response_weather": weather_scraper.response_key,
+        "hash_response_wave": wave_scraper.response_key
         # "oni_queue": "site.oni",
     }
-    receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, scrapers)
+
+    handlers = scrapers.copy()
+    handlers[weather_scraper.response_key] = weather_scraper.handle_hash_response
+    handlers[wave_scraper.response_key] = wave_scraper.handle_hash_response
+    receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, handlers)
     receiver.consume()
 
     for scraper in scrapers.values():

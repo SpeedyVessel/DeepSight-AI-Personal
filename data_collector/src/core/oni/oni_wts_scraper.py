@@ -170,7 +170,7 @@ class Scraper_ONI_WTS(BaseScraper):
                 site_json = json.dumps(
                     data_dict, sort_keys=True, separators=(",", ":"), ensure_ascii=False
                 )
-                self.new_hashes[href] = (
+                self.new_hash[href] = (
                     self.hash_scraped_data(site_json),
                     datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"),
                 )

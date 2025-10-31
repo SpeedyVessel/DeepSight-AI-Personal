@@ -66,7 +66,7 @@ class Scraper_jtwc(BaseScraper):
                     #Convert dictionary to json
                     site_json = json.dumps(data_dict, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
                     #Hash new data
-                    self.new_hashes[href] = (self.hash_scraped_data(site_json), datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"))
+                    self.new_hash[href] = (self.hash_scraped_data(site_json), datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"))
                     
                     #Check hash against stored hash
                     if self.is_new_hash(href):

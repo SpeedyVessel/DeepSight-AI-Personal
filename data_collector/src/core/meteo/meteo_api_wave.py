@@ -18,11 +18,11 @@ class Meteo_api_wave(BaseScraper):
         	"temporal_resolution": "hourly_6",
         	"cell_selection": "sea",
         }
+        
 
     def scrape_website(self)-> dict:
-        location = self.get_location()
-        self.params["latitude"]=location[0]
-        self.params["longitude"]=location[1]
+        self.params["latitude"]=self.get_lat()
+        self.params["longitude"]=self.get_lon()
 
         responses = self.openmeteo.weather_api(self.url, params=self.params)
 
@@ -52,10 +52,6 @@ class Meteo_api_wave(BaseScraper):
         current_sea_level_height_msl = self.safe_get_value(current, 20)
 
         wave_data= {
-            "url": self.url,
-            "timestamp": datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S'),
-            "latitude": self.params["latitude"],
-			"longitude": self.params["longitude"],
             "wave_height": current_wave_height,
             "wave_direction": current_wave_direction,
             "wave_period": current_wave_period,
@@ -82,19 +78,20 @@ class Meteo_api_wave(BaseScraper):
         return wave_data
 
     def parse_content(self, data: dict) -> str:
-		#TODO come up with better way to not hash this metadata
-        hash_data=data
-        hash_data["url"]= "None"
-        hash_data["timestamp"]= "None"
-        hash_data["latitude"] = "None"
-        hash_data["longitude"] = "None"
-        json_data = json.dumps(hash_data)
+        json_data = json.dumps(data)
         self.hash_scraped_data(json_data)
+        self.logger.info(f"Wave Stored Hash: {self.get_stored_hash()}")
+        self.logger.info(f'Wave New Hash: {self.get_new_hash()}')
         
-        if self.is_new_hash(self.url):
+        if self.is_new_hash():
+            data['url']=self.url
+            data['latitude'] = self.get_lat()
+            data['longitude'] = self.get_lon()
+            data['timestamp'] =  datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+
             self.publisher.publish("newdata.wave", data)
             self.save_scraped_data(data, "meteo_wave_data")
-        
+            
         self.publish_updated_hash()
         self.save_hash_data()
 

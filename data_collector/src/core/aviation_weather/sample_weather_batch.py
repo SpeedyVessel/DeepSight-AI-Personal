@@ -66,7 +66,7 @@ class Weather_data(BaseScraper):
         #using the base class to use the reterieved data in the system
         site_data = json.dumps(rag_document, sort_keys=True, separators=(",", ":"), ensure_ascii=False) 
         #calculate a unique hash of the JSON data. Hashing is used to determine if the weather data has changed since the last scrape.       
-        self.new_hashes[self.url] = (self.hash_scraped_data(site_data), datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"))
+        self.new_hash[self.url] = (self.hash_scraped_data(site_data), datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"))
         self.save_hash_data() #for development, this will be sent to RabbitMQ eventually, saves the new hash.
 
         if self.is_new_hash(self.url): #compares the value of new and old hash data

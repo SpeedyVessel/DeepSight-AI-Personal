@@ -3,7 +3,7 @@ services:
 # APPLICATION CORE SERVICES  
 #======================================================================
   api_server:
-    profiles: ["ui", "full","uidb"]
+    profiles: ["ui", "full","uidb", "webdb"]
     build:
       context: .
       dockerfile: fastapi_server/Dockerfile
@@ -20,7 +20,7 @@ services:
       - app-network
 
   frontend:
-    profiles: ["ui", "full", "uidb"]
+    profiles: ["ui", "full", "uidb", "webdb"]
     build:
       context: ./react_ui
       dockerfile: Dockerfile
@@ -115,7 +115,7 @@ services:
       - app-network
 
   rmq_broker:
-    profiles: ["comms", "demo", "full", "uidb", "rmq", "webdb", "ragdb", "rag"]    
+    profiles: ["comms", "demo", "full", "uidb", "rmq", "webdb", "ragdb", "rag", "db"]    
     image: rabbitmq:3-management
     container_name: rabbit_mq
     environment:
@@ -136,7 +136,7 @@ services:
     - "5672:5672"   # AMQP protocol remove later
 
   rabbitmq_receiver:
-    profiles: ["demo", "rmq"] 
+    profiles: ["demo", "rmq", "db"] 
     build:
       context: .
       dockerfile: rabbitmq_receiver/Dockerfile

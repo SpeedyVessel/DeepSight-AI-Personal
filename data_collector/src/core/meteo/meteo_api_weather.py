@@ -21,11 +21,11 @@ class Meteo_api_weather(BaseScraper):
 			"temperature_unit": "fahrenheit",
 			"precipitation_unit": "inch"
 		}
+		self.date_range = None
 
 	def scrape_website(self) -> dict:
-		location = self.get_location()
-		self.params["latitude"]=location[0]
-		self.params["longitude"]=location[1]
+		self.params["latitude"]=self.get_lat()
+		self.params["longitude"]=self.get_lon()
 		
 		responses = self.openmeteo.weather_api(self.url, params=self.params)
 
@@ -58,13 +58,9 @@ class Meteo_api_weather(BaseScraper):
 		    freq = pd.Timedelta(seconds = hourly.Interval()),
 		    inclusive = "left"
 		)
+		self.date_range = date_range
 
-		hourly_data = {
-			"url": self.url,
-			"timestamp": datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S'),
-			"latitude": self.params["latitude"],
-			"longitude": self.params["longitude"]
-		}
+		hourly_data = {}
 
 		hourly_data["temperature_2m"] = hourly_temperature_2m.tolist()
 		hourly_data["apparent_temperature"] = hourly_apparent_temperature.tolist()
@@ -86,16 +82,18 @@ class Meteo_api_weather(BaseScraper):
 		return hourly_data
 	
 	def parse_content(self, data: dict) -> str:
-		#TODO come up with better way to not hash this metadata
-		hash_data=data
-		hash_data["url"]= "None"
-		hash_data["timestamp"]= "None"
-		hash_data["latitude"] = "None"
-		hash_data["longitude"] = "None"
-		json_data = json.dumps(hash_data)
+		json_data = json.dumps(data)
 		self.hash_scraped_data(json_data)
+		self.logger.info(f"Weather Stored Hash: {self.get_stored_hash()}")
+		self.logger.info(f'Weather New Hash: {self.get_new_hash()}')
 		
-		if self.is_new_hash(self.url):
+		if self.is_new_hash():
+			data['url']=self.url
+			data['latitude'] = self.get_lat()
+			data['longitude'] = self.get_lon()
+			data['timestamp'] =  datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+			data['date'] = self.date_range.strftime('%Y-%m-%dT%H:%M:%SZ').tolist()
+			
 			self.save_scraped_data(data, "meteo_weather_data")
 			self.publisher.publish("newdata.weather", data)
 		

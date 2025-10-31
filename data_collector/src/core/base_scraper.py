@@ -11,11 +11,14 @@ class BaseScraper(ABC):
         self.url = url
         self.publisher = publisher
         self.max_retries = max_retries 
-        self.new_hashes = {}
-        self.stored_hashes = {}
-        self.location = {}
+        self.new_hash = None
+        self.stored_hash = None
+        self.lat = "45.000"
+        self.lon = "-125.000"
         self.request_queue = queue.Queue()
+        self.response_key = f"scraper.hash.{id(self)}"
         self.logger = logging.getLogger(f"scraper.{self.__class__.__name__}")
+        
 
     @abstractmethod
     def scrape_website(self) -> dict[str, Any]:
@@ -35,11 +38,8 @@ class BaseScraper(ABC):
         if  message:
             self.set_stored_hashes(message.get("stored_hashes"))
             location = message.get("location")
-            self.set_location(location.get("lat"), location.get("lng"))
-        else:
-            self.set_stored_hashes({})
-            self.set_location("45.000", "-125.000")
-            location = self.get_location()
+            self.set_lat(location.get("lat"))
+            self.set_lon(location.get("lng"))
 
         site_data = None
 
@@ -67,22 +67,19 @@ class BaseScraper(ABC):
     
     def hash_scraped_data(self, data: str):
         '''Hashes a string value and stores it in new_hashes'''
-        self.new_hashes[self.url] = blake2b(data.encode("utf-8")).hexdigest()
+        self.set_new_hash(blake2b(data.encode("utf-8")).hexdigest())
 
-    def is_new_hash(self, href) -> bool:
+    def is_new_hash(self) -> bool:
         '''Compares the new hash to old hash retrieved from db'''
-        if href not in self.stored_hashes:
+        if self.stored_hash is None:
             return True
-        new = self.new_hashes.get(href)
-        old = self.stored_hashes.get(href)
-        is_new = new[0] != old[0]
+        new = self.get_new_hash()
+        old = self.get_stored_hash()
+        is_new = new != old
         self.logger.info(f"This is a new hash: {is_new}")
         return is_new
     
-    def validate_hash(self, value: str, label="hash") -> str:
-        if not isinstance(label, str):
-            raise TypeError("Key must be a string")
-        
+    def validate_hash(self, value: str) -> str:        
         if not isinstance(value, str):
             raise TypeError("Hash must be a string")
         
@@ -97,37 +94,41 @@ class BaseScraper(ABC):
         return value
     
     # getters/setters
-    def get_new_hashes(self) -> dict:
-        return self.new_hashes
+    def get_new_hash(self) -> str:
+        return self.new_hash
     
     def set_new_hash(self, n_hash: str):        
-        self.new_hashes[self.url] = self.validate_hash(n_hash)
+        self.new_hash = self.validate_hash(n_hash)
 
-    def get_stored_hashes(self) -> dict:
-        return self.stored_hashes
+    def get_stored_hash(self) -> str:
+        return self.stored_hash
     
-    def set_stored_hashes(self, s_hash: dict[str, str]):
-        hashes_from_db = s_hash
-
-        for key, hash_value in hashes_from_db.items():
-            self.stored_hashes[key] = self.validate_hash(hash_value, key)
+    def set_stored_hashes(self, s_hash):
+        self.stored_hash = self.validate_hash(s_hash)
     
-    def get_location(self) -> list[str, str]:
-        return self.location
+    def get_lat(self):
+        return self.lat
     
-    def set_location(self, lat: str, lng: str):
+    def set_lat(self, lat: str):
         try:
             lat_val = float(lat)
-            lng_val = float(lng)
         except ValueError:
-            raise ValueError(f"Latitude and Longitude must be floats. Got {lat}, {lng}")
-        
+            raise ValueError(f"Latitude must be float. Got {lat}")
         if not -90 <= lat_val <= 90:
-            raise ValueError(f"Latitude must be between -90 and 90, got {lat_val}")
-        if not -180 <= lng_val <= 180:
-            raise ValueError(f"Longitude must be between -180 and 180. got {lng_val}")
-        
-        self.location = [lat, lng]    
+            raise ValueError(f"Latitude must be between -90 and 90, got {lat}")
+        self.lat = lat_val
+    
+    def get_lon(self):
+        return self.lon
+    
+    def set_lon(self, lon: str):
+        try:
+            lon_val = float(lon)
+        except ValueError:
+            raise ValueError(f"Longitude must be float. Got {lon}")
+        if not -180 <= lon_val <= 180:
+            raise ValueError(f"Longitude must be between -180 and 180. got {lon}")
+        self.lon = lon   
     
     # RMQ producers   
     def publish_site_data(self, site_data: dict[str, Any]):
@@ -135,8 +136,35 @@ class BaseScraper(ABC):
         self.logger.info("Published website data")
 
     def publish_updated_hash(self):
-        self.publisher.publish("hashes.updated", self.get_new_hashes())
+        message = {
+            'url': self.url,
+            'latitude': self.get_lat(),
+            'longitude': self.get_lon(),
+            'hash': self.get_new_hash(),
+            'reply_to': self.response_key
+        }
+        self.publisher.publish("hash.store", message)
         self.logger.info("Published new hashes")
+
+
+    def publish_hash_request(self):
+        message = {
+            'url': self.url,
+            'latitude': self.get_lat(),
+            'longitude': self.get_lon(),
+            'reply_to': self.response_key
+        }
+        self.publisher.publish('hash.request', message)
+
+    def handle_hash_response(self, message):
+        self.logger.info(f"!!! HASH RESPONSE HANDLER CALLED !!! Message keys: {message.keys()}")
+        self.logger.info(f"!!! Full message: {message}")
+        hash_value = message.get('hash')  # Could be None if not found
+        if hash_value:
+            self.stored_hash = self.validate_hash(hash_value)
+        else:
+            self.stored_hash = None
+            self.logger.info("No stored hash found - first scrape for this location")
 
     # Spawn worker threads 
     def start(self):
@@ -151,6 +179,7 @@ class BaseScraper(ABC):
 
         while True:
             time_until_next = (Config.SCRAPE_INTERVAL_SECONDS) - (time.time() - last_scheduled)
+            self.publish_hash_request()
 
             try:
                 message = self.request_queue.get(timeout=max(0, time_until_next))
@@ -211,8 +240,7 @@ class BaseScraper(ABC):
     def save_hash_data(self):
         json_path = Path(Config.DATA_DIR) / "hash_data.json"
         with open(json_path, 'a', encoding='utf-8') as f:
-            f.write(json.dumps(self.new_hashes) + '\n')
+            f.write(json.dumps(self.new_hash) + '\n')
         
         self.logger.info(f"Hash data saved to {json_path}")
-        # TODO remove this once db communication is up
-        self.stored_hashes = self.new_hashes.copy()
+
