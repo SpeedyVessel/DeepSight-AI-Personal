@@ -86,11 +86,17 @@ class Meteo_api_weather(BaseScraper):
 		return hourly_data
 	
 	def parse_content(self, data: dict) -> str:
-		data["new_hash"]=self.new_hashes
-		json_data = json.dumps(data)
+		#TODO come up with better way to not hash this metadata
+		hash_data=data
+		hash_data["url"]= "None"
+		hash_data["timestamp"]= "None"
+		hash_data["latitude"] = "None"
+		hash_data["longitude"] = "None"
+		json_data = json.dumps(hash_data)
 		self.hash_scraped_data(json_data)
 		
 		if self.is_new_hash(self.url):
+			self.save_scraped_data(data, "meteo_weather_data")
 			self.publisher.publish("newdata.weather", data)
 		
 		self.publish_updated_hash()

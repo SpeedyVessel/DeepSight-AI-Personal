@@ -27,20 +27,7 @@ class Meteo_api_wave(BaseScraper):
         responses = self.openmeteo.weather_api(self.url, params=self.params)
 
         response = responses[0]
-        #print(f"Coordinates: {response.Latitude()}°N {response.Longitude()}°E")
-        #print(f"Elevation: {response.Elevation()} m asl")
-        #print(f"Timezone difference to GMT+0: {response.UtcOffsetSeconds()}s")
-        #print(f"API URL: {self.url}")  # or however you're accessing it
         current = response.Current()
-        #print(f"Number of variables: {current.VariablesLength()}")
-        #for i in range(current.VariablesLength()):
-        #    try:
-        #        val = current.Variables(i).Value()
-        #        print(f"Variable {i}: {val}")
-        #    except Exception as e:
-        #        print(f"Variable {i}: Error - {e}")
-
-        # Process current data. The order of variables needs to be the same as requested.
         
         current_wave_height = self.safe_get_value(current, 0)
         current_wave_direction = self.safe_get_value(current, 1)
@@ -95,8 +82,13 @@ class Meteo_api_wave(BaseScraper):
         return wave_data
 
     def parse_content(self, data: dict) -> str:
-        data["new_hash"]=self.new_hashes
-        json_data = json.dumps(data)
+		#TODO come up with better way to not hash this metadata
+        hash_data=data
+        hash_data["url"]= "None"
+        hash_data["timestamp"]= "None"
+        hash_data["latitude"] = "None"
+        hash_data["longitude"] = "None"
+        json_data = json.dumps(hash_data)
         self.hash_scraped_data(json_data)
         
         if self.is_new_hash(self.url):

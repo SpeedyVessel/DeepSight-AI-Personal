@@ -199,11 +199,10 @@ class BaseScraper(ABC):
             with open(txt_path, 'w', encoding='utf-8') as f:
                 # Creates a title section of the text file
                 f.write(f"Scraped Data Report\n{'='*50}\n")
-                f.write(f"URL: {web_data.get('url', 'Unknown')}\n")
-                f.write(f"Title: {web_data.get('title', 'No title')}\n")
                 # data.get('scraped_at', 'Unknown') allows safe access to our data dictionary,
                 # protects our access if the 'scraped_at' key doesn't exist
-                f.write(f"Scraped at: {web_data.get('scraped_at', 'Unknown')}\n\n")
+                for key, value in web_data.items():
+                    f.write(f'"{key}": "{value}"\n')
             saved_files.append(str(txt_path))
             self.logger.info(f"Text report saved to {txt_path}")
     
@@ -211,7 +210,9 @@ class BaseScraper(ABC):
     
     def save_hash_data(self):
         json_path = Path(Config.DATA_DIR) / "hash_data.json"
-        with open(json_path, 'w', encoding='utf-8') as f:
-            json.dump(self.new_hashes, f, indent=2, ensure_ascii=False)
+        with open(json_path, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(self.new_hashes) + '\n')
         
         self.logger.info(f"Hash data saved to {json_path}")
+        # TODO remove this once db communication is up
+        self.stored_hashes = self.new_hashes.copy()
