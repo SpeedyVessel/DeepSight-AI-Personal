@@ -438,13 +438,6 @@ def store_pending_ui_request(request_id, mgrs_grid):
     }
     logger.info(f"Stored pending request {request_id} for grid {mgrs_grid}")
 
-def mgrs_to_latlon(mgrs_grid, precision=5):
-    """Convert MGRS to lat/lon"""
-    import mgrs
-    converter = mgrs.MGRS()
-    lat, lon = converter.toLatLon(mgrs_grid.encode('utf-8'))
-    return round(lat, 3), round(lon, 3)
-
 
 def handle_weather_data_v2(message_data):
     logger.info(f" [x] Receiving weather data")
