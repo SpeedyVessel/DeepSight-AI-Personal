@@ -15,9 +15,10 @@ class BaseScraper(ABC):
         self.stored_hash = None
         self.lat = "45.000"
         self.lon = "-125.000"
+        self.mgrs = None
         self.request_queue = queue.Queue()
         self.response_key = f"scraper.hash.{id(self)}"
-        self.logger = logging.getLogger(f"scraper.{self.__class__.__name__}")
+        self.logger = logging.getLogger(f"Data_Collector.{self.__class__.__name__}")
         
 
     @abstractmethod
@@ -36,10 +37,15 @@ class BaseScraper(ABC):
             self.max_retries = Config.MAX_RETRIES
         location = []
         if  message:
-            self.set_stored_hashes(message.get("stored_hashes"))
             location = message.get("location")
             self.set_lat(location.get("lat"))
             self.set_lon(location.get("lng"))
+
+            s_hashes = message.get("stored_hashes")
+            if s_hashes:
+                self.set_stored_hashes(message.get("stored_hashes"))
+            else:
+                self.publish_hash_request()
 
         site_data = None
 
@@ -59,7 +65,7 @@ class BaseScraper(ABC):
         # TODO: updat success block, publish results, log success or failure. 
         if site_data:
             self.parse_content(site_data)
-            self.logger.info(f"Scraping completed. Files saved")
+            self.logger.info(f"Scraping completed.")
         else:
             self.logger.error(f"Failed to scrape {self.url} after {self.max_retries} attempts")
 
@@ -76,10 +82,11 @@ class BaseScraper(ABC):
         new = self.get_new_hash()
         old = self.get_stored_hash()
         is_new = new != old
-        self.logger.info(f"This is a new hash: {is_new}")
+        self.logger.info(f"This is a new hash:\n{is_new}")
         return is_new
     
-    def validate_hash(self, value: str) -> str:        
+    def validate_hash(self, value: str) -> str:   
+        self.logger.debug(f'Hash is a: {type(value)}')     
         if not isinstance(value, str):
             raise TypeError("Hash must be a string")
         
@@ -133,7 +140,6 @@ class BaseScraper(ABC):
     # RMQ producers   
     def publish_site_data(self, site_data: dict[str, Any]):
         self.publisher.publish("data.scraped", site_data)
-        self.logger.info("Published website data")
 
     def publish_updated_hash(self):
         message = {
@@ -144,7 +150,6 @@ class BaseScraper(ABC):
             'reply_to': self.response_key
         }
         self.publisher.publish("hash.store", message)
-        self.logger.info("Published new hashes")
 
 
     def publish_hash_request(self):
@@ -157,9 +162,9 @@ class BaseScraper(ABC):
         self.publisher.publish('hash.request', message)
 
     def handle_hash_response(self, message):
-        self.logger.info(f"!!! HASH RESPONSE HANDLER CALLED !!! Message keys: {message.keys()}")
-        self.logger.info(f"!!! Full message: {message}")
+        self.logger.info(f" [x] Received hash request from Webscraper: \n Message type: {type(message)}")
         hash_value = message.get('hash')  # Could be None if not found
+        self.logger.debug(f"Received stored hash - hash is type: {type(hash_value)}")
         if hash_value:
             self.stored_hash = self.validate_hash(hash_value)
         else:
@@ -172,6 +177,7 @@ class BaseScraper(ABC):
         self.thread.start()
     
     def handle_message(self, message):
+        self.logger.info(f" [x] Received scraping request. Message:\n{message}")
         self.request_queue.put(message)
 
     def _run(self):
@@ -179,14 +185,81 @@ class BaseScraper(ABC):
 
         while True:
             time_until_next = (Config.SCRAPE_INTERVAL_SECONDS) - (time.time() - last_scheduled)
-            self.publish_hash_request()
 
             try:
                 message = self.request_queue.get(timeout=max(0, time_until_next))
+                self.mgrs = message.get('mgrs')
                 self.scrape(message)
             except queue.Empty:
+                try:
+        # Test connection health
+                    self.publisher.connection.process_data_events()
+                except:
+                    # Connection dead, reconnect
+                    self.logger.info("Reconnecting publisher before scheduled scrape")
+                    self.publisher.connect()
                 self.scrape(None)
-                last_scheduled = time.time() 
+                last_scheduled = time.time()
+    
+    def latlon_to_mgrs(latitude: float, longitude: float, precision: int = 4) -> str:
+        """
+        Convert latitude/longitude to MGRS grid reference.
+        
+        Args:
+            latitude: Latitude in decimal degrees (-90 to 90)
+            longitude: Longitude in decimal degrees (-180 to 180)
+            precision: Number of digits for easting/northing (default 5 = 1m precision)
+                      5 = 1m, 4 = 10m, 3 = 100m, 2 = 1km, 1 = 10km
+        
+        Returns:
+            MGRS grid reference string (e.g., '18SUJ2348306479')
+        
+        Example:
+            >>> latlon_to_mgrs(40.7128, -74.0060)
+            '18TWL8308201412'
+        """
+        converter = mgrs.MGRS()
+        mgrs_string = converter.toMGRS(latitude, longitude, MGRSPrecision=precision)
+        logger.info(f"latlon_to_mgrs is returning type: {type(mgrs_string)}")
+    
+        return mgrs_string
+
+    def mgrs_to_latlon(mgrs_string: str) -> tuple[float, float]:
+        """
+        Convert MGRS grid reference to latitude/longitude.
+
+        Args:
+            mgrs_string: MGRS coordinate string (e.g., '18SUJ2348306479')
+
+        Returns:
+            Tuple of (latitude, longitude) in decimal degrees
+
+        Example:
+            >>> mgrs_to_latlon('18TWL8308201412')
+            (40.71282069749855, -74.00600192862945)
+        """
+        try:
+            # Remove ALL whitespace (including non-breaking spaces, tabs, etc)
+            mgrs_clean = ''.join(mgrs_string.split()).upper()
+            logger.info(f"MGRS cleaned: '{mgrs_string}' -> '{mgrs_clean}'")
+
+            # Validate basic MGRS format (should be alphanumeric)
+            if not mgrs_clean.isalnum():
+                raise ValueError(f"Invalid MGRS format: contains non-alphanumeric characters")
+
+            # MGRS should be at least 5 characters (grid zone + 2-letter grid square)
+            if len(mgrs_clean) < 5:
+                raise ValueError(f"Invalid MGRS format: too short (minimum 5 characters)")
+
+            converter = mgrs.MGRS()
+            lat, lon = converter.toLatLon(mgrs_clean.encode())
+
+            logger.info(f"Converted {mgrs_clean} to ({lat}, {lon})")
+            return lat, lon
+
+        except Exception as e:
+            logger.error(f"Failed to convert MGRS '{mgrs_string}' to lat/lon: {e}")
+            raise ValueError(f"Invalid MGRS coordinate: {mgrs_string}") from e
 
     #TODO: remove these 2 save methods, only for dev printout
     def save_scraped_data(self, web_data: dict, href: str, base_filename="scraped_data"):
@@ -220,7 +293,7 @@ class BaseScraper(ABC):
                 # indent=2 for readable format, ensure_ascii=False allows international characters
                 json.dump(web_data, f, indent=2, ensure_ascii=False)
             saved_files.append(str(json_path))
-            self.logger.info(f"JSON data saved to {json_path}")
+            self.logger.info(f"JSON data saved to: {json_path}")
 
         # format text report if requested
         if Config.OUTPUT_FORMAT in ['text', 'both']:
@@ -233,7 +306,7 @@ class BaseScraper(ABC):
                 for key, value in web_data.items():
                     f.write(f'"{key}": "{value}"\n')
             saved_files.append(str(txt_path))
-            self.logger.info(f"Text report saved to {txt_path}")
+            self.logger.info(f"Text report saved to: {txt_path}")
     
         return saved_files
     
@@ -242,5 +315,5 @@ class BaseScraper(ABC):
         with open(json_path, 'a', encoding='utf-8') as f:
             f.write(json.dumps(self.new_hash) + '\n')
         
-        self.logger.info(f"Hash data saved to {json_path}")
+        self.logger.info(f"Hash data saved to: {json_path}")
 

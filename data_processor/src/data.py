@@ -3,29 +3,21 @@ import os
 import json
 from dotenv import load_dotenv
 from datetime import datetime, timezone
-import mgrs
 import pika
 import pandas as pd
 import time
 import logging, signal, sys
-from rmq_client import Rmq_Publisher, Rmq_Receiver
 
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
+    format='%(name)s - %(asctime)s - %(levelname)s - %(message)s',
     handlers=[
         logging.StreamHandler(),
     ]
 )
+from rmq_client import Rmq_Publisher, Rmq_Receiver
 
-logger = logging.getLogger()
-
-# ------------------------------------------------ Global Variables ---------------------------------------------------------- #
-# FOR JOBS from the UI
-UI_JOBS_QUEUE = "ui_jobs"
-# FOR results going back to the User Interface
-UI_RESULTS_QUEUE =  "ui_results"
-GRID_SECTIONS_QUEUE = "grid_sections"
+logger = logging.getLogger("Data_Processor")
 
 # ------------------------------------------------- DB Connection ------------------------------------------------------------ #
 def get_db_connection():
@@ -36,20 +28,18 @@ def get_db_connection():
         password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
     )
 
-# ------------------------------------------------- RMQ Connection ----------------------------------------------------------- #
-#RMQ publisher setup
-exchange_name = "events"
-rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
+# ------------------------------------------------- RMQ Publisher ------------------------------------------------------------ #
+# this object will be callable within the rest of your script.
+# You call publisher.publish(<routing_key>, dict[str, any])
+publisher = None
 
-# this object will be callable within the rest of your code.  allowing you to call publisher.publish(<routing_key>, dict[str, any]) 
-# that's it for the publisher!
 # Retry connection to RabbitMQ
 max_retries = 10
 retry_delay = 3
-
-publisher = None
 for attempt in range(max_retries):
     try:
+        exchange_name = "events"
+        rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
         logger.info(f"Attempt {attempt + 1}/{max_retries}: Connecting to RabbitMQ at {rmq_host}...")
         publisher = Rmq_Publisher(rmq_host, exchange_name)
         logger.info("Connected to RabbitMQ successfully!")
@@ -61,149 +51,65 @@ for attempt in range(max_retries):
         else:
             logger.error("Max retries reached. Could not connect to RabbitMQ.")
             raise
+    finally:
+        if not publisher:
+            raise RuntimeError("Failed to initialize RabbitMQ publisher")
 
-if not publisher:
-    raise RuntimeError("Failed to initialize RabbitMQ publisher")
+# ------------------------------------------------- DB CRUD Helper Methods ------------------------------------------ #
+def insert_data_source(cur, url):
+    """Insert a new source or get existing one"""
+    cur.execute(
+        '''INSERT INTO sources (url)
+        VALUES (%s)
+        ON CONFLICT (url) DO UPDATE SET URL = EXLUDED.URL
+        RETURNING source_id
+        ''', (url,))
+    return cur.fetchone()[0]
 
-def shut_down(sig, frame):
-     logging.info(f"Shutting down")
-     publisher.close()
-     sys.exit(0)
+def insert_location(cur, grid):
+    """Insert a new location or get an existing one"""
+    cur.execute(
+        '''INSERT INT0 locations (grid)
+        VALUES (%s)
+        ON CONFLICT (grid)
+        DO UPDATE SET grid = EXCLUDED.grid
+        RETURNING location_id
+        ''', (grid))
+    return cur.fetchone()[0]
 
-signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
-signal.signal(signal.SIGTERM, shut_down)  # Docker stop
+def insert_or_updated_hash(cur, source_id, location_id, new_hash):
+    """Insert or update hash for a source+location combination"""
+    cur.execute(
+        '''INSERT INTO source_hashes (source_id, location_id, current_hash, last_updated)
+        VALUES (%s, %s, %s, NONW())
+        ON CONFLICT (source_id, location_id)
+        DO UPDATE SET current_hash = EXCLUDED.current_hash, last_updated = NOW()
+        RETURNING hash_id
+        ''', (source_id, location_id, new_hash))
+    return cur.fetchone()[0]
 
-# ------------------------------------------------- DB Helpers --------------------------------------------------------------- # 
-def get_or_create_source_id(cur, url):
-    # Finds a source by URL or creates it if it doesn't exist.
-    cur.execute("SELECT source_id FROM sources WHERE source_url = %s;", (url,))
+def get_hash_by_url_grid(cur, url, grid):
+    """Retrieve existing hash for a source+grid"""
+    cur.execute(
+        '''SELECT sh.current_hash, sh.hash_id
+        FROM source_hashes sh
+        JOIN sources s ON sh.source_id = s.source_id
+        JOIN locations l on sh.location_id = l.location_id
+        where s.url = %s AND l.grid = %s
+        ''', (url, grid))
     result = cur.fetchone()
-    if result:
-        return result[0]
-    else:
-        cur.execute("INSERT INTO sources (source_url) VALUES (%s) RETURNING source_id;", (url,))
-        print(f" New URL detected. Created new source record.")
-        return cur.fetchone()[0]
-
-def get_latest_hash_for_source(cur, source_id):
-    # Retrieves the most recent hash for a given source_id.
-    cur.execute("SELECT content_hash FROM source_hashes WHERE source_id = %s ORDER BY scraped_at DESC LIMIT 1;",(source_id,))
-    result = cur.fetchone()
-    return result[0] if result else None
-
-# ---------------------------------------------------- Parse Method --------------------------------------------------------------- #
-def parse_message_to_dict(message) -> dict | None:
-    try:
-        if isinstance(message, dict):
-            print("Parsed: message is already a dictionary")
-            return message
-        if isinstance(message, bytes):
-            message = message.decode('utf-8')
-        if isinstance(message, str):
-            print("parsing string message into dictionary.....")
-            return json.loads(message)
-        print("Received unknown message type. Returning empty dictionary")
-        return {}
-    except json.JSONDecodeError:
-        print("Failed to decode Json message")
-        return{}
-    except Exception as e:
-        print(f" Unexpected error while parsing message: {e}")
-        return{}
+    return result if result else (None, None)
     
-# ---------------------------------------------------- DB Store Helper Methods --------------------------------------------------------------- #
-def latlon_to_mgrs(latitude: float, longitude: float, precision: int = 5) -> str:
-    """
-    Convert latitude/longitude to MGRS grid reference.
-    
-    Args:
-        latitude: Latitude in decimal degrees (-90 to 90)
-        longitude: Longitude in decimal degrees (-180 to 180)
-        precision: Number of digits for easting/northing (default 5 = 1m precision)
-                  5 = 1m, 4 = 10m, 3 = 100m, 2 = 1km, 1 = 10km
-    
-    Returns:
-        MGRS grid reference string (e.g., '18SUJ2348306479')
-    
-    Example:
-        >>> latlon_to_mgrs(40.7128, -74.0060)
-        '18TWL8308201412'
-    """
-    converter = mgrs.MGRS()
-    mgrs_string = converter.toMGRS(latitude, longitude, MGRSPrecision=precision)
-    return mgrs_string
-
-
-def mgrs_to_latlon(mgrs_string: str) -> tuple[float, float]:
-    """
-    Convert MGRS grid reference to latitude/longitude.
-    
-    Args:
-        mgrs_string: MGRS coordinate string (e.g., '18SUJ2348306479')
-    
-    Returns:
-        Tuple of (latitude, longitude) in decimal degrees
-    
-    Example:
-        >>> mgrs_to_latlon('18TWL8308201412')
-        (40.71282069749855, -74.00600192862945)
-    """
-    try:
-        # Remove ALL whitespace (including non-breaking spaces, tabs, etc)
-        mgrs_clean = ''.join(mgrs_string.split()).upper()
-        logger.info(f"MGRS cleaned: '{mgrs_string}' -> '{mgrs_clean}'")
-        
-        # Validate basic MGRS format (should be alphanumeric)
-        if not mgrs_clean.isalnum():
-            raise ValueError(f"Invalid MGRS format: contains non-alphanumeric characters")
-        
-        # MGRS should be at least 5 characters (grid zone + 2-letter grid square)
-        if len(mgrs_clean) < 5:
-            raise ValueError(f"Invalid MGRS format: too short (minimum 5 characters)")
-        
-        converter = mgrs.MGRS()
-        lat, lon = converter.toLatLon(mgrs_clean.encode())
-        
-        logger.info(f"Converted {mgrs_clean} to ({lat}, {lon})")
-        return lat, lon
-        
-    except Exception as e:
-        logger.error(f"Failed to convert MGRS '{mgrs_string}' to lat/lon: {e}")
-        raise ValueError(f"Invalid MGRS coordinate: {mgrs_string}") from e
-
-
-
-def process_mgrs_coordinates(new_data, mgrs_converter):
-    # Converts latitude and longitude from "new_data" into MGRS grid coordinates
-    lat_str = new_data.get('latitude', '')
-    lon_str = new_data.get('longitude', '')
-    lat, lon, mgrs_grid = None, None, None
-
-    print("Start MGRS conversion.....")
-    print(f"latitude: {lat_str}, Longitude: {lon_str}")
-
-    if lat_str and lon_str:
-        try:
-            lat = float(lat_str[:-1]) * (1 if 'N' in lat_str.upper() else -1)
-            lon = float(lon_str[:-1]) * (1 if 'E' in lon_str.upper() else -1)
-            mgrs_grid = mgrs_converter.toMGRS(lat, lon)
-            print(f" Successfully converted to MGRS:{mgrs_grid}")
-        except Exception as e:
-            print(f" Failed to convert MGRS coordinates:{e}")
-    else:
-        print(" Missing latitude or longitude -> Skipping MGRS conversion")
-    return lat, lon, mgrs_grid
-
-def insert_cyclone_data(cur, hash_id, new_data, lat, lon, mgrs_grid):
+def insert_cyclone_data(cur, hash_id, new_data, mgrs_grid):
     try:
         if new_data:
             print("Inserting cyclone data...")
             cur.execute("""
                 INSERT INTO cyclone_fix
-                (hash_id, system_name, fix_time, latitude, longitude, mgrs_grid, dvorak_t_number, imagery_source, raw_json_data)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s); """,
+                (hash_id, system_name, fix_time, mgrs_grid, dvorak_t_number, imagery_source, raw_json_data)
+                VALUES (%s, %s, %s, %s, %s, %s, %s); """,
                 (
-                    hash_id, new_data.get('system'), new_data.get('fix_time'), lat, lon, mgrs_grid,
+                    hash_id, new_data.get('system'), new_data.get('fix_time'), mgrs_grid,
                     new_data.get('dvorak'), new_data.get('source'), json.dumps(new_data, default=str)
                 ))
             print(f"Cyclone data stored for system: {new_data.get('system')}")
@@ -291,12 +197,8 @@ def insert_weather_data(cur, source_id, location_id, message_data):
         import traceback
         traceback.print_exc()
         raise
-
-
-# --------------------------------------------------------------- Query Helper ------------------------------------------------------------- # 
-      
-def query_display_data(cur):
-    print("Data is in Database")
+ 
+def read_cyclone_data(cur) -> list:
     try:
         # Cyclone data
         cur.execute("""
@@ -306,8 +208,14 @@ def query_display_data(cur):
             JOIN locations l ON cf.location_id = l.location_id
             ORDER BY cf.created_at;
         """)
-        cyclone_results = cur.fetchall()
+        cyclone_data = cur.fetchall()
+        logger.info(f'Found {len(cyclone_data)} rows in Cyclone data')
+        return cyclone_data
+    except Exception as e:
+        print(f"Error can't read query {e}")
 
+def read_weather_data(cur) -> list:
+    try:
         # Weather data
         cur.execute("""
             SELECT s.source_url, l.mgrs_grid, wr.reading_time, 
@@ -317,127 +225,127 @@ def query_display_data(cur):
             JOIN locations l ON wr.location_id = l.location_id
             ORDER BY wr.reading_time DESC;
         """)
-        weather_results = cur.fetchall()
-
-        total = len(cyclone_results) + len(weather_results)
-        if total == 0:
-            print("No Data found in the table")
-            return       
-        print(f"found {total} records in the database ")
-        print(f"Cyclone fixes: {len(cyclone_results)}")
-        print(f" Weather reading: {len(weather_results)}")
-
-        #print("\n--- Cyclone Fix Table (first 5 rows) ---")
-        #cur.execute("SELECT * FROM cyclone_fix LIMIT 5;")
-        #cyclone_df = pd.DataFrame(cur.fetchall(), columns=[desc[0] for desc in cur.description])
-        #print(cyclone_df.to_string(index=False))
-
-
-        #print("\n--- Weather Readings Table (first 5 rows) ---")
-        #cur.execute("SELECT * FROM weather_readings LIMIT 5;")
-        #weather_df = pd.DataFrame(cur.fetchall(), columns=[desc[0] for desc in cur.description])
-        #print(weather_df.to_string(index=False))
-
+        weather_data = cur.fetchall()
+        logger.info(f'Found {len(weather_data)} rows in Weather data')
+        return weather_data
     except Exception as e:
         print(f"Error can't read query {e}")
 
-# ---------------------------------------------------- Handlers for RMQ ---------------------------------------- #
+def read_wave_data(cur) -> list:
+    #TODO implement wave data sql
+    pass
+
+def read_piracy_data(cur) -> list:
+    #TODO implement piracy data sql
+    pass
+
+# ------------------------------------------------- Handlers for RMQ ---------------------------------------- #
 
 def handle_ui_jobs(message_data):
-    message_data = parse_message_to_dict(message_data)
-    logger.info(f"Received UI request for grid: {message_data['payload']['grid']}")
+    payload = message_data.get('payload', {})
+    grid = payload.get('grid')
+    prompt = payload.get('query')
+    request_id = message_data.get('request_id')
+
+    if not grid:
+        logger.error("Missing required fields: payload.grid")
+        return
     
-    mgrs_grid = message_data['payload']['grid']
-    
-    # Search database for existing data
     conn = get_db_connection()
     cur = conn.cursor()
-    
-    # Check if we have data for this grid
-    cur.execute("""
-        SELECT COUNT(*) FROM locations 
-        WHERE mgrs_grid = %s
-    """, (mgrs_grid,))
-    
-    location_exists = cur.fetchone()[0] > 0
-    
-    if location_exists:
-        # We have data - search and return results
-        logger.info(f"Data exists for grid {mgrs_grid}, searching database")
-        search_results = search_database(cur, mgrs_grid)
-        conn.close()
-        
-        if search_results:
-            # Send to RAG for processing
-            rag_request = {
-                'grid': mgrs_grid,
-                'data': search_results,
-                'query': message_data['payload'].get('query', 'Summarize weather data'),
-                'request_id': message_data.get('request_id')
-            }
-            publisher.publish("rag.request", rag_request)
-            logger.info(f"Sent {len(search_results)} results to RAG")
-        else:
-            # Location exists but no recent data - trigger scraper
-            logger.warning(f"No recent data for grid {mgrs_grid}, triggering scraper")
-            trigger_scraper_for_location(mgrs_grid, message_data.get('request_id'))
-    else:
-        # No data for this location - trigger scraper
-        logger.info(f"No data for grid {mgrs_grid}, triggering scraper")
-        conn.close()
-        trigger_scraper_for_location(mgrs_grid, message_data.get('request_id'))
 
-
-def trigger_scraper_for_location(mgrs_grid, request_id=None):
-    """Trigger weather and wave scrapers for a new location"""
     try:
-        # Convert MGRS - this raises ValueError on failure
-        lat, lon = mgrs_to_latlon(mgrs_grid)
-        
-        scrape_request = {
-            'location': {'lat': lat, 'lng': lon},
-            'mgrs_grid': mgrs_grid,
-            'request_id': request_id,
-        }
-        
-        publisher.publish("scrape.weather", scrape_request)
-        publisher.publish("scrape.wave", scrape_request)
-        store_pending_ui_request(request_id, mgrs_grid)
-        
-        publisher.publish("ui_response", {
-            'status': 'scraping',
-            'message': f'Collecting data for {mgrs_grid}...',
-            'request_id': request_id
-        })
-        
-    except ValueError as e:
-        # Invalid MGRS format
-        logger.error(f"Invalid MGRS: {e}")
-        publisher.publish("ui_response", {
-            'status': 'error',
-            'message': str(e),
-            'request_id': request_id
-        })
+        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid))
+        location = cur.fetchone()
     except Exception as e:
-        # Other failures
-        logger.error(f"Scraper trigger failed: {e}")
-        publisher.publish("ui_response", {
-            'status': 'error',
-            'message': 'Failed to process request',
-            'request_id': request_id
-        })
+        logger.error(f'Database query failed: {e}')
+        send_error_response('Database error', request_id)
+        return
+    finally:
+        conn.close()
 
+    if location:
+        location_id = location[0]
+        logger.info(f"Location found: location_id={location_id}")
+        handle_existing_location(grid, prompt, request_id)
+    else:
+        logger.info(f"No data for grid {grid}, sending to scraper")
+        handle_new_location(grid, prompt, request_id)
 
-pending_requests = {}  # {request_id: {'grid': mgrs, 'timestamp': datetime}}
+def handle_existing_location(grid, prompt, request_id):
+    conn = get_db_connection()
+    cur = conn.cursor()
 
-def store_pending_ui_request(request_id, mgrs_grid):
+    try:
+        search_results = build_rag_dataset(cur, grid)
+    except Exception as e:
+        logger.error(f"Search failed: {e}")
+        send_error_response('DB Search failed', request_id)
+        return
+    finally:
+        conn.close() 
+    #TODO this should check the date of the search results.  only forward current results to rag
+    if search_results:
+        logger.info(f"Found {len(search_results)} records, sending to RAG")
+        publish_rag_request(grid, prompt, request_id, search_results)
+    else:
+        logger.warning(f"No recent data for {grid}, sending to scraper")
+        handle_new_location(grid, prompt, request_id)
+
+def publish_rag_request(grid, prompt, request_id, data):
+    """Publish request to RAG system"""
+    #TODO maybe build data set for RAG, include it in rag_request
+    rag_request = {
+        'grid': grid,
+        'query': prompt,
+        'request_id': request_id,
+        'data': data
+    }
+    
+    try:
+        publisher.publish("rag.request", rag_request)
+    except Exception as e:
+        logger.error(f"Failed to publish RAG request: {e}")
+        send_error_response('Failed to process request', request_id)
+
+def handle_new_location(grid, prompt, request_id):
+    scrape_request = {
+        "grid": grid,
+        "request_id": request_id
+    }
+    try:
+        publisher.publish("scrape.weather", scrape_request)
+        # publisher.publish("scrape.wave", scrape_request)
+        #TODO need a way to verify all scrapers have returned for store/check pending UI requests
+        store_pending_ui_request(grid, prompt, request_id)
+    except Exception as e:
+        logger.error(f"Failed to trigger scrapers: {e}")
+        send_error_response("Failed to start data collection", request_id)
+
+pending_requests = {}
+
+def store_pending_ui_request(grid, prompt, request_id):
     """Store a pending UI request that's waiting for scraper data"""
     pending_requests[request_id] = {
-        'grid': mgrs_grid,
+        'grid': grid,
+        'prompt': prompt,
         'timestamp': datetime.now(timezone.utc)
     }
-    logger.info(f"Stored pending request {request_id} for grid {mgrs_grid}")
+    logger.info(f"Stored pending request {request_id}. Waiting on webscraper...")
 
+def send_error_response(message, request_id):
+    """Send error response to UI"""
+    if not request_id:
+        logger.warning(f"Cannot send error: no request_id. Message: {message}")
+        return
+    try:
+        publisher.publish("ui_response",{
+            "status": "error",
+            "message": message,
+            "request_id": request_id
+        })
+    except Exception as e:
+        logger.error(f"Failed to send error response {e}")
 
 def handle_weather_data_v2(message_data):
     logger.info(f" [x] Receiving weather data")
@@ -447,37 +355,20 @@ def handle_weather_data_v2(message_data):
         cur = conn.cursor()
         
         url = message_data.get('url', 'unknown_source')
-        lat = message_data.get('latitude')
-        lon = message_data.get('longitude')
+        source_id = insert_data_source(cur, url)
+
+        request_id = message_data.get('request_id')
         
-        if lat is None or lon is None:
-            raise ValueError("latitude and longitude are required")
-        
-        logger.info(f"Processing weather data for {url} @ ({lat}, {lon})")
-        
-        # Get or create source
-        source_id = get_or_create_source_id(cur, url)
-        
-        # Convert to MGRS and get/create location
-        grid = latlon_to_mgrs(lat, lon)
-        
-        cur.execute("""
-            INSERT INTO locations (latitude, longitude, mgrs_grid)
-            VALUES (%s, %s, %s)
-            ON CONFLICT (latitude, longitude) DO UPDATE 
-            SET mgrs_grid = EXCLUDED.mgrs_grid
-            RETURNING location_id
-        """, (lat, lon, grid))
-        location_id = cur.fetchone()[0]
-        
-        # Insert weather data
+        grid = message_data.get('grid')
+        location_id = insert_location(cur, grid)
+
         insert_weather_data(cur, source_id, location_id, message_data)
-        
-        # Commit changes
+
         conn.commit()
         logger.info(f"Weather data stored successfully for {url}")
 
-        check_pending_requests(message_data.get('latitude'), message_data.get('longitude'))
+        if request_id:
+            check_pending_requests(request_id, grid)
         
     except Exception as e:
         logger.error(f"ERROR while processing weather_data: {e}")
@@ -489,37 +380,24 @@ def handle_weather_data_v2(message_data):
         if 'conn' in locals() and conn:
             conn.close()
 
-def check_pending_requests(lat, lon):
+def check_pending_requests(request_id):
     """Check if any pending UI requests can now be fulfilled"""
-    if not lat or not lon:
-        return
-    
-    # Convert lat/lon to MGRS
-    mgrs_grid = latlon_to_mgrs(lat, lon)
-    
-    # Find matching pending requests
-    for request_id, request_data in list(pending_requests.items()):
-        if request_data['grid'] == mgrs_grid:
-            logger.info(f"Scraping complete for pending request {request_id}, forwarding to RAG")
+
+    request = pending_requests.get(request_id)
+    if request:
+        # Search database for the new data
+        conn = get_db_connection()
+        cur = conn.cursor()
+        search_results = build_rag_dataset(cur, grid)
+        conn.close()
+        
+        if search_results:
+            # Send to RAG
+            grid = request.get("grid")
+            prompt = request.get('prompt')
+            data = search_results
             
-            # Search database for the new data
-            conn = get_db_connection()
-            cur = conn.cursor()
-            search_results = search_database(cur, mgrs_grid)
-            conn.close()
-            
-            if search_results:
-                # Send to RAG
-                rag_request = {
-                    'grid': mgrs_grid,
-                    'data': search_results,
-                    'query': 'Summarize weather and wave conditions',
-                    'request_id': request_id
-                }
-                publisher.publish("rag.request", rag_request)
-                logger.info(f"Forwarded {len(search_results)} results to RAG for request {request_id}")
-            
-            # Remove from pending
+            publish_rag_request(grid, prompt, request_id, data)
             del pending_requests[request_id]
 
 
@@ -552,7 +430,7 @@ def handle_weather_data(message_data):
         print(scraped_timestamp)
 
         # Create/get source
-        source_id = get_or_create_source_id(cur, url)
+        source_id = insert_data_source(cur, url)
         latest_hash = get_latest_hash_for_source(cur, source_id)
 
         if latest_hash == new_hash:
@@ -596,7 +474,7 @@ def handle_wave_data(response):
 
 def handle_store_hash(message_data):
     try:
-        logger.info(f"Received hash storage request")
+        logger.info(f" [x] Received hashes from Webscraper: \n Message type: {type(message_data)}")
         
         # Extract required fields
         url = message_data.get('url')
@@ -618,11 +496,15 @@ def handle_store_hash(message_data):
         cur = conn.cursor()
         
         # Get or create source
-        source_id = get_or_create_source_id(cur, url)
+        source_id = insert_data_source(cur, url)
         
         # Convert to MGRS and get/create location
         mgrs_grid = latlon_to_mgrs(lat, lon)
-        
+        logger.info(f'Scrapers lat/lon converted to: {mgrs_grid}')
+        reverse_conversion = mgrs_to_latlon(mgrs_grid)
+        logger.info(f'Converting mgrs back to lat/lon: {reverse_conversion}')
+        logger.info(f'Original latitude and longitude: \nlat: {lat}\nlon: {lon}')
+        logger.info(f'Converted latitude and longitude: \nlat: {reverse_conversion[0]}\nlon: {reverse_conversion[1]}')
         cur.execute("""
             INSERT INTO locations (latitude, longitude, mgrs_grid)
             VALUES (%s, %s, %s)
@@ -660,17 +542,15 @@ def handle_store_hash(message_data):
         if 'conn' in locals() and conn:
             conn.close()
 
-
-
-
 def handle_get_hash(message_data):
     try:
+        logger.info(f" [x] Received hash request from Webscraper: \n Message type: {type(message_data)}")
         conn = get_db_connection()
         cur = conn.cursor()
         
-        url = message_data['url']
-        lat = message_data['latitude']
-        lon = message_data['longitude']
+        url = message_data.get('url')
+        lat = message_data.get('latitude')
+        lon = message_data.get('longitude')
         reply_to = message_data.get('reply_to')
         
         # Look up source and location
@@ -685,7 +565,7 @@ def handle_get_hash(message_data):
         """, (url, lat, lon))
         
         result = cur.fetchone()
-        print(result)
+
         if result:
             stored_hash, last_updated = result
             response = {
@@ -720,7 +600,7 @@ def handle_get_hash(message_data):
 
 def handle_rag_response(response):
     response = parse_message_to_dict(response)
-    logger.info(f" [x] Received response from LLM:", type(response))
+    logger.info(f" [x] Received response from LLM: \n Message type: {type(response)}")
     try:
         mgrs_filter = response.get('mgrs_filter', '')
         user_prompt = response.get('original_prompt', '')
@@ -740,54 +620,50 @@ def handle_rag_response(response):
     except Exception as e:
         print(f"Database insert failed: {e}")
     
-# ------------------------------------------------------  SEARCH FUNCTION -------------------------------------------------------- # 
+# -------------------------------------------------  SEARCH FUNCTION -------------------------------------------------------- # 
 
-def search_database(cur, user_input):
+def build_rag_dataset(cur, grid):
     # Searches the database for an MGRS grid based on user input.
-    print(f"\n--- Searching for MGRS grid beginning with '{user_input}' ---")
-    # The user's input is the MGRS location to search for.
-    search_pattern = f"{user_input}%"
+    print(f"\n--- Searching for MGRS grid beginning with '{grid}' ---")
     
     # Write a DB query using the MGRS coordinates from the user.
     cur.execute(
         """
-        SELECT cf.system_name, cf.mgrs_grid, cf.latitude::float, cf.longitude::float
-        FROM cyclone_fix cf
-        WHERE cf.mgrs_grid LIKE %s;
+        SELECT wr.temperature_2m, wr.apparent_temperature, wr.precipitation_probability, precipitation, wr.pressure_msl, wr.surface_pressure,
+        wr.visibility, wr.wind_speed_10m, wr.wind_speed_80m, wr.wind_speed_120m, wr.wind_speed_180m, wr.wind_direction_10m, wr.wind_direction_80m, 
+        wr.wind_direction_120m, wr.wind_direction_180m, wr.wind_gusts_10m, l.grid, s.url
+        FROM weather_readings wr
+        JOIN locations l ON wr.location_id = l.location_id
+        JOIN source_hashes sh ON wr.hash_id = sh.hash_id
+        JOIN sources ON sh.source_id = s.source_id
+        WHERE wr.grid LIKE %s;
         """,
-        (search_pattern,)
+        (grid,)
     )
     results = cur.fetchall() # This variable will hold the "query results".
 
-    cur.execute(
-        """
-        SELECT wr.mgrs_grid, wr.latitude::float, wr.longitude::float, wr.temperature_2m, wr.pressure_msl
-        FROM weather_readings wr
-        WHERE wr.mgrs_grid LIKE %s;
-        """,
-        (search_pattern,)
-    )
-    results.extend(cur.fetchall())
+    #cur.execute(
+    #    """
+    #    SELECT cf.system_name, cf.mgrs_grid
+    #    FROM cyclone_fix cf
+    #    WHERE cf.mgrs_grid LIKE %s;
+    #    """,
+    #    (grid,)
+    #)
+    #results.extend(cur.fetchall())
 
     if not results:
-        print(f" No records found matching '{user_input}'.")
+        print(f" No records found matching '{grid}'.")
     else:
         print(f" Found {len(results)} matching records:")
         for row in results:
             print(row)
     return results
 
-# ---------------------------------------------------- MAIN --------------------------------------------- #
+# ------------------------------------------------- MAIN --------------------------------------------- #
 
 def main():
     # Main function to process the JSON manifest and update the database.
-    #manifest_path = 'hash_data.json'
-    mgrs_converter = mgrs.MGRS()
-    conn = None
-
-    processing_start_time = datetime.now()
-    print(f"Data processing started at: {processing_start_time}")
-
     try:
         conn = get_db_connection()
         cur = conn.cursor()
@@ -797,20 +673,6 @@ def main():
             cur.execute(f.read())
         conn.commit()
         print("Database schema created/updated successfully.")
-       
-        # Store parsed data
-        #store_data(cur, new_data, mgrs_converter)
-        #conn.commit()
-        #print("stored data into the database")
-
-        #Test data goes here
-
-        query_display_data(cur)
-        print ("searched through the database")
-        #store_data(cur, mgrs_converter)
-        
-        #processing_end_time = datetime.now()
-        #print(f" Data processing finished at: {processing_end_time} ")
 
     except Exception as e:
         print(f"!!! A fatal error occurred: {e}")
@@ -819,9 +681,7 @@ def main():
             conn.close()
             print("Database connection closed.")
 
-    # mgrs_coordinates = ""
-
-        # Dictionaries of routing keys : handlers
+    # Dictionaries of routing keys : handlers
     # Routing keys are messages you would like to receive.
     # handlers are any callable code (can be object, method, lambda etc)
     handlers = {
@@ -848,6 +708,14 @@ def main():
     # Everytime you get a message it will be routed to the appropriate handler in your handlers dictionary
     receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, handlers)
     receiver.consume()
+
+    def shut_down(sig, frame):
+        logging.info(f"Shutting down")
+        publisher.close()
+        sys.exit(0)
+
+    signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
+    signal.signal(signal.SIGTERM, shut_down)  # Docker stop
 
     while True:
         time.sleep(1)

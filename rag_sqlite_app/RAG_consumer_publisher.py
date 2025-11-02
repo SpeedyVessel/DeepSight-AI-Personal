@@ -9,7 +9,6 @@ import logging, signal
 
 from typing import Optional
 from pydantic import BaseModel, Field
-from rmq_client import Rmq_Receiver, Rmq_Publisher
 
 # LangChain and Vector Store Imports
 from langchain_community.llms import Ollama
@@ -27,6 +26,7 @@ logging.basicConfig(
         logging.StreamHandler(),
     ]
 )
+from rmq_client import Rmq_Receiver, Rmq_Publisher
 #RMQ publisher setup
 exchange_name = "events"
 rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
@@ -188,15 +188,15 @@ def load_data_and_setup_vector_store(data_records: list) -> Milvus:
         )
         doc_id = str(uuid.uuid4())
         doc = Document(
-    # NOTE: page_content is still needed for chunking/display, but Milvus uses the metadata field for its schema.
-    page_content=content, 
-    metadata={    
-        
-        'date': date_str, 
-        'mgrs': mgrs_coord,
-        'source':f'weather_record_{index}'        
-    }
-)
+            # NOTE: page_content is still needed for chunking/display, but Milvus uses the metadata field for its schema.
+            page_content=content, 
+            metadata={    
+                
+                'date': date_str, 
+                'mgrs': mgrs_coord,
+                'source':f'weather_record_{index}'        
+            }
+        )
         documents.append(doc)
 
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
@@ -248,12 +248,12 @@ def handle_indexing_request(message):
     """Callback function for incoming dataset/indexing messages."""
     global vector_store
     try:
-        data_records = json.loads(message)
+        data_records = json.dumps(message)
         print(f"\n--- Indexing Request Received: {len(data_records)} records ---")
 
         # Build the new vector store and update the global reference
         new_vector_store = load_data_and_setup_vector_store(data_records)
-        
+
         vector_store = new_vector_store
 
         print("--- Indexing Complete. RAG Processor is ready for queries. ---")

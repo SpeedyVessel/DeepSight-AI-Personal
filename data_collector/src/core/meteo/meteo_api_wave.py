@@ -80,13 +80,12 @@ class Meteo_api_wave(BaseScraper):
     def parse_content(self, data: dict) -> str:
         json_data = json.dumps(data)
         self.hash_scraped_data(json_data)
-        self.logger.info(f"Wave Stored Hash: {self.get_stored_hash()}")
-        self.logger.info(f'Wave New Hash: {self.get_new_hash()}')
         
         if self.is_new_hash():
             data['url']=self.url
             data['latitude'] = self.get_lat()
             data['longitude'] = self.get_lon()
+            data['mgrs'] = self.mgrs
             data['timestamp'] =  datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
 
             self.publisher.publish("newdata.wave", data)
