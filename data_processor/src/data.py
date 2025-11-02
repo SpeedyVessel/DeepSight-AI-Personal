@@ -3,6 +3,7 @@ import os
 import json
 from dotenv import load_dotenv
 from datetime import datetime, timezone
+from decimal import Decimal
 import pika
 import pandas as pd
 import time
@@ -116,7 +117,7 @@ def insert_cyclone_data(cur, hash_id, new_data, grid):
     except Exception as e:
         print(f"Failed to insert cyclone data: {e}")
 
-def insert_weather_data(cur, source_id, location_id, message_data):
+def insert_weather_data(cur, source_id, location_id, hash_id, message_data):
     """
     Insert weather readings from array data.
     Each array index represents one hour of weather data.
@@ -157,17 +158,18 @@ def insert_weather_data(cur, source_id, location_id, message_data):
         for i in range(num_records):
             cur.execute("""
                 INSERT INTO weather_readings (
-                    source_id, location_id, reading_time,
+                    source_id, location_id, hash_id, reading_time,
                     temperature_2m, apparent_temperature, precipitation_probability,
                     precipitation, pressure_msl, surface_pressure, visibility,
                     wind_speed_10m, wind_speed_80m, wind_speed_120m, wind_speed_180m,
                     wind_direction_10m, wind_direction_80m, wind_direction_120m, wind_direction_180m,
                     wind_gusts_10m, raw_json_data
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT DO NOTHING;
             """, (
                 source_id,
                 location_id,
+                hash_id,
                 timestamps[i] if i < len(timestamps) else None,
                 temps[i] if i < len(temps) else None,
                 apparent_temps[i] if i < len(apparent_temps) else None,
@@ -187,6 +189,7 @@ def insert_weather_data(cur, source_id, location_id, message_data):
                 wind_gusts_10m[i] if i < len(wind_gusts_10m) else None,
                 json.dumps(message_data)  # Store full message as backup
             ))
+            
         
         logger.info(f"Successfully inserted {num_records} weather readings")
         
@@ -257,16 +260,16 @@ def handle_ui_jobs(message_data):
     cur = conn.cursor()
 
     try:
-        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
-        location = cur.fetchone()
+        location = insert_location(cur, grid)
+        conn.commit()
 
-        if location:
-            location_id = location[0]
-            logger.info(f"Location found: location_id={location_id}")
+        cur.execute("SELECT COUNT(*) FROM weather_readings WHERE location_id = %s", (location,))
+        reading_count = cur.fetchone()[0]
+
+        if reading_count > 0:
+            logger.info(f"Location found: location_id={location}")
             handle_existing_location(grid, prompt, request_id)
         else:
-            insert_location(cur, grid)
-            conn.commit()
             logger.info(f"No data for grid {grid}, sending to scraper")
             handle_new_location(grid, prompt, request_id)
     except Exception as e:
@@ -276,84 +279,6 @@ def handle_ui_jobs(message_data):
     finally:
         conn.close()
 
-    
-
-def handle_existing_location(grid, prompt, request_id):
-    conn = get_db_connection()
-    cur = conn.cursor()
-
-    try:
-        search_results = build_rag_dataset(cur, grid)
-    except Exception as e:
-        logger.error(f"Search failed: {e}")
-        send_error_response('DB Search failed', request_id)
-        return
-    finally:
-        conn.close() 
-    #TODO this should check the date of the search results.  only forward current results to rag
-    if search_results:
-        logger.info(f"Found {len(search_results)} records, sending to RAG")
-        publish_rag_request(grid, prompt, request_id, search_results)
-    else:
-        logger.warning(f"No recent data for {grid}, sending to scraper")
-        handle_new_location(grid, prompt, request_id)
-
-def publish_rag_request(grid, prompt, request_id, data):
-    """Publish request to RAG system"""
-    #TODO maybe build data set for RAG, include it in rag_request
-    logger.info("++++++++++++++++++++++++++++++++++++++++++++++")
-    rag_request = {
-        'grid': grid,
-        'query': prompt,
-        'request_id': request_id,
-        'data': data
-    }
-    
-    try:
-        publisher.publish("rag.request", rag_request)
-    except Exception as e:
-        logger.error(f"Failed to publish RAG request: {e}")
-        send_error_response('Failed to process request', request_id)
-
-def handle_new_location(grid, prompt, request_id):
-    scrape_request = {
-        "grid": grid,
-        "request_id": request_id
-    }
-    try:
-        publisher.publish("scrape.weather", scrape_request)
-        # publisher.publish("scrape.wave", scrape_request)
-        #TODO need a way to verify all scrapers have returned for store/check pending UI requests
-        store_pending_ui_request(grid, prompt, request_id)
-    except Exception as e:
-        logger.error(f"Failed to trigger scrapers: {e}")
-        send_error_response("Failed to start data collection", request_id)
-
-pending_requests = {}
-
-def store_pending_ui_request(grid, prompt, request_id):
-    """Store a pending UI request that's waiting for scraper data"""
-    pending_requests[request_id] = {
-        'grid': grid,
-        'prompt': prompt,
-        'timestamp': datetime.now(timezone.utc)
-    }
-    logger.info(f"Stored pending request {request_id}. Waiting on webscraper...")
-
-def send_error_response(message, request_id):
-    """Send error response to UI"""
-    if not request_id:
-        logger.warning(f"Cannot send error: no request_id. Message: {message}")
-        return
-    try:
-        publisher.publish("ui_response",{
-            "status": "error",
-            "message": message,
-            "request_id": request_id
-        })
-    except Exception as e:
-        logger.error(f"Failed to send error response {e}")
-
 def handle_weather_data(message_data):
     logger.info(f" [x] Receiving weather data")
 
@@ -362,20 +287,40 @@ def handle_weather_data(message_data):
         cur = conn.cursor()
         
         url = message_data.get('url', 'unknown_source')
-        source_id = insert_data_source(cur, url)
-
-        request_id = message_data.get('request_id')
-        
         grid = message_data.get('grid')
+        
+        request_id = message_data.get('request_id')
+        logger.info(f"This data was being waited on by request: {request_id}")
+        source_id = insert_data_source(cur, url)
         location_id = insert_location(cur, grid)
+        
+        cur.execute("SELECT hash_id FROM source_hashes WHERE source_id = %s AND location_id = %s", (source_id, location_id))
+        result = cur.fetchone()[0]
+        o_result = get_hash_by_url_grid(cur, url, grid)
 
-        insert_weather_data(cur, source_id, location_id, message_data)
+        logger.info(f"\nOur results from looking up by ids is: {result}\nOur results from looking up by values is: {o_result}")
 
+        if result is None:
+            logger.warning(f"Hash not found yet for {url} @ {grid} - hash handler may not have run yet")
+            # Republish message to queue to retry later
+            publisher.publish("newdata.weather", message_data)
+            return
+
+        hash_id = result       
+
+        # Validate required fields
+        if not grid:
+            raise ValueError("Missing required field: grid")
+        if not hash_id:
+            raise ValueError(f"No hash found for {url} @ {grid}")
+        
+        insert_weather_data(cur, source_id, location_id, hash_id, message_data)
         conn.commit()
+
         logger.info(f"Weather data stored successfully for {url}")
 
         if request_id:
-            check_pending_requests(request_id, grid)
+            check_pending_requests(request_id)
         
     except Exception as e:
         logger.error(f"ERROR while processing weather_data: {e}")
@@ -385,27 +330,7 @@ def handle_weather_data(message_data):
             conn.rollback()
     finally:
         if 'conn' in locals() and conn:
-            conn.close()
-
-def check_pending_requests(request_id):
-    """Check if any pending UI requests can now be fulfilled"""
-
-    request = pending_requests.get(request_id)
-    if request:
-        # Search database for the new data
-        conn = get_db_connection()
-        cur = conn.cursor()
-        search_results = build_rag_dataset(cur, grid)
-        conn.close()
-        
-        if search_results:
-            # Send to RAG
-            grid = request.get("grid")
-            prompt = request.get('prompt')
-            data = search_results
-            
-            publish_rag_request(grid, prompt, request_id, data)
-            del pending_requests[request_id]
+            conn.close()    
 
 def handle_wave_data(response):
     #TODO parse and store wave data message
@@ -451,9 +376,8 @@ def handle_store_hash(message_data):
         
         conn.commit()
         logger.info(f"Hash stored successfully (hash_id: {hash_id})")
-        
+
         return hash_id
-        
     except Exception as e:
         logger.error(f"Failed to store hash: {e}")
         import traceback
@@ -537,14 +461,154 @@ def handle_rag_response(response):
         print(" Failed to decode LLM response.")
     except Exception as e:
         print(f"Database insert failed: {e}")
+
+# ------------------------------------------------- Handler Helper Methods ---------------------------------------- #  
+def handle_existing_location(grid, prompt, request_id):
+    conn = get_db_connection()
+    cur = conn.cursor()
+
+    try:
+        search_results = build_rag_dataset(cur, grid)
+    except Exception as e:
+        logger.error(f"Search failed: {e}")
+        send_error_response('DB Search failed', request_id)
+        return
+    finally:
+        conn.close() 
+    #TODO this should check the date of the search results.  only forward current results to rag
+    if search_results:
+        logger.info(f"Found {len(search_results)} records, sending to RAG")
+        publish_rag_request(grid, prompt, request_id, search_results)
+    else:
+        logger.warning(f"No recent data for {grid}, sending to scraper")
+        handle_new_location(grid, prompt, request_id)
+
+def handle_new_location(grid, prompt, request_id):
+    scrape_request = {
+        "grid": grid,
+        "request_id": request_id
+    }
+    try:
+        publisher.publish("scrape.weather", scrape_request)
+        # publisher.publish("scrape.wave", scrape_request)
+        #TODO need a way to verify all scrapers have returned for store/check pending UI requests
+        store_pending_ui_request(grid, prompt, request_id)
+    except Exception as e:
+        logger.error(f"Failed to trigger scrapers: {e}")
+        send_error_response("Failed to start data collection", request_id)
+
+pending_requests = {}
+
+def store_pending_ui_request(grid, prompt, request_id):
+    """Store a pending UI request that's waiting for scraper data"""
+
+    pending_requests[request_id] = {
+        'grid': grid,
+        'prompt': prompt
+    }
+    logger.info(f"Stored pending request {request_id}. Waiting on webscraper...")
+
+def check_pending_requests(request_id):
+    """Check if any pending UI requests can now be fulfilled"""
+    logger.info(f"++++++++++++++++++ Checking pending request {request_id}. +++++++++++++++++++++++")
+
+    try:
+        request = pending_requests.get(request_id)
+        logger.info(f"++++++++++++++++++ Request Pending: {len(pending_requests)} +++++++++++++++++++++++")
+        requests = json.dumps(pending_requests)
+        logger.info(requests)
+    except Exception as e:
+        logger.info(f"Error with accessing request: {e}")
+    if request:
+        # Search database for the new data
+        conn = get_db_connection()
+        cur = conn.cursor()
+        grid = request.get("grid")
+        search_results = build_rag_dataset(cur, grid)
+        conn.close()
+        logger.info(f"++++++++++++++++{search_results}")
+        
+        if search_results:
+            # Send to RAG
+            prompt = request.get('prompt')
+            data = search_results
+            
+            publish_rag_request(grid, prompt, request_id, data)
+            del pending_requests[request_id]
+
+def convert_decimals(data):
+    """Convert Decimal objects to float for JSON serialization"""
+    if isinstance(data, list):
+        return [convert_decimals(item) for item in data]
+    elif isinstance(data, tuple):
+        return tuple(convert_decimals(item) for item in data)
+    elif isinstance(data, Decimal):
+        return float(data)
+    return data
+
+def publish_rag_request(grid, prompt, request_id, data):
+    """Publish request to RAG system"""
+    #TODO maybe build data set for RAG, include it in rag_request
+    logger.info("++++++++++++++++++++++++++++++++++++++++++++++")
+    rag_request = {
+        'grid': grid,
+        'query': prompt,
+        'request_id': request_id,
+        'data': data
+    }
     
+    try:
+        publisher.publish("rag.request", rag_request)
+    except Exception as e:
+        logger.error(f"Failed to publish RAG request: {e}")
+        send_error_response('Failed to process request', request_id)
+
+def send_error_response(message, request_id):
+    """Send error response to UI"""
+    if not request_id:
+        logger.warning(f"Cannot send error: no request_id. Message: {message}")
+        return
+    try:
+        publisher.publish("ui_response",{
+            "status": "error",
+            "message": message,
+            "request_id": request_id
+        })
+    except Exception as e:
+        logger.error(f"Failed to send error response {e}")
+
 # -------------------------------------------------  SEARCH FUNCTION -------------------------------------------------------- # 
 
 def build_rag_dataset(cur, grid):
     # Searches the database for an MGRS grid based on user input.
     print(f"\n--- Searching for MGRS grid beginning with '{grid}' ---")
     
-    # Write a DB query using the MGRS coordinates from the user.
+    # 1. Check if location exists
+    cur.execute("SELECT location_id, grid FROM locations WHERE grid = %s", (grid,))
+    location = cur.fetchone()
+    logger.info(f"Location found: {location}")
+
+    if not location:
+        logger.warning(f"No location found for grid '{grid}'")
+        return []
+
+    location_id = location[0]
+
+    # DEBUG: Show what location_ids exist
+    cur.execute("SELECT DISTINCT location_id FROM weather_readings LIMIT 10")
+    existing_locations = cur.fetchall()
+    logger.info(f"Existing location_ids in weather_readings: {existing_locations}")
+    
+    # DEBUG: Show data for YOUR location_id
+    cur.execute("SELECT COUNT(*), location_id FROM weather_readings WHERE location_id = %s GROUP BY location_id", (location_id,))
+    result = cur.fetchone()
+    logger.info(f"Weather readings for location_id {location_id}: {result}")
+    
+    # DEBUG: Show ALL data grouped by location_id
+    cur.execute("SELECT location_id, COUNT(*) FROM weather_readings GROUP BY location_id")
+    all_data = cur.fetchall()
+    logger.info(f"All weather data by location_id: {all_data}")
+
     cur.execute(
         """
         SELECT wr.temperature_2m, wr.apparent_temperature, wr.precipitation_probability, wr.precipitation, wr.pressure_msl, wr.surface_pressure,
@@ -558,6 +622,7 @@ def build_rag_dataset(cur, grid):
         (grid,)
     )
     results = cur.fetchall() # This variable will hold the "query results".
+    results = convert_decimals(results)
 
     #cur.execute(
     #    """

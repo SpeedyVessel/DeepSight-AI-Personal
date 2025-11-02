@@ -41,7 +41,7 @@ class BaseScraper(ABC):
         
         if  message:
             grid = message.get('grid')
-            self.request_id = message.get('request_id')
+            self.curr_request = message.get('request_id')
             lat, lng = self.grid_to_latlng(grid)
             self.set_lat(lat)
             self.set_lng(lng)
@@ -162,6 +162,9 @@ class BaseScraper(ABC):
             'grid': self.grid,
             'reply_to': self.response_key
         }
+        if self.curr_request:
+            message['request_id'] = self.curr_request
+
         self.publisher.publish("hash.store", message)
 
 

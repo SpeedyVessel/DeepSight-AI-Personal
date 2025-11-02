@@ -85,6 +85,9 @@ class Meteo_api_weather(BaseScraper):
 		json_data = json.dumps(data)
 		self.hash_scraped_data(json_data)
 		
+		self.publish_updated_hash()
+		self.save_hash_data()
+		
 		if self.is_new_hash():
 			data['url']=self.url
 			data['grid'] = self.grid
@@ -98,6 +101,4 @@ class Meteo_api_weather(BaseScraper):
 			self.publisher.publish("newdata.weather", data)
 			self.save_scraped_data(data, "meteo_weather_data")
 		
-		self.publish_updated_hash()
-		self.save_hash_data()
 		return json_data

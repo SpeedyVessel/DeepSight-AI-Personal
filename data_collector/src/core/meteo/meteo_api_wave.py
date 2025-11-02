@@ -81,6 +81,9 @@ class Meteo_api_wave(BaseScraper):
         json_data = json.dumps(data)
         self.hash_scraped_data(json_data)
         
+        self.publish_updated_hash()
+        self.save_hash_data()
+        
         if self.is_new_hash():
             data['url']=self.url
             data['grid'] = self.grid
@@ -93,8 +96,6 @@ class Meteo_api_wave(BaseScraper):
             self.publisher.publish("newdata.wave", data)
             self.save_scraped_data(data, "meteo_wave_data")
             
-        self.publish_updated_hash()
-        self.save_hash_data()
 
     def safe_get_value(self, current, index):
         """Safely get value from API, return None if not available"""
