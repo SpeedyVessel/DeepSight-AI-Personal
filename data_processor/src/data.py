@@ -547,13 +547,13 @@ def build_rag_dataset(cur, grid):
     # Write a DB query using the MGRS coordinates from the user.
     cur.execute(
         """
-        SELECT wr.temperature_2m, wr.apparent_temperature, wr.precipitation_probability, precipitation, wr.pressure_msl, wr.surface_pressure,
+        SELECT wr.temperature_2m, wr.apparent_temperature, wr.precipitation_probability, wr.precipitation, wr.pressure_msl, wr.surface_pressure,
         wr.visibility, wr.wind_speed_10m, wr.wind_speed_80m, wr.wind_speed_120m, wr.wind_speed_180m, wr.wind_direction_10m, wr.wind_direction_80m, 
         wr.wind_direction_120m, wr.wind_direction_180m, wr.wind_gusts_10m, l.grid, s.url
         FROM weather_readings wr
         JOIN locations l ON wr.location_id = l.location_id
-        JOIN sources ON wr.source_id = s.source_id
-        WHERE wr.grid LIKE %s;
+        JOIN sources s ON wr.source_id = s.source_id
+        WHERE l.grid LIKE %s;
         """,
         (grid,)
     )
