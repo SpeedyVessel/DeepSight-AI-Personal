@@ -1,7 +1,5 @@
-// App.jsx
-
 import { analyze } from './api'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Formik } from 'formik'
 import * as Yup from 'yup'
 import SidebarPanels from './SidebarPanels.jsx'
@@ -27,6 +25,7 @@ import {
   FormGroup,
   FormControlLabel,
   Checkbox,
+  Badge,
 } from '@mui/material'
 
 import ViewSidebarIcon from '@mui/icons-material/ViewSidebar'
@@ -37,24 +36,11 @@ const PANEL_WIDTH = 360
 const EDGE_CUSHION = 12
 const BUBBLE_MAX = { xs: '92%', md: '78%' }
 
-// map backend keys -> pretty panel titles
-const TITLE_MAP = {
-  risk_posture: "Risk Posture",
-  weather: "Weather",
-  pirate_activity: "Pirate Activity",
-  piracy: "Pirate Activity",
-  vessel_risk: "Vessel Risk",
-  traffic: "Traffic",
-  ports: "Nearby Ports",
-}
-
 // --- MGRS helpers ---
 const normalizeGrid = s => (s || '').replace(/\s+/g, ' ').trim().toUpperCase()
 
 function isValidMGRS (raw) {
   const s = normalizeGrid(raw)
-
-  // pattern 1: no space between easting/northing (concatenated digits)
   const mConcat = s.match(/^(\d{1,2})([C-HJ-NP-X])\s*([A-HJ-NP-Z]{2})\s*(\d{2,10})$/)
   if (mConcat) {
     const zone = parseInt(mConcat[1], 10)
@@ -66,8 +52,6 @@ function isValidMGRS (raw) {
     const n = digits.slice(half)
     return /^\d+$/.test(e) && /^\d+$/.test(n)
   }
-
-  // pattern 2: explicit easting + northing chunks
   const mSplit = s.match(/^(\d{1,2})([C-HJ-NP-X])\s*([A-HJ-NP-Z]{2})\s*(\d{1,5})\s+(\d{1,5})$/)
   if (mSplit) {
     const zone = parseInt(mSplit[1], 10)
@@ -77,7 +61,6 @@ function isValidMGRS (raw) {
     if (e.length < 1 || e.length > 5) return false
     return /^\d+$/.test(e) && /^\d+$/.test(n)
   }
-
   return false
 }
 
@@ -117,21 +100,128 @@ const theme = createTheme({
 })
 
 export default function App () {
-  const [messages, setMessages] = useState([])              // chat bubbles
-  const [sections, setSections] = useState(null)            // sidebar panel data from API
-  const [currentGrid, setCurrentGrid] = useState('')        // currently selected grid (for header chip)
-  const [sidebarOpen, setSidebarOpen] = useState(true)      // controls right sidebar open/closed
-
-  // export dialog state
-  const [exportOpen, setExportOpen] = useState(false)
+  // ------------------------ ORIGINAL STATE ------------------------
+  const [messages, setMessages] = useState([])           // chat bubbles (user + ai)
+  const [sections, setSections] = useState(null)         // side panel data from backend
+  const [currentGrid, setCurrentGrid] = useState('')     // currently selected grid
+  const [sidebarOpen, setSidebarOpen] = useState(true)   // sidebar visible?
+  
+  // ------------------------ NEW STATE FOR EXPORT MODAL ------------------------
+  const [exportOpen, setExportOpen] = useState(false)    // controls export dialog visibility
   const [exportSelection, setExportSelection] = useState({
     chat: true,
     panels: {}
   })
+  
+  // ------------------------ NEW STATE FOR NOTIFICATIONS ------------------------
+  // last time user "saw" the sidebar contents
+  const [lastSeenSections, setLastSeenSections] = useState(null)
 
-  // recently used coords for autocomplete
+  // which panels have changed/new info since lastSeenSections
+  const [panelUpdates, setPanelUpdates] = useState({})
+
+  // whether there are unseen updates while sidebar is CLOSED (drives the badge on the FAB)
+  const [hasUnreadSidebarUpdates, setHasUnreadSidebarUpdates] = useState(false)
+
+  // ------------------------ RECENT COORDS MOCK ------------------------
   const recentCoords = ['32T KT 9876 5432', '36R XS 1111 2222', '18S UJ 2345 6789']
 
+  // ------------------------ EXPORT HELPERS ------------------------
+  // build the export JSON based on checkboxes and trigger download
+  function handleDoExport () {
+    // gather selected panels:
+    const chosenPanels = {}
+    for (const key of Object.keys(exportSelection.panels || {})) {
+      if (exportSelection.panels[key] && sections?.[key]) {
+        chosenPanels[key] = sections[key]
+      }
+    }
+
+    // gather chosen chat messages (AI messages only, by request)
+    const chosenChat = exportSelection.chat
+      ? messages.filter(m => m.role === 'ai').map(m => ({
+          text: m.text,
+          ts: m.ts || null
+        }))
+      : []
+
+    const payload = {
+      grid: currentGrid || null,
+      exported_at: new Date().toISOString(),
+      panels: chosenPanels,
+      ai_responses: chosenChat,
+    }
+
+    // create blob + download
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `deepsight_export_${Date.now()}.json`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+
+    setExportOpen(false)
+  }
+
+  // ------------------------ SECTIONS UPDATE LOGIC ------------------------
+  // when we get new data from backend (after submit), we update `sections`.
+  // BUT we ALSO:
+  //   - detect which panels changed
+  //   - mark them in panelUpdates
+  //   - set hasUnreadSidebarUpdates if sidebar is CLOSED when new data arrives
+  //
+  function applyNewSections (incomingSections) {
+    setSections(prevSections => {
+      const newSections = incomingSections ?? null
+
+      // figure out what changed panel by panel
+      const updates = {}
+      if (newSections && typeof newSections === 'object') {
+        for (const key of Object.keys(newSections)) {
+          const prevPanel = prevSections?.[key]
+          const nextPanel = newSections[key]
+
+          // if no old panel OR data changed (shallow compare via JSON stringify here)
+          if (!prevPanel) {
+            updates[key] = true
+          } else {
+            const prevData = JSON.stringify(prevPanel.data ?? null)
+            const nextData = JSON.stringify(nextPanel.data ?? null)
+            if (prevData !== nextData) {
+              updates[key] = true
+            }
+          }
+        }
+      }
+
+      // merge new updates into any existing un-read updates
+      setPanelUpdates(old => ({ ...old, ...updates }))
+
+      // if new updates dropped while sidebar is CLOSED, mark as unread
+      if (!sidebarOpen && Object.keys(updates).length > 0) {
+        setHasUnreadSidebarUpdates(true)
+      }
+
+      return newSections
+    })
+  }
+
+  // ------------------------ READ / CLEAR NOTIFS WHEN SIDEBAR OPEN ------------------------
+  // This hook says: any time the sidebar is open, whatever `sections` is right now
+  // counts as "seen", so clear the notification badges.
+  //
+  useEffect(() => {
+    if (sidebarOpen) {
+      setLastSeenSections(sections)
+      setHasUnreadSidebarUpdates(false)
+      setPanelUpdates({})
+    }
+  }, [sidebarOpen, sections])
+
+  // ----------------------------------- RENDER -----------------------------------
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
@@ -149,40 +239,47 @@ export default function App () {
         }}
       >
         {/* LEFT COLUMN */}
-        <Box sx={{ px: { xs: 2, sm: 3, md: 4 }, py: 2, position: 'relative', pr: sidebarOpen ? {md: 4} : {md : 10}, }}>
+        <Box
+          sx={{
+            // ORIGINAL base padding, then we dynamically add extra right padding when sidebar is closed
+            px: { xs: 2, sm: 3, md: 4 },
+            pr: sidebarOpen ? { md: 4 } : { md: 10 }, // << added: give breathing room for Export button vs FAB
+            py: 2,
+            position: 'relative'
+          }}
+        >
           <Box sx={{ mx: 'auto', width: '100%', maxWidth: 1400 }}>
-
-            {/* Top header row (title + status + Export button) */}
+            {/* HEADER ROW */}
             <Stack
               direction="row"
               justifyContent="space-between"
               alignItems="center"
               mb={2}
             >
-              <Typography variant="h5" fontWeight={600}>
-                DeepSight AI
-              </Typography>
+              <Typography variant="h5" fontWeight={600}>DeepSight AI</Typography>
 
+              {/* RIGHT SIDE OF HEADER: timestamp + export */}
               <Stack direction="row" spacing={2} alignItems="center">
                 <Typography variant="body2" color="text.secondary">
                   Prototype • Last updated just now
                 </Typography>
 
+                {/* Export button opens dialog */}
                 <Button
                   size="small"
                   variant="outlined"
                   startIcon={<DownloadIcon />}
                   onClick={() => {
-                    // when opening export modal, pre-populate checkbox state
+                    // when opening, build default checkbox map from current sections
                     const panelMap = {}
                     if (sections) {
                       Object.keys(sections).forEach(k => {
-                        panelMap[k] = true // default: include all panels
+                        panelMap[k] = true // default all panels checked
                       })
                     }
                     setExportSelection({
-                      chat: true,       // default include AI responses
-                      panels: panelMap, // which sidebar panels to include
+                      chat: true,      // default include AI answers
+                      panels: panelMap // default include all panels
                     })
                     setExportOpen(true)
                   }}
@@ -192,7 +289,7 @@ export default function App () {
               </Stack>
             </Stack>
 
-            {/* ====== FORM + CHAT AREA ====== */}
+            {/* FORMIK / INPUT / CHAT LAYOUT */}
             <Formik
               initialValues={{ grid: '', query: '' }}
               validationSchema={formSchema}
@@ -202,11 +299,11 @@ export default function App () {
                 const grid = normalizeGrid(values.grid)
                 const query = values.query.trim()
 
-                // push user message bubble immediately
+                // add user's message bubble
                 const userMSG = { role: 'user', text: query, grid, ts: Date.now() }
                 setMessages(m => [...m, userMSG])
 
-                // push temp "thinking..." AI bubble
+                // temp AI "thinking..." bubble that we'll replace
                 const tempId = `tmp-${Date.now()}`
                 setMessages(m => [
                   ...m,
@@ -217,10 +314,10 @@ export default function App () {
                   // call backend
                   const data = await analyze({ grid, query })
 
-                  // pick what the AI should say in chat
+                  // backend returns summary + sections (your current contract)
                   const replyText = data?.summary || 'No summary returned.'
 
-                  // replace "Thinking..." bubble with real answer
+                  // replace temp bubble with real AI answer
                   setMessages(m =>
                     m.map(msg =>
                       msg.ts === tempId
@@ -229,10 +326,12 @@ export default function App () {
                     )
                   )
 
-                  // update the sidebar sections
-                  setSections(data?.sections ?? null)
+                  // store new sections, WITH notification logic
+                  applyNewSections(data?.sections ?? null)
+
+                  // track the grid we just asked about
+                  setCurrentGrid(grid)
                 } catch (e) {
-                  // append an error bubble
                   setMessages(m => [
                     ...m,
                     {
@@ -242,7 +341,7 @@ export default function App () {
                     }
                   ])
                 } finally {
-                  // reset just the query field after submit
+                  // reset just the query field for convenience
                   helpers.setValues({ grid: values.grid, query: '' })
                   helpers.setTouched({ grid: false, query: false })
                   helpers.setErrors({})
@@ -334,13 +433,7 @@ export default function App () {
                         </Box>
 
                         {/* SUBMIT BUTTON */}
-                        <Box
-                          sx={{
-                            display: 'flex',
-                            alignItems: 'stretch',
-                            flex: '0 0 auto'
-                          }}
-                        >
+                        <Box sx={{ display: 'flex', alignItems: 'stretch', flex: '0 0 auto' }}>
                           <Button
                             type="submit"
                             variant="contained"
@@ -405,7 +498,15 @@ export default function App () {
             <SidebarPanels
               grid={currentGrid || null}
               sections={sections}
-              onRequestClose={() => setSidebarOpen(false)} // <<— sidebar controls the toggle
+              // NEW: which panels are marked "Updated"
+              panelUpdates={panelUpdates}
+              // sidebar calls this when you hit the X / close button
+              onRequestClose={() => {
+                setSidebarOpen(false)
+                // NOTE: do NOT clear notifications here, because:
+                // - after closing, new data could arrive
+                // - we want the FAB to light up if new data arrives while closed
+              }}
             />
           </Box>
         )}
@@ -414,10 +515,13 @@ export default function App () {
       {/* Reopen FAB when sidebar is closed (md+) */}
       {!sidebarOpen && (
         <Tooltip title="Show panels">
-          <Fab
-            color="primary"
-            size="small"
-            onClick={() => setSidebarOpen(true)}
+          {/* Badge shows a dot if there's unseen updates */}
+          <Badge
+            color="error"
+            variant="dot"
+            invisible={!hasUnreadSidebarUpdates} // hide if no unread
+            overlap="circular"
+            anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
             sx={{
               position: 'fixed',
               right: 12,
@@ -425,27 +529,103 @@ export default function App () {
               display: { xs: 'none', md: 'flex' },
               zIndex: (t) => t.zIndex.drawer + 1
             }}
-            aria-label="Show panels"
           >
-            <ViewSidebarIcon />
-          </Fab>
+            <Fab
+              color="primary"
+              size="small"
+              onClick={() => {
+                setSidebarOpen(true)
+                // user is now gonna "view" updates → clear unread
+                setHasUnreadSidebarUpdates(false)
+                setLastSeenSections(sections)
+                setPanelUpdates({})
+              }}
+              aria-label="Show panels"
+            >
+              <ViewSidebarIcon />
+            </Fab>
+          </Badge>
         </Tooltip>
       )}
 
-      {/* Export Dialog lives OUTSIDE main grid so it can float above everything */}
-      <ExportDialog
+      {/* EXPORT DIALOG */}
+      <Dialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}
-        sections={sections}
-        messages={messages}
-        exportSelection={exportSelection}
-        setExportSelection={setExportSelection}
-      />
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Export Data</DialogTitle>
+        <DialogContent dividers>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Choose what to include in the JSON download.
+          </Typography>
+
+          <FormGroup sx={{ mb: 2 }}>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={exportSelection.chat}
+                  onChange={e =>
+                    setExportSelection(sel => ({
+                      ...sel,
+                      chat: e.target.checked
+                    }))
+                  }
+                />
+              }
+              label="AI responses from this chat"
+            />
+          </FormGroup>
+
+          <Typography variant="subtitle2" sx={{ mt: 1, mb: 1 }}>
+            Panels
+          </Typography>
+          <FormGroup>
+            {sections &&
+              Object.keys(sections).map(key => (
+                <FormControlLabel
+                  key={key}
+                  control={
+                    <Checkbox
+                      checked={!!exportSelection.panels[key]}
+                      onChange={e =>
+                        setExportSelection(sel => ({
+                          ...sel,
+                          panels: {
+                            ...sel.panels,
+                            [key]: e.target.checked
+                          }
+                        }))
+                      }
+                    />
+                  }
+                  label={key}
+                />
+              ))}
+            {!sections && (
+              <Typography variant="body2" color="text.disabled">
+                (No panel data available yet)
+              </Typography>
+            )}
+          </FormGroup>
+        </DialogContent>
+
+        <DialogActions>
+          <Button onClick={() => setExportOpen(false)}>Cancel</Button>
+          <Button
+            onClick={handleDoExport}
+            variant="contained"
+            startIcon={<DownloadIcon />}
+          >
+            Download JSON
+          </Button>
+        </DialogActions>
+      </Dialog>
     </ThemeProvider>
   )
 }
 
-/* Chat bubble component */
 function MessageBubble ({ role, text }) {
   const isUser = role === 'user'
 
@@ -465,150 +645,7 @@ function MessageBubble ({ role, text }) {
         borderRadius: 3
       }}
     >
-      <Typography variant="body2" whiteSpace="pre-line">
-        {text}
-      </Typography>
+      <Typography variant="body2" whiteSpace="pre-line">{text}</Typography>
     </Paper>
-  )
-}
-
-/* Export dialog component */
-function ExportDialog({
-  open,
-  onClose,
-  sections,
-  messages,
-  exportSelection,
-  setExportSelection,
-}) {
-  // builds final JSON and triggers browser download
-  const handleDownload = () => {
-    // 1. collect selected sidebar panel data
-    const selectedPanelsData = {}
-    if (sections && exportSelection.panels) {
-      for (const [key, shouldInclude] of Object.entries(exportSelection.panels)) {
-        if (shouldInclude && sections[key]) {
-          selectedPanelsData[key] = sections[key]
-        }
-      }
-    }
-
-    // 2. collect AI responses from chat (not user messages)
-    let aiMessages = []
-    if (exportSelection.chat && Array.isArray(messages)) {
-      aiMessages = messages
-        .filter(m => m.role === 'ai')
-        .map(m => ({
-          text: m.text,
-          ts: m.ts,
-        }))
-    }
-
-    // 3. build payload
-    const payload = {
-      exported_at: new Date().toISOString(),
-      panels: selectedPanelsData,
-      ai_responses: aiMessages,
-    }
-
-    // 4. create a JSON blob + trigger download
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: 'application/json',
-    })
-
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'deepsight_export.json' // filename for download
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
-
-    onClose()
-  }
-
-  return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Export Data</DialogTitle>
-      <DialogContent dividers sx={{ pt: 2 }}>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Choose what you want in the JSON export.
-        </Typography>
-
-        {/* Panels section */}
-        <FormGroup sx={{ mb: 2 }}>
-          <Typography variant="subtitle2" sx={{ mb: 1 }}>
-            Panels
-          </Typography>
-
-          {sections
-            ? Object.keys(sections).map(key => (
-                <FormControlLabel
-                  key={key}
-                  control={
-                    <Checkbox
-                      checked={!!exportSelection.panels?.[key]}
-                      onChange={e => {
-                        const checked = e.target.checked
-                        setExportSelection(sel => ({
-                          ...sel,
-                          panels: {
-                            ...sel.panels,
-                            [key]: checked,
-                          },
-                        }))
-                      }}
-                    />
-                  }
-                  // Use TITLE_MAP name if possible, fallback to the raw key
-                  label={TITLE_MAP[key] || key}
-                />
-              ))
-            : (
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ fontStyle: 'italic', ml: 1 }}
-              >
-                No panels available.
-              </Typography>
-            )
-          }
-        </FormGroup>
-
-        {/* Chat export toggle */}
-        <FormGroup>
-          <Typography variant="subtitle2" sx={{ mb: 1 }}>
-            Conversation
-          </Typography>
-
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={exportSelection.chat}
-                onChange={e => {
-                  const checked = e.target.checked
-                  setExportSelection(sel => ({
-                    ...sel,
-                    chat: checked,
-                  }))
-                }}
-              />
-            }
-            label="Include AI responses"
-          />
-        </FormGroup>
-      </DialogContent>
-
-      <DialogActions>
-        <Button onClick={onClose} color="inherit">
-          Cancel
-        </Button>
-        <Button variant="contained" onClick={handleDownload}>
-          Download JSON
-        </Button>
-      </DialogActions>
-    </Dialog>
   )
 }

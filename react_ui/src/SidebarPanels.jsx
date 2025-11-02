@@ -7,8 +7,7 @@ import {
   AccordionDetails,
   Divider,
   Stack,
-  IconButton,
-  Tooltip,
+  IconButton
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import CloseIcon from "@mui/icons-material/Close";
@@ -24,7 +23,10 @@ const TITLE_MAP = {
   ports: "Nearby Ports",
 };
 
-export default function SidebarPanels({ grid, sections, onRequestClose }) {
+// NOTE: we added two new props:
+// - panelUpdates: { [panelKey]: true } for panels with "new" data
+// - onRequestClose: callback so the sidebar can tell App "close me"
+export default function SidebarPanels({ grid, sections, panelUpdates, onRequestClose }) {
   // Filter to sections that actually have real data
   const entries = Object.entries(sections || {}).filter(
     ([, val]) => val && val.data != null
@@ -34,9 +36,9 @@ export default function SidebarPanels({ grid, sections, onRequestClose }) {
     <Box
       sx={{
         width: "100%",
-        height: "100vh",
+        height: "calc(100vh - 32px)",
         position: "sticky",
-        top: 0,
+        top: 16,
         bgcolor: "background.paper",
         borderLeft: 1,
         borderColor: "divider",
@@ -46,7 +48,7 @@ export default function SidebarPanels({ grid, sections, onRequestClose }) {
         flexDirection: "column",
       }}
     >
-      {/* HEADER BAR */}
+      {/* Header */}
       <Box
         sx={(theme) => ({
           bgcolor: theme.palette.primary.main,
@@ -58,100 +60,61 @@ export default function SidebarPanels({ grid, sections, onRequestClose }) {
           justifyContent: "space-between",
         })}
       >
-        {/* Left side: title + grid chip */}
-        <Stack
-          direction="row"
-          spacing={1.5}
-          alignItems="center"
-          sx={{ minWidth: 0 }} // so chip doesn't blow up layout
-        >
-          <Typography
-            variant="subtitle1"
-            fontWeight={700}
-            noWrap
-            sx={{ lineHeight: 1.2 }}
-          >
-            DeepSight AI
-          </Typography>
-
+        {/* LEFT SIDE OF HEADER: title + grid chip */}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Typography variant="subtitle1" fontWeight={700}>DeepSight AI</Typography>
           <Chip
             size="small"
-            sx={{
-              bgcolor: "rgba(255,255,255,0.2)",
-              color: "inherit",
-              maxWidth: 160,
-              "& .MuiChip-label": {
-                px: 1,
-                whiteSpace: "nowrap",
-                textOverflow: "ellipsis",
-                overflow: "hidden",
-              },
-            }}
+            sx={{ bgcolor: "rgba(255,255,255,0.2)", color: "inherit" }}
             label={grid ? `Grid: ${grid}` : "—"}
           />
-        </Stack>
+        </Box>
 
-        {/* Right side: close / collapse / notifications trigger */}
-        <Tooltip title="Hide panels">
-          <IconButton
-            size="small"
-            onClick={onRequestClose}
-            sx={{
-              color: "inherit",
-              bgcolor: "rgba(255,255,255,0.18)",
-              "&:hover": {
-                bgcolor: "rgba(255,255,255,0.28)",
-              },
-              borderRadius: 2,
-              p: 0.5,
-            }}
-          >
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
+        {/* RIGHT SIDE OF HEADER: close button for the sidebar */}
+        <IconButton
+          size="small"
+          onClick={onRequestClose}
+          sx={{
+            color: "inherit",
+            ml: 1,
+            "&:hover": {
+              bgcolor: "rgba(255,255,255,0.15)"
+            }
+          }}
+          aria-label="Close sidebar"
+        >
+          <CloseIcon fontSize="small" />
+        </IconButton>
       </Box>
 
       <Divider />
 
-      {/* BODY */}
       <Box sx={{ p: 1.5, overflow: "auto", flex: 1 }}>
         {entries.length === 0 ? (
-          // If no data, don't render fake content. Just leave it empty.
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ fontStyle: "italic", px: 1, py: 2 }}
-          >
-            No panel data yet.
-          </Typography>
+          // Nothing to show yet → render nothing but the header (no demo text)
+          null
         ) : (
           entries.map(([key, val]) => (
             <Box key={key} sx={{ mb: 1 }}>
-              <Accordion
-                disableGutters
-                sx={{
-                  "&:before": { display: "none" },
-                  boxShadow: "none",
-                  borderRadius: 2,
-                  border: 1,
-                  borderColor: "divider",
-                  bgcolor: "background.default",
-                }}
-              >
-                <AccordionSummary
-                  expandIcon={<ExpandMoreIcon />}
-                  sx={{
-                    minHeight: 40,
-                    "& .MuiAccordionSummary-content": {
-                      my: 0.5,
-                    },
-                  }}
-                >
+              <Accordion disableGutters sx={{ "&:before": { display: "none" } }}>
+                <AccordionSummary expandIcon={<ExpandMoreIcon />}>
                   <Stack direction="row" spacing={1} alignItems="center">
-                    <Typography fontWeight={600} variant="body2">
+                    <Typography fontWeight={600}>
                       {TITLE_MAP[key] || key}
                     </Typography>
 
+                    {/* NEW: If this panel has unseen/just-updated data, show a tiny "Updated" chip */}
+                    {panelUpdates?.[key] && (
+                      <Chip
+                        size="small"
+                        color="secondary"
+                        variant="filled"
+                        label="Updated"
+                      />
+                    )}
+
+                    {/* If you still want a tiny status hint, keep this.
+                        Otherwise remove the Chip to be ultra-minimal. */}
                     {val.status && (
                       <Chip
                         size="small"
@@ -163,20 +126,15 @@ export default function SidebarPanels({ grid, sections, onRequestClose }) {
                             ? "error"
                             : "default"
                         }
-                        variant={
-                          val.status === "done" ? "filled" : "outlined"
-                        }
-                        sx={{ height: 20, fontSize: "0.7rem" }}
+                        variant={val.status === "done" ? "filled" : "outlined"}
                       />
                     )}
                   </Stack>
                 </AccordionSummary>
-
-                <AccordionDetails sx={{ pt: 0, pb: 1 }}>
+                <AccordionDetails>
                   {renderReal(val.data)}
                 </AccordionDetails>
               </Accordion>
-
               <Divider sx={{ my: 1 }} />
             </Box>
           ))
@@ -187,8 +145,8 @@ export default function SidebarPanels({ grid, sections, onRequestClose }) {
 }
 
 function renderReal(data) {
+  // Only real data:
   if (data == null) return null;
-
   if (typeof data === "string") {
     return (
       <Typography variant="body2" whiteSpace="pre-line">
@@ -196,19 +154,11 @@ function renderReal(data) {
       </Typography>
     );
   }
-
   return (
     <Typography
       variant="body2"
       component="pre"
-      sx={{
-        m: 0,
-        fontFamily: "monospace",
-        whiteSpace: "pre-wrap",
-        wordBreak: "break-word",
-        fontSize: "0.8rem",
-        lineHeight: 1.4,
-      }}
+      sx={{ m: 0, fontFamily: "monospace", whiteSpace: "pre-wrap" }}
     >
       {JSON.stringify(data, null, 2)}
     </Typography>
