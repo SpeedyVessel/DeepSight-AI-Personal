@@ -41,6 +41,7 @@ class BaseScraper(ABC):
         
         if  message:
             grid = message.get('grid')
+            self.set_grid(grid)
             self.curr_request = message.get('request_id')
             lat, lng = self.grid_to_latlng(grid)
             self.set_lat(lat)

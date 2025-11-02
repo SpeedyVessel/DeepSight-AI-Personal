@@ -87,7 +87,7 @@ class Meteo_api_weather(BaseScraper):
 		
 		self.publish_updated_hash()
 		self.save_hash_data()
-		
+
 		if self.is_new_hash():
 			data['url']=self.url
 			data['grid'] = self.grid
@@ -96,6 +96,7 @@ class Meteo_api_weather(BaseScraper):
 
 			request_id = self.curr_request
 			if request_id:
+				self.logger.info(f"++++++++++++++++++++++++++++Replying to request: \n{request_id}")
 				data['request_id'] = self.curr_request
 				
 			self.publisher.publish("newdata.weather", data)

@@ -246,6 +246,7 @@ def handle_ui_jobs(message_data):
     payload = message_data.get('payload', {})
     logger.info(payload)
     grid = payload.get('grid')
+    grid = grid.replace(' ', '')
     logger.info(grid)
     prompt = payload.get('query')
     logger.info(prompt)
@@ -256,18 +257,19 @@ def handle_ui_jobs(message_data):
         logger.error("Missing required fields: payload.grid")
         return
     
+     
     conn = get_db_connection()
     cur = conn.cursor()
 
     try:
-        location = insert_location(cur, grid)
+        location_id = insert_location(cur, grid)
         conn.commit()
 
-        cur.execute("SELECT COUNT(*) FROM weather_readings WHERE location_id = %s", (location,))
+        cur.execute("SELECT COUNT(*) FROM weather_readings WHERE location_id = %s", (location_id,))
         reading_count = cur.fetchone()[0]
 
         if reading_count > 0:
-            logger.info(f"Location found: location_id={location}")
+            logger.info(f"Location found: location_id={location_id}")
             handle_existing_location(grid, prompt, request_id)
         else:
             logger.info(f"No data for grid {grid}, sending to scraper")
@@ -291,13 +293,16 @@ def handle_weather_data(message_data):
         
         request_id = message_data.get('request_id')
         logger.info(f"This data was being waited on by request: {request_id}")
-        source_id = insert_data_source(cur, url)
-        location_id = insert_location(cur, grid)
+        
+        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
+        location_id = cur.fetchone()[0]
+
+        cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
+        source_id = cur.fetchone()[0]
         
         cur.execute("SELECT hash_id FROM source_hashes WHERE source_id = %s AND location_id = %s", (source_id, location_id))
         result = cur.fetchone()[0]
         o_result = get_hash_by_url_grid(cur, url, grid)
-
         logger.info(f"\nOur results from looking up by ids is: {result}\nOur results from looking up by values is: {o_result}")
 
         if result is None:
@@ -346,21 +351,32 @@ def handle_store_hash(message_data):
         grid = message_data.get('grid')
         
         logger.info(f"Storing hash for {url} @ ({grid}): {new_hash[:8]}...")
-        
+
         conn = get_db_connection()
         cur = conn.cursor()
+
+        cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
+        result = cur.fetchone()
         
         # Get or create source
-        source_id = insert_data_source(cur, url)
+        cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
+        result = cur.fetchone()
         
-        cur.execute("""
-            INSERT INTO locations (grid)
-            VALUES (%s)
-            ON CONFLICT (grid) DO UPDATE 
-            SET grid = EXCLUDED.grid
-            RETURNING location_id;
-        """, (grid,))
-        location_id = cur.fetchone()[0]
+        if result:
+            source_id = result[0]
+        else:
+            source_id = insert_data_source(cur, url)
+        
+        # Get location (UI must create it first)
+        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
+        location_result = cur.fetchone()
+        
+        if not location_result:
+            raise ValueError(f"Location {grid} not found - UI must create it first")
+        
+        location_id = location_result[0]
+        
+        location_id = location_result[0]
         
         # Upsert hash for this source+location
         cur.execute("""
