@@ -9,7 +9,6 @@ import logging, signal
 
 from typing import Optional
 from pydantic import BaseModel, Field
-from rmq_client import Rmq_Receiver, Rmq_Publisher
 
 # LangChain and Vector Store Imports
 from langchain_community.llms import Ollama
@@ -27,6 +26,7 @@ logging.basicConfig(
         logging.StreamHandler(),
     ]
 )
+from rmq_client import Rmq_Receiver, Rmq_Publisher
 #RMQ publisher setup
 exchange_name = "events"
 rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
@@ -188,15 +188,15 @@ def load_data_and_setup_vector_store(data_records: list) -> Milvus:
         )
         doc_id = str(uuid.uuid4())
         doc = Document(
-    # NOTE: page_content is still needed for chunking/display, but Milvus uses the metadata field for its schema.
-    page_content=content, 
-    metadata={    
-        
-        'date': date_str, 
-        'mgrs': mgrs_coord,
-        'source':f'weather_record_{index}'        
-    }
-)
+            # NOTE: page_content is still needed for chunking/display, but Milvus uses the metadata field for its schema.
+            page_content=content, 
+            metadata={    
+                
+                'date': date_str, 
+                'mgrs': mgrs_coord,
+                'source':f'weather_record_{index}'        
+            }
+        )
         documents.append(doc)
 
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
@@ -247,35 +247,15 @@ vector_store = None # Initialize as None, will be set by the indexing message
 def handle_indexing_request(message):
     """Callback function for incoming dataset/indexing messages."""
     global vector_store
-    
     try:
-        # Expecting the entire dataset as a list of dictionaries in the message body
-        print(f"\n--- Indexing Request Received: {len(message)} records ---")
-        if isinstance(message, dict) and "date" in message:
-            dates = message.get("date", [])
-            temps = message.get("temperature_2m", [])
-            precip = message.get("precipitation", [])
-            pressure = message.get("pressure_msl", [])
-            wind = message.get("wind_speed_10m", [])
-
-            data_records = []
-            for i in range(len(dates)):
-                record = {
-                    "DateFull": dates[i],
-                    "GridCoordinates": message.get("mgrs_grid", "UNKNOWN"),
-                    "temperature_2m": temps[i] if i < len(temps) else None,
-                    "precipitation": precip[i] if i < len(precip) else None,
-                    "pressure_msl": pressure[i] if i < len(pressure) else None,
-                    "wind_speed_10m": wind[i] if i < len(wind) else None,
-                }
-                data_records.append(record)
-        else:
-            data_records = message
+        data_records = json.dumps(message)
+        print(f"\n--- Indexing Request Received: {len(data_records)} records ---")
 
         # Build the new vector store and update the global reference
         new_vector_store = load_data_and_setup_vector_store(data_records)
+
         vector_store = new_vector_store
-        
+
         print("--- Indexing Complete. RAG Processor is ready for queries. ---")
         
     except json.JSONDecodeError:

@@ -2,7 +2,6 @@ from uuid import uuid4
 from threading import Thread
 import time, json, datetime as dt
 import pika, logging, os, signal, sys
-from rmq_client import Rmq_Publisher, Rmq_Receiver
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,13 +10,14 @@ from contextlib import asynccontextmanager
 
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
+    format='%(name)s - %(asctime)s - %(levelname)s - %(message)s',
     handlers=[
         logging.StreamHandler(),
     ]
 )
+from rmq_client import Rmq_Publisher, Rmq_Receiver
 
-logger = logging.getLogger()
+logger = logging.getLogger("Fast_API")
 #RMQ publisher setup
 exchange_name = "events"
 rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')

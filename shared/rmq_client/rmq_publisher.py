@@ -1,20 +1,13 @@
 import logging, pika, json, threading, pika
 from typing import Any
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.StreamHandler(),
-    ]
-)
-
 class Rmq_Publisher():
     def __init__(self, host, exchange_name: str = None, exchange_type: str = 'topic'):
         self.host = host
         self.exchange_name = exchange_name
         self.exchange_type = exchange_type
-        self.logger = logging.getLogger("Rmq_Publisher")
+        self.logger = logging.getLogger("RMQ_Publisher")
+        self.publish_lock = threading.Lock()
         self.connection = None
         self.channel = None
         self.connect()
@@ -48,32 +41,32 @@ class Rmq_Publisher():
     # Publish method to rmq_broker
     # Do not modify!
     def publish(self, routing_key: str, data: dict[str, Any]) -> bool:
-        try:
-            self.ensure_connection()
-            
-            # Serialize message
-            message_body = json.dumps(data)            
-
-            self.channel.basic_publish(
-                exchange=self.exchange_name,
-                routing_key=routing_key,
-                body=message_body,
-                properties=pika.BasicProperties(
-                    content_type='application.json',
-                    delivery_mode=2
-                )
-            )
-            self.logger.info(f"Published to '{routing_key}' on exchange '{self.exchange_name}'")
-            return True
-            
-        except TypeError as e:
-            self.logger.error(f"Failed to serialize message: {e}")
-            return False
-        except Exception as e:
-            self.logger.error(f"Failed to publish: {e}")
-            self.connection=None
-            return False
+        with self.publish_lock:
+            try:
+                self.ensure_connection()
+                
+                # Serialize message
+                message_body = json.dumps(data)            
     
+                self.channel.basic_publish(
+                    exchange=self.exchange_name,
+                    routing_key=routing_key,
+                    body=message_body,
+                    properties=pika.BasicProperties(
+                        content_type='application.json',
+                        delivery_mode=2
+                    )
+                )
+                self.logger.info(f"Published to '{routing_key}' on exchange '{self.exchange_name}'")
+                
+            except TypeError as e:
+                self.logger.error(f"Failed to serialize message: {e}")
+                return False
+            except Exception as e:
+                self.logger.error(f"Failed to publish: {e}")
+                self.connection=None
+                return False    
+        return True
     # Gracefully close the connection
     # Do not modify!
     def close(self):

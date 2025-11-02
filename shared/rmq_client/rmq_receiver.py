@@ -2,14 +2,6 @@ import logging, pika, json, threading, time
 from datetime import datetime
 from typing import Any
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.StreamHandler(),
-    ]
-)
-
 class Rmq_Receiver:
     def __init__(self, host, exchange: str, queue_bindings: dict[str, str], handlers: dict[str, Any]):
         self.host = host

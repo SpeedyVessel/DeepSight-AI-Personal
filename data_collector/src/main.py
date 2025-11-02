@@ -6,7 +6,7 @@ from .core.aviation_weather import Weather_data
 
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
+    format='%(name)s - %(asctime)s - %(levelname)s - %(message)s',
     handlers=[
         logging.FileHandler(Config.LOG_FILE),
         logging.StreamHandler(),
@@ -17,18 +17,20 @@ from rmq_client import Rmq_Receiver, Rmq_Publisher
 
 
 def main():
+    logger = logging.getLogger(f"Data_Collector.{__name__}")
     exchange_name = "events"
     rmq_host = Config.RMQ_HOST
 
     # this object will be passed into your code.  allowing you to call publisher.publish(<routing_key>, dict[str, any]) 
     # that's it for the publisher!
-    publisher = Rmq_Publisher(rmq_host, exchange_name)
+    weather_publisher = Rmq_Publisher(rmq_host, exchange_name)
+    wave_publisher = Rmq_Publisher(rmq_host, exchange_name)
 
     # Dictionaries of routing keys : handlers
     # Routing keys are messages you would like to receive.
     # handlers are any callable code (can be object, method, lambda etc)
-    weather_scraper = Meteo_api_weather(publisher)
-    wave_scraper = Meteo_api_wave(publisher)
+    weather_scraper = Meteo_api_weather(weather_publisher)
+    wave_scraper = Meteo_api_wave(wave_publisher)
     scrapers = {
         "scrape.weather": weather_scraper,
         "scrape.wave": wave_scraper,
@@ -55,11 +57,11 @@ def main():
 
     for scraper in scrapers.values():
         scraper.start()
-    print("All services running. Press CTRL+C to stop.")
+    logger.info("All services running. Press CTRL+C to stop.")
 
     def shut_down(sig, frame):
-         logging.info(f"Shutting down")
-         publisher.close()
+         logger.info(f"Shutting down...")
+         weather_publisher.close()
          sys.exit(0)
 
     signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
