@@ -17,7 +17,6 @@ logging.basicConfig(
 )
 from rmq_client import Rmq_Publisher, Rmq_Receiver
 
-<<<<<<< HEAD
 logger = logging.getLogger()
 
 # ------------------------------------------------ Global Variables ---------------------------------------------------------- #
@@ -27,9 +26,6 @@ UI_JOBS_QUEUE = "ui_jobs"
 UI_RESULTS_QUEUE =  "ui_results"
 GRID_SECTIONS_QUEUE = "grid_sections"
 OUTSTANDING_REQUESTS = {}
-=======
-logger = logging.getLogger("Data_Processor")
->>>>>>> a65303f4b1a466df7c27ad3ef41a5b404a9b50f5
 
 # ------------------------------------------------- DB Connection ------------------------------------------------------------ #
 def get_db_connection():
@@ -252,7 +248,6 @@ def read_piracy_data(cur) -> list:
 # ------------------------------------------------- Handlers for RMQ ---------------------------------------- #
 
 def handle_ui_jobs(message_data):
-<<<<<<< HEAD
     message_data = parse_message_to_dict(message_data)
     logger.info(f"Received UI request for grid: {message_data['payload']['grid']}")
 
@@ -299,23 +294,6 @@ def handle_ui_jobs(message_data):
         logger.info(f"No data for grid {mgrs_grid}, triggering scraper")
         conn.close()
         trigger_scraper_for_location(mgrs_grid, job_id)
-=======
-    payload = message_data.get('payload', {})
-    logger.info(payload)
-    grid = payload.get('grid')
-    logger.info(grid)
-    prompt = payload.get('query')
-    logger.info(prompt)
-    request_id = message_data.get('request_id')
-    logger.info(request_id)
-
-    if not grid:
-        logger.error("Missing required fields: payload.grid")
-        return
-    
-    conn = get_db_connection()
-    cur = conn.cursor()
->>>>>>> a65303f4b1a466df7c27ad3ef41a5b404a9b50f5
 
     try:
         cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
@@ -450,7 +428,6 @@ def handle_weather_data(message_data):
 
 def check_pending_requests(request_id):
     """Check if any pending UI requests can now be fulfilled"""
-<<<<<<< HEAD
     if not lat or not lon:
         return
     
@@ -481,8 +458,6 @@ def check_pending_requests(request_id):
             
             # Remove from pending
             del pending_requests[request_id]
-=======
->>>>>>> a65303f4b1a466df7c27ad3ef41a5b404a9b50f5
 
     request = pending_requests.get(request_id)
     if request:

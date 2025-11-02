@@ -24,7 +24,7 @@ services:
     environment:
       - WEB_SCRAPER_DELAY_MIN=2  # Faster for dev
       - WEB_SCRAPER_DELAY_MAX=5
-      - SCRAPE_INTERVAL_SECONDS=180  # 1 minute between cycles for testing
+      - SCRAPE_INTERVAL_SECONDS=10  # 1 minute between cycles for testing
       - RMQ_HOST=rmq_broker
       - RMQ_PORT=5672
       - RMQ_USER=${RABBITMQ_USER:-guest}
@@ -32,6 +32,9 @@ services:
     volumes:
       - ./data_collector/dev_output/webscraper_data:/app/webdata
       - ./data_collector/dev_output/webscraper_logs:/app/logs
+    depends_on:
+      rmq_broker:
+        condition: service_healthy
     develop:
       watch:
         - action: sync+restart
