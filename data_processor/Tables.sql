@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS cyclone_fix (
 CREATE TABLE IF NOT EXISTS weather_readings (
     reading_id SERIAL PRIMARY KEY,
     hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
+    source_id INT REFERENCES sources(source_id) ON DELETE CASCADE,
     location_id INT REFERENCES locations(location_id) ON DELETE CASCADE,
     reading_time TIMESTAMP,
     temperature_2m DECIMAL(5,2),

@@ -83,10 +83,12 @@ class Meteo_api_wave(BaseScraper):
         
         if self.is_new_hash():
             data['url']=self.url
-            data['latitude'] = self.get_lat()
-            data['longitude'] = self.get_lon()
-            data['mgrs'] = self.mgrs
+            data['grid'] = self.grid
             data['timestamp'] =  datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+
+            request_id = self.curr_request
+            if request_id:
+                data['request_id'] = self.curr_request
 
             self.publisher.publish("newdata.wave", data)
             self.save_scraped_data(data, "meteo_wave_data")

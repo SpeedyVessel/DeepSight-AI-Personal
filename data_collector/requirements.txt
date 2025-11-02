@@ -10,3 +10,5 @@ requests-cache
 retry-requests 
 numpy 
 pandas
+mgrs
+packaging

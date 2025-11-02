@@ -87,14 +87,16 @@ class Meteo_api_weather(BaseScraper):
 		
 		if self.is_new_hash():
 			data['url']=self.url
-			data['latitude'] = self.get_lat()
-			data['longitude'] = self.get_lon()
-			data['mgrs'] = self.mgrs
+			data['grid'] = self.grid
 			data['timestamp'] =  datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
 			data['date'] = self.date_range.strftime('%Y-%m-%dT%H:%M:%SZ').tolist()
-			
-			self.save_scraped_data(data, "meteo_weather_data")
+
+			request_id = self.curr_request
+			if request_id:
+				data['request_id'] = self.curr_request
+				
 			self.publisher.publish("newdata.weather", data)
+			self.save_scraped_data(data, "meteo_weather_data")
 		
 		self.publish_updated_hash()
 		self.save_hash_data()

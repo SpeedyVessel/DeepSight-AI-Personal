@@ -1,4 +1,4 @@
-import logging, json, time, random, requests, pika, sys, os, threading, queue
+import logging, json, time, random, requests, pika, sys, os, threading, queue, mgrs
 from pathlib import Path
 from datetime import datetime, timezone
 from src.config import Config
@@ -14,11 +14,12 @@ class BaseScraper(ABC):
         self.new_hash = None
         self.stored_hash = None
         self.lat = "45.000"
-        self.lon = "-125.000"
-        self.mgrs = None
+        self.lng = "-125.000"
+        self.grid = None
         self.request_queue = queue.Queue()
         self.response_key = f"scraper.hash.{id(self)}"
         self.logger = logging.getLogger(f"Data_Collector.{self.__class__.__name__}")
+        self.curr_request = None
         
 
     @abstractmethod
@@ -35,19 +36,25 @@ class BaseScraper(ABC):
         # use Config value if no parameter is passed in.
         if self.max_retries is None:
             self.max_retries = Config.MAX_RETRIES
-        location = []
+        
+        self.publish_hash_request()
+        
         if  message:
-            location = message.get("location")
-            self.set_lat(location.get("lat"))
-            self.set_lon(location.get("lng"))
+            grid = message.get('grid')
+            self.request_id = message.get('request_id')
+            lat, lng = self.grid_to_latlng(grid)
+            self.set_lat(lat)
+            self.set_lng(lng)
 
             s_hashes = message.get("stored_hashes")
             if s_hashes:
                 self.set_stored_hashes(message.get("stored_hashes"))
-            else:
-                self.publish_hash_request()
+                
 
         site_data = None
+        if self.grid is None:
+            grid = self.latlng_to_mgrs(self.lat, self.lng, 4)
+            self.set_grid(grid)
 
         for attempt in range(self.max_retries):
             try:
@@ -81,6 +88,7 @@ class BaseScraper(ABC):
             return True
         new = self.get_new_hash()
         old = self.get_stored_hash()
+        self.logger.info(f'\nNew hash: {self.new_hash}\nOld hash: {self.stored_hash}')
         is_new = new != old
         self.logger.info(f"This is a new hash:\n{is_new}")
         return is_new
@@ -104,7 +112,7 @@ class BaseScraper(ABC):
     def get_new_hash(self) -> str:
         return self.new_hash
     
-    def set_new_hash(self, n_hash: str):        
+    def set_new_hash(self, n_hash: str):
         self.new_hash = self.validate_hash(n_hash)
 
     def get_stored_hash(self) -> str:
@@ -112,6 +120,12 @@ class BaseScraper(ABC):
     
     def set_stored_hashes(self, s_hash):
         self.stored_hash = self.validate_hash(s_hash)
+
+    def get_grid(self):
+        return self.grid
+    
+    def set_grid(self, grid):
+        self.grid = grid
     
     def get_lat(self):
         return self.lat
@@ -126,16 +140,16 @@ class BaseScraper(ABC):
         self.lat = lat_val
     
     def get_lon(self):
-        return self.lon
+        return self.lng
     
-    def set_lon(self, lon: str):
+    def set_lng(self, lng: str):
         try:
-            lon_val = float(lon)
+            lon_val = float(lng)
         except ValueError:
-            raise ValueError(f"Longitude must be float. Got {lon}")
+            raise ValueError(f"Longitude must be float. Got {lng}")
         if not -180 <= lon_val <= 180:
-            raise ValueError(f"Longitude must be between -180 and 180. got {lon}")
-        self.lon = lon   
+            raise ValueError(f"Longitude must be between -180 and 180. got {lng}")
+        self.lng = lng
     
     # RMQ producers   
     def publish_site_data(self, site_data: dict[str, Any]):
@@ -144,27 +158,26 @@ class BaseScraper(ABC):
     def publish_updated_hash(self):
         message = {
             'url': self.url,
-            'latitude': self.get_lat(),
-            'longitude': self.get_lon(),
             'hash': self.get_new_hash(),
+            'grid': self.grid,
             'reply_to': self.response_key
         }
         self.publisher.publish("hash.store", message)
 
 
     def publish_hash_request(self):
+        self.logger.info(f"Grid is: {self.grid} and is type: {type(self.grid)}")
         message = {
             'url': self.url,
-            'latitude': self.get_lat(),
-            'longitude': self.get_lon(),
+            'grid': self.grid,
             'reply_to': self.response_key
         }
         self.publisher.publish('hash.request', message)
 
     def handle_hash_response(self, message):
-        self.logger.info(f" [x] Received hash request from Webscraper: \n Message type: {type(message)}")
+        self.logger.info(f" [x] Received hashes from data_processor: \n Message type: {type(message)}")
         hash_value = message.get('hash')  # Could be None if not found
-        self.logger.debug(f"Received stored hash - hash is type: {type(hash_value)}")
+        self.logger.info(f"Received stored hash - hash is type: {type(hash_value)}")
         if hash_value:
             self.stored_hash = self.validate_hash(hash_value)
         else:
@@ -188,7 +201,6 @@ class BaseScraper(ABC):
 
             try:
                 message = self.request_queue.get(timeout=max(0, time_until_next))
-                self.mgrs = message.get('mgrs')
                 self.scrape(message)
             except queue.Empty:
                 try:
@@ -201,7 +213,7 @@ class BaseScraper(ABC):
                 self.scrape(None)
                 last_scheduled = time.time()
     
-    def latlon_to_mgrs(latitude: float, longitude: float, precision: int = 4) -> str:
+    def latlng_to_mgrs(self, latitude: float, longitude: float, precision: int = 4) -> str:
         """
         Convert latitude/longitude to MGRS grid reference.
         
@@ -220,11 +232,11 @@ class BaseScraper(ABC):
         """
         converter = mgrs.MGRS()
         mgrs_string = converter.toMGRS(latitude, longitude, MGRSPrecision=precision)
-        logger.info(f"latlon_to_mgrs is returning type: {type(mgrs_string)}")
+        self.logger.info(f"latlon_to_mgrs is returning type: {type(mgrs_string)}")
     
         return mgrs_string
 
-    def mgrs_to_latlon(mgrs_string: str) -> tuple[float, float]:
+    def grid_to_latlng(self, mgrs_string: str) -> tuple[float, float]:
         """
         Convert MGRS grid reference to latitude/longitude.
 
@@ -241,7 +253,7 @@ class BaseScraper(ABC):
         try:
             # Remove ALL whitespace (including non-breaking spaces, tabs, etc)
             mgrs_clean = ''.join(mgrs_string.split()).upper()
-            logger.info(f"MGRS cleaned: '{mgrs_string}' -> '{mgrs_clean}'")
+            self.logger.info(f"MGRS cleaned: '{mgrs_string}' -> '{mgrs_clean}'")
 
             # Validate basic MGRS format (should be alphanumeric)
             if not mgrs_clean.isalnum():
@@ -254,11 +266,11 @@ class BaseScraper(ABC):
             converter = mgrs.MGRS()
             lat, lon = converter.toLatLon(mgrs_clean.encode())
 
-            logger.info(f"Converted {mgrs_clean} to ({lat}, {lon})")
+            self.logger.info(f"Converted {mgrs_clean} to ({lat}, {lon})")
             return lat, lon
 
         except Exception as e:
-            logger.error(f"Failed to convert MGRS '{mgrs_string}' to lat/lon: {e}")
+            self.logger.error(f"Failed to convert MGRS '{mgrs_string}' to lat/lon: {e}")
             raise ValueError(f"Invalid MGRS coordinate: {mgrs_string}") from e
 
     #TODO: remove these 2 save methods, only for dev printout

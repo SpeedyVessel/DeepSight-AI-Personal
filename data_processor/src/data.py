@@ -58,58 +58,56 @@ for attempt in range(max_retries):
 # ------------------------------------------------- DB CRUD Helper Methods ------------------------------------------ #
 def insert_data_source(cur, url):
     """Insert a new source or get existing one"""
-    cur.execute(
-        '''INSERT INTO sources (url)
+    cur.execute('''
+        INSERT INTO sources (url)
         VALUES (%s)
-        ON CONFLICT (url) DO UPDATE SET URL = EXLUDED.URL
-        RETURNING source_id
+        ON CONFLICT (url) DO UPDATE SET URL = EXCLUDED.URL
+        RETURNING source_id;
         ''', (url,))
     return cur.fetchone()[0]
 
 def insert_location(cur, grid):
     """Insert a new location or get an existing one"""
-    cur.execute(
-        '''INSERT INT0 locations (grid)
+    cur.execute('''
+        INSERT INTO locations (grid)
         VALUES (%s)
-        ON CONFLICT (grid)
-        DO UPDATE SET grid = EXCLUDED.grid
-        RETURNING location_id
-        ''', (grid))
+        ON CONFLICT (grid) DO UPDATE SET grid = EXCLUDED.grid
+        RETURNING location_id;
+        ''', (grid,))
     return cur.fetchone()[0]
 
 def insert_or_updated_hash(cur, source_id, location_id, new_hash):
     """Insert or update hash for a source+location combination"""
-    cur.execute(
-        '''INSERT INTO source_hashes (source_id, location_id, current_hash, last_updated)
-        VALUES (%s, %s, %s, NONW())
-        ON CONFLICT (source_id, location_id)
-        DO UPDATE SET current_hash = EXCLUDED.current_hash, last_updated = NOW()
-        RETURNING hash_id
+    cur.execute('''
+        INSERT INTO source_hashes (source_id, location_id, current_hash, last_updated)
+        VALUES (%s, %s, %s, NOW())
+        ON CONFLICT (source_id, location_id) DO UPDATE SET current_hash = EXCLUDED.current_hash, last_updated = NOW()
+        RETURNING hash_id;
         ''', (source_id, location_id, new_hash))
     return cur.fetchone()[0]
 
 def get_hash_by_url_grid(cur, url, grid):
     """Retrieve existing hash for a source+grid"""
-    cur.execute(
-        '''SELECT sh.current_hash, sh.hash_id
+    cur.execute('''
+        SELECT sh.current_hash, sh.hash_id
         FROM source_hashes sh
         JOIN sources s ON sh.source_id = s.source_id
         JOIN locations l on sh.location_id = l.location_id
-        where s.url = %s AND l.grid = %s
+        where s.url = %s AND l.grid = %s;
         ''', (url, grid))
     result = cur.fetchone()
     return result if result else (None, None)
     
-def insert_cyclone_data(cur, hash_id, new_data, mgrs_grid):
+def insert_cyclone_data(cur, hash_id, new_data, grid):
     try:
         if new_data:
             print("Inserting cyclone data...")
             cur.execute("""
                 INSERT INTO cyclone_fix
-                (hash_id, system_name, fix_time, mgrs_grid, dvorak_t_number, imagery_source, raw_json_data)
+                (hash_id, system_name, fix_time, grid, dvorak_t_number, imagery_source, raw_json_data)
                 VALUES (%s, %s, %s, %s, %s, %s, %s); """,
                 (
-                    hash_id, new_data.get('system'), new_data.get('fix_time'), mgrs_grid,
+                    hash_id, new_data.get('system'), new_data.get('fix_time'), grid,
                     new_data.get('dvorak'), new_data.get('source'), json.dumps(new_data, default=str)
                 ))
             print(f"Cyclone data stored for system: {new_data.get('system')}")
@@ -166,7 +164,7 @@ def insert_weather_data(cur, source_id, location_id, message_data):
                     wind_direction_10m, wind_direction_80m, wind_direction_120m, wind_direction_180m,
                     wind_gusts_10m, raw_json_data
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT DO NOTHING
+                ON CONFLICT DO NOTHING;
             """, (
                 source_id,
                 location_id,
@@ -202,7 +200,7 @@ def read_cyclone_data(cur) -> list:
     try:
         # Cyclone data
         cur.execute("""
-            SELECT s.source_url, cf.system_name, cf.fix_time, l.mgrs_grid
+            SELECT s.url, cf.system_name, cf.fix_time, l.grid
             FROM cyclone_fix cf
             JOIN sources s ON cf.source_id = s.source_id
             JOIN locations l ON cf.location_id = l.location_id
@@ -218,7 +216,7 @@ def read_weather_data(cur) -> list:
     try:
         # Weather data
         cur.execute("""
-            SELECT s.source_url, l.mgrs_grid, wr.reading_time, 
+            SELECT s.url, l.grid, wr.reading_time, 
                 wr.temperature_2m, wr.pressure_msl, wr.wind_speed_10m
             FROM weather_readings wr
             JOIN sources s ON wr.source_id = s.source_id
@@ -243,9 +241,13 @@ def read_piracy_data(cur) -> list:
 
 def handle_ui_jobs(message_data):
     payload = message_data.get('payload', {})
+    logger.info(payload)
     grid = payload.get('grid')
+    logger.info(grid)
     prompt = payload.get('query')
+    logger.info(prompt)
     request_id = message_data.get('request_id')
+    logger.info(request_id)
 
     if not grid:
         logger.error("Missing required fields: payload.grid")
@@ -255,22 +257,26 @@ def handle_ui_jobs(message_data):
     cur = conn.cursor()
 
     try:
-        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid))
+        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
         location = cur.fetchone()
+
+        if location:
+            location_id = location[0]
+            logger.info(f"Location found: location_id={location_id}")
+            handle_existing_location(grid, prompt, request_id)
+        else:
+            insert_location(cur, grid)
+            conn.commit()
+            logger.info(f"No data for grid {grid}, sending to scraper")
+            handle_new_location(grid, prompt, request_id)
     except Exception as e:
-        logger.error(f'Database query failed: {e}')
+        logger.error(f'Database query failed: {e.__traceback__}')
         send_error_response('Database error', request_id)
         return
     finally:
         conn.close()
 
-    if location:
-        location_id = location[0]
-        logger.info(f"Location found: location_id={location_id}")
-        handle_existing_location(grid, prompt, request_id)
-    else:
-        logger.info(f"No data for grid {grid}, sending to scraper")
-        handle_new_location(grid, prompt, request_id)
+    
 
 def handle_existing_location(grid, prompt, request_id):
     conn = get_db_connection()
@@ -295,6 +301,7 @@ def handle_existing_location(grid, prompt, request_id):
 def publish_rag_request(grid, prompt, request_id, data):
     """Publish request to RAG system"""
     #TODO maybe build data set for RAG, include it in rag_request
+    logger.info("++++++++++++++++++++++++++++++++++++++++++++++")
     rag_request = {
         'grid': grid,
         'query': prompt,
@@ -347,7 +354,7 @@ def send_error_response(message, request_id):
     except Exception as e:
         logger.error(f"Failed to send error response {e}")
 
-def handle_weather_data_v2(message_data):
+def handle_weather_data(message_data):
     logger.info(f" [x] Receiving weather data")
 
     try:
@@ -400,74 +407,6 @@ def check_pending_requests(request_id):
             publish_rag_request(grid, prompt, request_id, data)
             del pending_requests[request_id]
 
-
-def handle_weather_data(message_data):
-    logger.info(f" [x] Receiving web_data")
-    #print(message_data)
-    print(type(message_data))
-    message_data = parse_message_to_dict(message_data)
-    print("Parsed message data:", type(message_data))
-    try:
-        # Connect to database
-        conn = get_db_connection()
-        cur = conn.cursor()
-        
-        url = message_data.get('url', 'unknown_source')
-        print(url)
-        #new_hash = message_data.get('new_hash', str(hash(url)))
-        #print(new_hash)
-        raw_hash = message_data.get('new_hash', str(hash(url)))
-
-        # If the hash is a dictionary like {'url': 'hash_value'}, extract the value
-        if isinstance(raw_hash, dict):
-            new_hash = list(raw_hash.values())[0]  # Take the first (and only) value
-        else:
-            new_hash = raw_hash
-        print(" Final new_hash value:", new_hash)
-
-
-        scraped_timestamp = message_data.get('scraped_timestamp', datetime.utcnow().strftime('%Y%m%d_%H%M%S'))
-        print(scraped_timestamp)
-
-        # Create/get source
-        source_id = insert_data_source(cur, url)
-        latest_hash = get_latest_hash_for_source(cur, source_id)
-
-        if latest_hash == new_hash:
-            print(" Hash unchanged. Skipping insert.")
-            conn.close()
-            return
-        # Attach metadata so store_data() can use it
-        message_data['metadata'] = {
-            'source_id': source_id,
-            'new_hash': new_hash,
-            'scraped_timestamp': scraped_timestamp
-        }
-        scraped_at = datetime.strptime(scraped_timestamp, '%Y%m%d_%H%M%S')
-        print("Inserting into source_hashes ->", type(new_hash), new_hash)
-        cur.execute(
-            "INSERT INTO source_hashes (source_id, content_hash, scraped_at) VALUES (%s, %s, %s) RETURNING hash_id;",
-            (source_id, new_hash, scraped_at)
-        )
-        hash_id = cur.fetchone()[0]
-        # Convert coordinates and store into DB
-        mgrs_converter = mgrs.MGRS()
-        lat, lon, mgrs_grid = process_mgrs_coordinates(message_data, mgrs_converter)
-        insert_cyclone_data(cur, hash_id, message_data, lat, lon, mgrs_grid)
-        insert_weather_data(cur, hash_id, message_data, lat, lon, mgrs_grid)
-        # Commit and close
-        conn.commit()
-        print(f" Web data stored successfully.\n")
-        # Show current database contents
-        query_display_data(cur)
-    except Exception as e:
-        print(f"  - ERROR while processing weather_data: {e}")
-        if 'conn' in locals() and conn:
-            conn.rollback()
-    finally:
-        if 'conn' in locals() and conn:
-            conn.close()
-
 def handle_wave_data(response):
     #TODO parse and store wave data message
     pass
@@ -478,19 +417,10 @@ def handle_store_hash(message_data):
         
         # Extract required fields
         url = message_data.get('url')
-        lat = message_data.get('latitude')
-        lon = message_data.get('longitude')
         new_hash = message_data.get('hash')
+        grid = message_data.get('grid')
         
-        # Validate
-        if not url:
-            raise ValueError(f"Missing 'url' in message")
-        if lat is None or lon is None:
-            raise ValueError(f"Missing latitude/longitude in message")
-        if not new_hash:
-            raise ValueError(f"Missing 'hash' in message")
-        
-        logger.info(f"Storing hash for {url} @ ({lat}, {lon}): {new_hash[:8]}...")
+        logger.info(f"Storing hash for {url} @ ({grid}): {new_hash[:8]}...")
         
         conn = get_db_connection()
         cur = conn.cursor()
@@ -498,20 +428,13 @@ def handle_store_hash(message_data):
         # Get or create source
         source_id = insert_data_source(cur, url)
         
-        # Convert to MGRS and get/create location
-        mgrs_grid = latlon_to_mgrs(lat, lon)
-        logger.info(f'Scrapers lat/lon converted to: {mgrs_grid}')
-        reverse_conversion = mgrs_to_latlon(mgrs_grid)
-        logger.info(f'Converting mgrs back to lat/lon: {reverse_conversion}')
-        logger.info(f'Original latitude and longitude: \nlat: {lat}\nlon: {lon}')
-        logger.info(f'Converted latitude and longitude: \nlat: {reverse_conversion[0]}\nlon: {reverse_conversion[1]}')
         cur.execute("""
-            INSERT INTO locations (latitude, longitude, mgrs_grid)
-            VALUES (%s, %s, %s)
-            ON CONFLICT (latitude, longitude) DO UPDATE 
-            SET mgrs_grid = EXCLUDED.mgrs_grid
-            RETURNING location_id
-        """, (lat, lon, mgrs_grid))
+            INSERT INTO locations (grid)
+            VALUES (%s)
+            ON CONFLICT (grid) DO UPDATE 
+            SET grid = EXCLUDED.grid
+            RETURNING location_id;
+        """, (grid,))
         location_id = cur.fetchone()[0]
         
         # Upsert hash for this source+location
@@ -521,7 +444,7 @@ def handle_store_hash(message_data):
             ON CONFLICT (source_id, location_id) DO UPDATE
             SET current_hash = EXCLUDED.current_hash,
                 last_updated = NOW()
-            RETURNING hash_id
+            RETURNING hash_id;
         """, (source_id, location_id, new_hash))
         
         hash_id = cur.fetchone()[0]
@@ -549,8 +472,7 @@ def handle_get_hash(message_data):
         cur = conn.cursor()
         
         url = message_data.get('url')
-        lat = message_data.get('latitude')
-        lon = message_data.get('longitude')
+        grid = message_data.get('grid')
         reply_to = message_data.get('reply_to')
         
         # Look up source and location
@@ -559,10 +481,9 @@ def handle_get_hash(message_data):
             FROM source_hashes sh
             JOIN sources s ON sh.source_id = s.source_id
             JOIN locations l ON sh.location_id = l.location_id
-            WHERE s.source_url = %s 
-              AND l.latitude = %s 
-              AND l.longitude = %s
-        """, (url, lat, lon))
+            WHERE s.url = %s 
+            AND l.grid = %s;
+        """, (url, grid))
         
         result = cur.fetchone()
 
@@ -570,22 +491,20 @@ def handle_get_hash(message_data):
             stored_hash, last_updated = result
             response = {
                 'url': url,
-                'latitude': lat,
-                'longitude': lon,
+                'grid': grid,
                 'hash': stored_hash,
                 'last_updated': last_updated.isoformat(),
                 'found': True
             }
-            logger.info(f"Hash retrieved: {url} @ ({lat}, {lon}) -> {stored_hash[:8]}...")
+            logger.info(f"Hash retrieved: {url} @ ({grid}) -> {stored_hash[:8]}...")
         else:
             response = {
                 'url': url,
-                'latitude': lat,
-                'longitude': lon,
+                'grid': grid,
                 'hash': None,
                 'found': False
             }
-            logger.info(f"No hash found for: {url} @ ({lat}, {lon})")
+            logger.info(f"No hash found for: {url} @ ({grid})")
         
         # Publish response back to webscraper
         publisher.publish(reply_to, data=response)        
@@ -599,7 +518,6 @@ def handle_get_hash(message_data):
             conn.close()
 
 def handle_rag_response(response):
-    response = parse_message_to_dict(response)
     logger.info(f" [x] Received response from LLM: \n Message type: {type(response)}")
     try:
         mgrs_filter = response.get('mgrs_filter', '')
@@ -609,7 +527,7 @@ def handle_rag_response(response):
         cur = conn.cursor()
         # Insert directly into llm_responses table
         cur.execute("""
-            INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
+            INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer);
             VALUES (%s, %s, %s);
         """, (mgrs_filter, user_prompt, llm_answer))
         conn.commit()
@@ -634,8 +552,7 @@ def build_rag_dataset(cur, grid):
         wr.wind_direction_120m, wr.wind_direction_180m, wr.wind_gusts_10m, l.grid, s.url
         FROM weather_readings wr
         JOIN locations l ON wr.location_id = l.location_id
-        JOIN source_hashes sh ON wr.hash_id = sh.hash_id
-        JOIN sources ON sh.source_id = s.source_id
+        JOIN sources ON wr.source_id = s.source_id
         WHERE wr.grid LIKE %s;
         """,
         (grid,)
@@ -644,9 +561,9 @@ def build_rag_dataset(cur, grid):
 
     #cur.execute(
     #    """
-    #    SELECT cf.system_name, cf.mgrs_grid
+    #    SELECT cf.system_name, cf.grid
     #    FROM cyclone_fix cf
-    #    WHERE cf.mgrs_grid LIKE %s;
+    #    WHERE cf.grid LIKE %s;
     #    """,
     #    (grid,)
     #)
@@ -687,7 +604,7 @@ def main():
     handlers = {
         "user.input": handle_ui_jobs,
         "rag.response": handle_rag_response,
-        "newdata.weather": handle_weather_data_v2,
+        "newdata.weather": handle_weather_data,
         "newdata.wave": handle_wave_data,
         "hash.store": handle_store_hash,
         "hash.request": handle_get_hash
@@ -722,5 +639,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    # mgrs_coordinates = ""
-    # ui_consumer(mgrs_coordinates)
