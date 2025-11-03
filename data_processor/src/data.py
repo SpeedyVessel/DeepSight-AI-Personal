@@ -308,6 +308,8 @@ def handle_weather_data(message_data):
         if result is None:
             logger.warning(f"Hash not found yet for {url} @ {grid} - hash handler may not have run yet")
             # Republish message to queue to retry later
+            publisher.ensure_connection()
+            time.sleep(3)
             publisher.publish("newdata.weather", message_data)
             return
 
@@ -354,9 +356,6 @@ def handle_store_hash(message_data):
 
         conn = get_db_connection()
         cur = conn.cursor()
-
-        cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
-        result = cur.fetchone()
         
         # Get or create source
         cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
@@ -371,12 +370,12 @@ def handle_store_hash(message_data):
         cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
         location_result = cur.fetchone()
         
-        if not location_result:
-            raise ValueError(f"Location {grid} not found - UI must create it first")
+        if location_result:
+            location_id = location_result[0]
+        else:
+            location_id = insert_location(grid)
         
-        location_id = location_result[0]
-        
-        location_id = location_result[0]
+        conn.commit()
         
         # Upsert hash for this source+location
         cur.execute("""
@@ -447,7 +446,12 @@ def handle_get_hash(message_data):
             logger.info(f"No hash found for: {url} @ ({grid})")
         
         # Publish response back to webscraper
-        publisher.publish(reply_to, data=response)        
+        try:
+            publisher.publish(reply_to, data=response)        
+        except:
+            publisher.ensure_connection()
+            time.sleep(3)
+            publisher.publish(reply_to, data=response)
         return response
         
     except Exception as e:
@@ -509,6 +513,8 @@ def handle_new_location(grid, prompt, request_id):
         "request_id": request_id
     }
     try:
+        publisher.ensure_connection()
+        time.sleep(3)
         publisher.publish("scrape.weather", scrape_request)
         # publisher.publish("scrape.wave", scrape_request)
         #TODO need a way to verify all scrapers have returned for store/check pending UI requests
