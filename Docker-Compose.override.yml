@@ -32,6 +32,9 @@ services:
     volumes:
       - ./data_collector/dev_output/webscraper_data:/app/webdata
       - ./data_collector/dev_output/webscraper_logs:/app/logs
+    depends_on:
+      rmq_broker:
+        condition: service_healthy
     develop:
       watch:
         - action: sync+restart
