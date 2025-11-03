@@ -60,13 +60,13 @@ def on_result(msg):
             "status": status,
             "summary": summary,
             "sections": sections or None,
-            "updated_at": msg.get("updated_at") or dt.datetime.utcnow().isoformat() + "Z",
+            "updated_at": msg.get("timestamp") or dt.datetime.utcnow().isoformat() + "Z",
         }
     if grid and sections:
         GRID_SECTIONS[grid] = {
             "grid": grid,
             "sections": sections,
-            "updated_at": msg.get("updated_at") or dt.datetime.utcnow().isoformat() + "Z",
+            "updated_at": msg.get("timestamp") or dt.datetime.utcnow().isoformat() + "Z",
         }
                     
 def on_sections(msg):
@@ -76,7 +76,7 @@ def on_sections(msg):
         GRID_SECTIONS[grid] = {
             "grid": grid,
             "sections": sections,
-            "updated_at": msg.get("updated_at") or dt.datetime.utcnow().isoformat() + "Z",
+            "updated_at": msg.get("timestamp") or dt.datetime.utcnow().isoformat() + "Z",
         }
 
 # -------------------- RabbitMQ config --------------------

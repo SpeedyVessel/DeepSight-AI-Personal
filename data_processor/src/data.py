@@ -459,10 +459,12 @@ def handle_get_hash(message_data):
 
 def handle_rag_response(response):
     logger.info(f" [x] Received response from LLM: \n Message type: {type(response)}")
+    # TODO update rag_response table to hold a request id
     try:
-        mgrs_filter = response.get('mgrs_filter', '')
+        mgrs_filter = response.get('grid', '')
         user_prompt = response.get('original_prompt', '')
-        llm_answer = response.get('llm_answer', '')
+        llm_answer = response.get('summary', '')
+        logger.info(f"++++++++++++grid+++++++++++++++\n{mgrs_filter}")
         logger.info(f"++++++++++++user_prompt+++++++++++++++\n{user_prompt}")
         logger.info(f"++++++++++++rag_response+++++++++++++++\n{llm_answer}")
         conn = get_db_connection()

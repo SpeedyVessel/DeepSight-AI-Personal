@@ -260,16 +260,13 @@ def process_rag_query(message):
         return
         
     try:
-        # Step 1: Extract MGRS coordinate
-        location = extraction_chain.invoke({"input": question, "format_instructions": parser.get_format_instructions()})
-        mgrs_query = location.mgrs.strip() if location.mgrs else None
+        request_id = message.get('request_id')
+        mgrs_query = message.get('grid')  # ← Get from message!
         print(f"RAG Step 1 (Extraction): MGRS identified: {mgrs_query}")
 
         # Step 2: Retrieve relevant documents with Milvus filter
         search_kwargs = {"k": 8}
         if mgrs_query:
-            # We enforce that the mgrs metadata field is a string in indexing, 
-            # so this filter should now work reliably.
             filter_expr = f'mgrs == "{mgrs_query}"'
             search_kwargs['expr'] = filter_expr
             print(f"RAG Step 2 (Retrieval): Using filter: {filter_expr}")
@@ -290,10 +287,11 @@ def process_rag_query(message):
         
         # Assemble final JSON payload
         response_payload = {
+            "job_id": request_id,
             "original_prompt": question,
-            "mgrs_filter": mgrs_query,
+            "grid": mgrs_query,
             "retrieved_count": len(retrieved_docs),
-            "llm_answer": llm_response_text.strip(),
+            "summary": llm_response_text.strip(),
             "timestamp": time.time()
         }
         
