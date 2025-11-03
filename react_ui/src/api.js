@@ -1,16 +1,64 @@
 export const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 
 export async function analyze({ grid, query }, init = {}) {
-  const res = await fetch(`${API_BASE}/analyze`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ grid, query }),
-    ...init,
-  });
-  if (!res.ok) {
-    let msg = `Request failed: ${res.status}`;
-    try { const j = await res.json(); if (j?.detail) msg = j.detail; } catch {}
-    throw new Error(msg);
+  try {
+    // 1. Submit the request
+    const submitRes = await fetch(`${API_BASE}/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ grid, query }),
+      ...init,
+    })
+    
+    if (!submitRes.ok) {
+      let msg = `Request failed: ${submitRes.status}`
+      try {
+        const j = await submitRes.json()
+        if (j?.detail) msg = j.detail
+      } catch {}
+      throw new Error(msg)
+    }
+    
+    const { job_id } = await submitRes.json()
+    
+    // 2. Poll for result
+    const maxAttempts = 240 // 60 seconds at 500ms intervals
+    let attempts = 0
+    
+    while (attempts < maxAttempts) {
+      await new Promise(resolve => setTimeout(resolve, 500))
+      
+      try {
+        const pollRes = await fetch(`${API_BASE}/results/${job_id}`)
+        
+        if (pollRes.ok) {
+          const result = await pollRes.json()
+          return {
+            summary: result.summary,
+            sections: result.sections
+          }
+        }
+        
+        if (pollRes.status === 404) {
+          // Result not ready yet, keep polling
+          attempts++
+          continue
+        }
+        
+        // Some other error
+        throw new Error(`Poll failed: ${pollRes.status}`)
+        
+      } catch (pollError) {
+        console.warn(`Poll attempt ${attempts + 1} failed:`, pollError)
+        attempts++
+      }
+    }
+    
+    throw new Error('Request timeout - no response after 60 seconds')
+    
+  } catch (error) {
+    console.error('Analyze error:', error)
+    throw error
   }
-  return res.json();
 }
+
