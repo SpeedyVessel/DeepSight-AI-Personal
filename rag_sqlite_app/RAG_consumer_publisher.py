@@ -193,7 +193,8 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
             vector = Milvus(
                 embeddings,
                 collection_name=collection_name,
-                connection_args=milvus_connection_args
+                connection_args=milvus_connection_args,
+                auto_id=True
             )
             # Add new docs
             vector.add_documents(docs)  # docs = list of Document objects
