@@ -188,15 +188,25 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
         )
         
         if utility.has_collection(collection_name):
-            print(f"Milvus Setup: Dropping existing collection '{collection_name}'...")
-            utility.drop_collection(collection_name)
-        vector = Milvus.from_documents(
-            docs,
-            embeddings,
-            collection_name=collection_name,
-            connection_args=milvus_connection_args          
-        
-        )
+            print(f"Milvus Setup: Appending to '{collection_name}'")
+            # Load the existing collection
+            vector = Milvus(
+                embeddings,
+                collection_name=collection_name,
+                connection_args=milvus_connection_args
+            )
+            # Add new docs
+            vector.add_documents(docs)  # docs = list of Document objects
+        else:
+            print(f"Milvus Setup: Creating new collection '{collection_name}'")
+            vector = Milvus.from_documents(
+                docs,
+                embeddings,
+                collection_name=collection_name,
+                connection_args=milvus_connection_args,
+                auto_id=True
+            )
+
         print(f"Milvus Setup: Vector store '{collection_name}' updated successfully.")
         return vector
     except Exception as e:
