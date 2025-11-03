@@ -18,15 +18,7 @@ logging.basicConfig(
 )
 from rmq_client import Rmq_Publisher, Rmq_Receiver
 
-logger = logging.getLogger()
-
-# ------------------------------------------------ Global Variables ---------------------------------------------------------- #
-# FOR JOBS from the UI
-UI_JOBS_QUEUE = "ui_jobs"
-# FOR results going back to the User Interface
-UI_RESULTS_QUEUE =  "ui_results"
-GRID_SECTIONS_QUEUE = "grid_sections"
-OUTSTANDING_REQUESTS = {}
+logger = logging.getLogger("Data_Processor")
 
 # ------------------------------------------------- DB Connection ------------------------------------------------------------ #
 def get_db_connection():
@@ -266,52 +258,8 @@ def handle_ui_jobs(message_data):
         return
     
      
-    message_data = parse_message_to_dict(message_data)
-    logger.info(f"Received UI request for grid: {message_data['payload']['grid']}")
-
-    mgrs_grid = message_data['payload']['grid']
-    user_prompt = message_data['payload'].get('query', 'Summarize weather data')
-    job_id = message_data.get('request_id')  # remember: FastAPI set request_id = job_id
-
-    # Record mapping so we can reconcile later:
-    OUTSTANDING_REQUESTS[user_prompt] = {
-        "job_id": job_id,
-        "mgrs_grid": mgrs_grid
-    }
-
-    # Now: do we already have data for this grid?
     conn = get_db_connection()
     cur = conn.cursor()
-
-    cur.execute("""
-        SELECT COUNT(*) FROM locations 
-        WHERE mgrs_grid = %s
-    """, (mgrs_grid,))
-
-    location_exists = cur.fetchone()[0] > 0
-
-    if location_exists:
-        logger.info(f"Data exists for grid {mgrs_grid}, querying DB and sending to RAG")
-
-        # OPTION A: You *could* search DB and try to send that data to RAG for indexing.
-        # BUT to avoid changing RAG, we're not forcing that right now.
-        # We're just going to send the prompt to RAG so it answers.
-
-        rag_request = {
-            "prompt": user_prompt
-            # that's it — keep it simple so RAG is happy
-        }
-
-        publisher.publish("rag.process", rag_request)
-
-        conn.close()
-        return
-
-    else:
-        # No local data → trigger scrapers like you already do
-        logger.info(f"No data for grid {mgrs_grid}, triggering scraper")
-        conn.close()
-        trigger_scraper_for_location(mgrs_grid, job_id)
 
     try:
         location_id = insert_location(cur, grid)
@@ -388,57 +336,6 @@ def handle_weather_data(message_data):
     finally:
         if 'conn' in locals() and conn:
             conn.close()    
-            conn.close()
-
-def check_pending_requests(request_id):
-    """Check if any pending UI requests can now be fulfilled"""
-    if not lat or not lon:
-        return
-    
-    # Convert lat/lon to MGRS
-    mgrs_grid = latlon_to_mgrs(lat, lon)
-    
-    # Find matching pending requests
-    for request_id, request_data in list(pending_requests.items()):
-        if request_data['grid'] == mgrs_grid:
-            logger.info(f"Scraping complete for pending request {request_id}, forwarding to RAG")
-            
-            # Search database for the new data
-            conn = get_db_connection()
-            cur = conn.cursor()
-            search_results = search_database(cur, mgrs_grid)
-            conn.close()
-            
-            if search_results:
-                # Send to RAG
-                rag_request = {
-                    "job_id": message_data.get("request_id"),   # which is our job_id
-                    "mgrs_grid": mgrs_grid,
-                    "prompt": message_data['payload'].get('query', 'Summarize weather data'),
-                    "records": search_results
-                }
-                publisher.publish("rag.process", rag_request)
-                logger.info(f"Forwarded {len(search_results)} results to RAG for request {request_id}")
-            
-            # Remove from pending
-            del pending_requests[request_id]
-
-    request = pending_requests.get(request_id)
-    if request:
-        # Search database for the new data
-        conn = get_db_connection()
-        cur = conn.cursor()
-        search_results = build_rag_dataset(cur, grid)
-        conn.close()
-        
-        if search_results:
-            # Send to RAG
-            grid = request.get("grid")
-            prompt = request.get('prompt')
-            data = search_results
-            
-            publish_rag_request(grid, prompt, request_id, data)
-            del pending_requests[request_id]
 
 def handle_wave_data(response):
     #TODO parse and store wave data message
