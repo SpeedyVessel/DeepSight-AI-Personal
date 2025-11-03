@@ -396,42 +396,42 @@ export default function App () {
 
                 try {
                   // REAL PIPELINE CALL (uncomment later when backend is alive)
-                  // const data = await analyze({ grid, query })
+                  const data = await analyze({ grid, query })
 
                   // DEMO MOCK DATA (safe for presentation while data_processor / RAG are down)
-                  const data = {
-                    summary: `Current conditions for ${grid}: Light chop, moderate winds, no active piracy alerts in the last 24h.`,
-                    sections: {
-                      weather: {
-                        data: {
-                          temperature_c: 22,
-                          wind_speed_kts: 12,
-                          visibility_nm: 9,
-                          pressure_mbar: 1008,
-                          note: 'Clear skies, moderate swell'
-                        }
-                      },
-                      risk_posture: {
-                        data: {
-                          threat_level: 'Elevated Watch',
-                          reason: 'Increased small-boat traffic in last 24h, monitoring'
-                        }
-                      },
-                      piracy: {
-                        data: {
-                          last_reported_incident:
-                            'None within 50nm in past 48h',
-                          advisory: 'No active warnings'
-                        }
-                      },
-                      vessel_risk: {
-                        data: {
-                          nearby_high_risk_vessels: 1,
-                          note: '1 vessel previously flagged for AIS spoofing behavior'
-                        }
-                      }
-                    }
-                  }
+                  //const data = {
+                    //summary: `Current conditions for ${grid}: Light chop, moderate winds, no active piracy alerts in the last 24h.`,
+                    //sections: {
+                      //weather: {
+                        //data: {
+                          //temperature_c: 22,
+                          //wind_speed_kts: 12,
+                          //visibility_nm: 9,
+                          //pressure_mbar: 1008,
+                          //note: 'Clear skies, moderate swell'
+                        //}
+                      //},
+                      //risk_posture: {
+                        //data: {
+                          //threat_level: 'Elevated Watch',
+                          //reason: 'Increased small-boat traffic in last 24h, monitoring'
+                        //}
+                      //},
+                      //piracy: {
+                        //data: {
+                          //last_reported_incident:
+                            //'None within 50nm in past 48h',
+                          //advisory: 'No active warnings'
+                        //}
+                      //},
+                      //vessel_risk: {
+                        //data: {
+                          //nearby_high_risk_vessels: 1,
+                          //note: '1 vessel previously flagged for AIS spoofing behavior'
+                        //}
+                      //}
+                    //}
+                  //}
 
                   // replace "Thinking…" bubble with actual answer
                   const replyText = data?.summary || 'No summary returned.'
