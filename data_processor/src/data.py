@@ -463,11 +463,13 @@ def handle_rag_response(response):
         mgrs_filter = response.get('mgrs_filter', '')
         user_prompt = response.get('original_prompt', '')
         llm_answer = response.get('llm_answer', '')
+        logger.info(f"++++++++++++user_prompt+++++++++++++++\n{user_prompt}")
+        logger.info(f"++++++++++++rag_response+++++++++++++++\n{llm_answer}")
         conn = get_db_connection()
         cur = conn.cursor()
         # Insert directly into llm_responses table
         cur.execute("""
-            INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer);
+            INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
             VALUES (%s, %s, %s);
         """, (mgrs_filter, user_prompt, llm_answer))
         conn.commit()
@@ -568,13 +570,13 @@ def publish_rag_request(grid, prompt, request_id, data):
     logger.info("++++++++++++++++++++++++++++++++++++++++++++++")
     rag_request = {
         'grid': grid,
-        'query': prompt,
-        'request_id': request_id,
-        'data': data
+        'prompt': prompt,
+        'request_id': request_id
     }
     
     try:
-        publisher.publish("rag.request", rag_request)
+        publisher.publish("rag.process", rag_request)
+        publisher.publish("rag.index", data)
     except Exception as e:
         logger.error(f"Failed to publish RAG request: {e}")
         send_error_response('Failed to process request', request_id)
@@ -638,7 +640,13 @@ def build_rag_dataset(cur, grid):
         (grid,)
     )
     results = cur.fetchall() # This variable will hold the "query results".
-    results = convert_decimals(results)
+    columns = [desc[0] for desc in cur.description]
+
+    weather_data = []
+    for row in results:
+        row_data = convert_decimals(row)
+        weather_dict = dict(zip(columns, row_data))
+        weather_data.append(weather_dict)
 
     #cur.execute(
     #    """
@@ -656,7 +664,7 @@ def build_rag_dataset(cur, grid):
         print(f" Found {len(results)} matching records:")
         for row in results:
             print(row)
-    return results
+    return weather_data
 
 # ------------------------------------------------- MAIN --------------------------------------------- #
 

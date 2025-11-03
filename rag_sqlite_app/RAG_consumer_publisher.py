@@ -99,7 +99,7 @@ Question: {input}
 """
 # ----------------------------------------------------------------------
 
-def load_data_and_setup_vector_store(data_records: list) -> Milvus:
+def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
     """
     Builds the RAG index using the provided list of JSON records (dictionaries).
     Fix: Explicitly cast metadata values to string to satisfy Milvus schema requirements.
@@ -107,8 +107,7 @@ def load_data_and_setup_vector_store(data_records: list) -> Milvus:
     
     # --- DEFINE THE EXPECTED COLUMN MAPPING (MANDATORY FOR FILTERING) ---
     MANDATORY_COLS = {
-        'mgrs_col': 'GridCoordinates',
-        'date_col': 'DateFull',
+        'mgrs_col': 'grid',
     }
     
      # Helper function to guarantee a clean, non-empty string
@@ -132,72 +131,41 @@ def load_data_and_setup_vector_store(data_records: list) -> Milvus:
             return default_prefix
         
         return s
-    # --- DATA LOADING AND VALIDATION ---
-    try:
-        if not data_records:
-            raise ValueError("No data records provided for indexing.")
     
-        first_record = data_records[0]
-    
-        if not isinstance(first_record, dict):
-            # This handles cases where RabbitMQ might incorrectly parse the JSON list elements
-            raise TypeError(f"Expected dictionary record for validation, but got: {type(first_record)}")
-
-        first_record_keys = first_record.keys()
-    
-        missing_cols = []
-        # Check for all required column names defined in MANDATORY_COLS
-        for mandatory_key, mandatory_name in MANDATORY_COLS.items():
-            if mandatory_name not in first_record_keys:
-                missing_cols.append(mandatory_name)
-
-        if missing_cols:
-            raise ValueError(f"Data is missing mandatory keys: {missing_cols}. Required: {list(MANDATORY_COLS.values())}. Found keys: {list(first_record_keys)}")
-    
-        print(f"Data Loader: Successfully received {len(data_records)} records for indexing.")
-    
-    except Exception as e:
-        # Use repr(e) to ensure the full error message is always printed
-        print(f"Data Loader: Indexing failed during validation: {repr(e)}")
-        raise
-
     documents = []
     mandatory_col_names = list(MANDATORY_COLS.values())
     
     # Iterate directly over the list of dictionaries
     for index, record in enumerate(data_records):
-        # --- 1. Extract Mandatory Data ---
-        # CRITICAL FIX: Using the safe cast to ensure consistent, non-empty string types.
-        mgrs_coord = _safe_str_cast(record[MANDATORY_COLS['mgrs_col']], default_prefix="UNKNOWN_MGRS")
-        date_str = _safe_str_cast(record[MANDATORY_COLS['date_col']], default_prefix="UNKNOWN_DATE")
-        
+
         # --- 2. Build Dynamic Content from All Other Keys ---
         weather_details = []
         for key, value in record.items():
             if key not in mandatory_col_names:
                 key_name = key.replace('_', ' ').strip()
-                # Ensure values used in content are also sanitized
                 value_str = _safe_str_cast(value, default_prefix="N/A") 
                 weather_details.append(f" - {key_name}: {value_str}")
         
         # --- 3. Construct Final Document Content ---
+        mgrs_coord = _safe_str_cast(record.get("grid"), "UNKNOWN_GRID")
         content = (
-            f"Record for {date_str} at MGRS grid coordinate {mgrs_coord}. "
-            f"The weather station reported the following metrics:\n"
-            f"{'\n'.join(weather_details)}"
+            f"Record for MGRS grid coordinate {mgrs_coord}. "
+            f"Weather metrics:\n{chr(10).join(weather_details)}"
         )
-        doc_id = str(uuid.uuid4())
+
         doc = Document(
             # NOTE: page_content is still needed for chunking/display, but Milvus uses the metadata field for its schema.
             page_content=content, 
-            metadata={    
-                
-                'date': date_str, 
+            metadata={ 
                 'mgrs': mgrs_coord,
-                'source':f'weather_record_{index}'        
+                'source': f'weather_record_{index}',
+                'url': record.get('url', 'unknown')       
             }
         )
         documents.append(doc)
+
+    print(f"Data Loader: Created {len(documents)} documents from {len(data_records)} records")
+
 
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
     docs = text_splitter.split_documents(documents)
@@ -205,7 +173,6 @@ def load_data_and_setup_vector_store(data_records: list) -> Milvus:
 
     print("Milvus Setup: Creating embeddings and building the vector store...")
     embeddings = OllamaEmbeddings(model="mistral", base_url=ollama_host)
-    
     collection_name = "weather_mgrs_data" 
     
     try:
@@ -248,13 +215,11 @@ def handle_indexing_request(message):
     """Callback function for incoming dataset/indexing messages."""
     global vector_store
     try:
-        data_records = json.dumps(message)
-        print(f"\n--- Indexing Request Received: {len(data_records)} records ---")
+
+        print(f"\n--- Indexing Request Received: {len(message)} records ---")
 
         # Build the new vector store and update the global reference
-        new_vector_store = load_data_and_setup_vector_store(data_records)
-
-        vector_store = new_vector_store
+        vector_store = load_data_and_setup_vector_store(message)
 
         print("--- Indexing Complete. RAG Processor is ready for queries. ---")
         
@@ -264,6 +229,8 @@ def handle_indexing_request(message):
         print(f"Indexing Error: Failed during vector store creation: {e}")
         import traceback
         traceback.print_exc()
+ 
+ 
 
 
 def process_rag_query(message):
@@ -271,13 +238,25 @@ def process_rag_query(message):
 
     """Executes the RAG pipeline for a given question and publishes the answer."""
     print(f"\n--- RAG Processing Started for: '{question}' ---")
-    
+    max_attempts = 3
+    sleep_seconds = 30
+    while vector_store is None or llm is None or extraction_chain is None:
+        if max_attempts > 0:
+            print(f"Waiting on vector store for {sleep_seconds} before retrying")
+            max_attempts -= 1
+            time.sleep(sleep_seconds)
+        
     # Check if the vector store is initialized and LLM is ready
     if vector_store is None or llm is None or extraction_chain is None:
         error_msg = "RAG Error: Core components (Vector Store or LLM) are not initialized. Please ensure the 'indexing_requests' queue was processed successfully."
         print(error_msg)
         response_payload = {"original_prompt": question, "error": error_msg, "timestamp": time.time()}
-        publisher.publish("rag.response", response_payload)
+        try: 
+            publisher.publish("rag.response", response_payload)
+        except:
+            publisher.ensure_connection()
+            time.sleep(3)
+            publisher.publish("rag.response", response_payload)
         return
         
     try:
@@ -329,7 +308,12 @@ def process_rag_query(message):
         }
         
     # --- RabbitMQ Producer Action (Send the answer back) ---
-    publisher.publish("rag.response", response_payload)
+    try:
+        publisher.publish("rag.response", response_payload)
+    except:
+        publisher.ensure_connection()
+        time.sleep(3)
+        publisher.publish("rag.response", response_payload)
     print(f"--- RAG Processing Finished ---")
 
 if __name__ == '__main__':
@@ -339,16 +323,14 @@ if __name__ == '__main__':
     # handlers are any callable code (can be object, method, lambda etc)
     handlers = {
         "rag.process": process_rag_query,
-        "rag.index": handle_indexing_request,
-        "newdata.weather": handle_indexing_request
+        "rag.index": handle_indexing_request
     }
 
     # Dictionary of queue name : routing key
     # These are the queues you consume from, along with routing keys
     queue_bindings ={
         "rag_requests": "rag.process",
-        "rag_data": "rag.index",
-        "web_data": "newdata.weather"
+        "rag_data": "rag.index"
     }
 
     # This builds your receiver object, and will spawn a thread for each entry in your queue_bindings dictionary
