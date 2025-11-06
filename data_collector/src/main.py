@@ -34,7 +34,6 @@ def main():
     scrapers = {
         "scrape.weather": weather_scraper,
         #"scrape.wave": wave_scraper,
-    
         #"scrape.oni": Scraper_ONI_WTS(publisher),
         #"scrape.noaa": Noaa_api_wrapper(publisher),
     }
@@ -43,8 +42,8 @@ def main():
     # These are the queues you consume from, along with routing keys
     queue_bindings ={
         "weather_queue": "scrape.weather",
-        #"wave_queue": "scrape.wave",
         "hash_response_weather": weather_scraper.response_key,
+        #"wave_queue": "scrape.wave",
         #"hash_response_wave": wave_scraper.response_key
         # "oni_queue": "site.oni",
     }

@@ -373,7 +373,7 @@ def handle_store_hash(message_data):
         if location_result:
             location_id = location_result[0]
         else:
-            location_id = insert_location(grid)
+            location_id = insert_location(cur, grid)
         
         conn.commit()
         
@@ -522,6 +522,7 @@ def handle_new_location(grid, prompt, request_id):
     except Exception as e:
         logger.error(f"Failed to trigger scrapers: {e}")
         send_error_response("Failed to start data collection", request_id)
+
 
 pending_requests = {}
 
