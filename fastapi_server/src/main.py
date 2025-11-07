@@ -166,15 +166,14 @@ async def analyze(body: AnalyzeRequest):
         "version": 1,
     }
         
-    publisher.publish("user.input", msg)
     try:
+        publisher.publish("user.input", msg)
+        #publisher.publish("rag.process", msg)      
+    except:
         publisher.ensure_connection()
         time.sleep(3)
         publisher.publish("user.input", msg)
-    except Exception as e:
-        logger.error(f"Failed to trigger scrapers: {e}")
-        send_error_response("Failed to start data collection", request_id)
-    #publisher.publish("rag.process", msg)
+    
     return AnalyzeQueuedResponse(job_id=job_id, status="QUEUED")
 
 # -------------------- API: poll results -------------------
