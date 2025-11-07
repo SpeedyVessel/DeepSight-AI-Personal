@@ -9,6 +9,8 @@ import logging, signal
 
 from typing import Optional
 from pydantic import BaseModel, Field
+from pymilvus import connections, utility, Collection
+
 
 # LangChain and Vector Store Imports
 from langchain_community.llms import Ollama
@@ -26,12 +28,13 @@ logging.basicConfig(
         logging.StreamHandler(),
     ]
 )
+
 from rmq_client import Rmq_Receiver, Rmq_Publisher
 #RMQ publisher setup
 exchange_name = "events"
 rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
 
-# this object will be passed into your code.  allowing you to call publisher.publish(<routing_key>, dict[str, any]) 
+# this object will be passed into code.  allowing to call publisher.publish(<routing_key>, dict[str, any]) 
 # that's it for the publisher!
 publisher = Rmq_Publisher(rmq_host, exchange_name)
 
@@ -48,12 +51,19 @@ signal.signal(signal.SIGTERM, shut_down)  # Docker stop
 
 # --- 1. LLM SETUP ---
 ollama_host = os.getenv('OLLAMA_HOST', 'http://localhost:11434')
+# --- EMBEDDING MODEL SELECTION (smaller, purpose-built) ---
+# This allows to choose a lightweight embedding model like nomic-embed-text
+# via Docker env: EMBED_MODEL=nomic-embed-text
+# It defaults to nomic-embed-text if not set.
+EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
 try:
     # NOTE: Ollama will be running as a Docker service named 'ollama' in your compose file
-    llm = Ollama(model="mistral", base_url=ollama_host)
-    print("RAG Processor: Successfully connected to the Mistral model.")
+    #llm = Ollama(model="mistral", base_url=ollama_host)
+    llm = Ollama(model=os.getenv("LLM_MODEL", "phi3:mini"), base_url=ollama_host)  
+
+    logging.info("RAG Processor: Successfully connected to the Mistral model.")
 except Exception as e:
-    print(f"RAG Processor: Failed to connect to the Ollama model. Error: {e}")
+    logging.error(f"RAG Processor: Failed to connect to the Ollama model. Error: {e}")
     # In a real service, you might want to retry or handle this gracefully.
     # For now, we will allow it to continue to allow the file to be generated, 
     # but the subsequent code will likely fail without the connection.
@@ -83,7 +93,7 @@ if llm:
     extraction_chain = extraction_prompt | llm | parser
 else:
     extraction_chain = None
-    print("Warning: LLM chain not initialized due to connection error.")
+    logging.warning("Warning: LLM chain not initialized due to connection error.")
 
 # --- 3. RAG PROMPT TEMPLATE ---
 rag_prompt_template_string = """
@@ -98,6 +108,20 @@ If you don't know the answer, just say that you don't know based on the provided
 Question: {input}
 """
 # ----------------------------------------------------------------------
+#index settings
+# IVF_FLAT (trainable, good baseline,large dataset,slower)
+#tell Milvus what indexing algorithm to use internally for fast similarity search.Uncomment to use:
+#INDEX_PARAMS = {"index_type": "IVF_FLAT", "metric_type": "COSINE", "params": {"nlist": 1024}} 
+#tell Milvus how the search should behave — how many clusters or graph edges to scan when looking for the most similar vectors.
+#SEARCH_PARAMS = {"metric_type": "COSINE", "params": {"nprobe": 16}}
+
+# HNSW (non-trainable, very fast, great recall,fast,small to mid dataset). 
+#tell Milvus what indexing algorithm to use internally for fast similarity search
+INDEX_PARAMS = {"index_type": "HNSW", "metric_type": "COSINE", "params": {"M": 16, "efConstruction": 200}}
+#tell Milvus how the search should behave — how many clusters or graph edges to scan when looking for the most similar vectors.
+SEARCH_PARAMS = {"metric_type": "L2", "params": {"ef": 64}}
+
+# --------------------- DATA INGEST + VECTOR STORE BUILD -----------------------
 
 def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
     """
@@ -164,15 +188,15 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
         )
         documents.append(doc)
 
-    print(f"Data Loader: Created {len(documents)} documents from {len(data_records)} records")
-
+    logging.info(f"Data Loader: Created {len(documents)} documents from {len(data_records)} records")
 
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
     docs = text_splitter.split_documents(documents)
-    print(f"Data Loader: Processed data into {len(docs)} chunks.")
+    logging.info(f"Data Loader: Processed data into {len(docs)} chunks.")
 
-    print("Milvus Setup: Creating embeddings and building the vector store...")
-    embeddings = OllamaEmbeddings(model="mistral", base_url=ollama_host)
+    logging.info("Milvus Setup: Creating embeddings and building the vector store...")
+    #embeddings = OllamaEmbeddings(model="mistral", base_url=ollama_host)
+    embeddings = OllamaEmbeddings(model=EMBED_MODEL, base_url=ollama_host)
     collection_name = "weather_mgrs_data" 
     
     try:
@@ -180,45 +204,145 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
             "host": "standalone", 
             "port": "19530"
         }
-        from pymilvus import connections, utility
         connections.connect(
             alias="default",
             host=milvus_connection_args['host'],
             port=milvus_connection_args['port']
         )
-        
+        # 'auto_id=True' tells Milvus to automatically assign a unique ID to each vector
+        # Set auto_id=False to manually control vector IDs (needed for updates/deletes).
+
         if utility.has_collection(collection_name):
-            print(f"Milvus Setup: Appending to '{collection_name}'")
+            logging.info(f"Milvus Setup: Appending to '{collection_name}'")
             # Load the existing collection
             vector = Milvus(
                 embeddings,
                 collection_name=collection_name,
                 connection_args=milvus_connection_args,
-                auto_id=True
+                auto_id=True,
+                index_params=INDEX_PARAMS,
+                search_params=SEARCH_PARAMS
             )
             # Add new docs
             vector.add_documents(docs)  # docs = list of Document objects
         else:
-            print(f"Milvus Setup: Creating new collection '{collection_name}'")
+            logging.info(f"Milvus Setup: Creating new collection '{collection_name}'")
             vector = Milvus.from_documents(
                 docs,
                 embeddings,
                 collection_name=collection_name,
                 connection_args=milvus_connection_args,
-                auto_id=True
+                auto_id=True,
+                index_params=INDEX_PARAMS,
+                search_params=SEARCH_PARAMS
             )
+            # addition: Load collection to memory after indexing
+        # try:
+        #     utility.load_collection(collection_name)
+        #     logging.info(f"Milvus Setup: '{collection_name}' loaded to memory.")
+        # except Exception as e:
+        #     logging.warning(f"Milvus Setup: load_collection failed (non-fatal): {e}")
+        try:
+            coll = Collection(collection_name)   # attaches to existing collection
+            coll.load()                          # loads segments to memory
+            logging.info(f"Milvus Setup: '{collection_name}' loaded to memory.")
+        except Exception as e:
+            logging.warning(f"Milvus Setup: collection load failed (non-fatal): {e}")
 
-        print(f"Milvus Setup: Vector store '{collection_name}' updated successfully.")
+        logging.info(f"Milvus Setup: Vector store '{collection_name}' updated successfully.")
         return vector
     except Exception as e:
-        print(f"Milvus Setup: An error occurred while creating the Milvus vector store: {e}")
+        logging.error(f"Milvus Setup: An error occurred while creating the Milvus vector store: {e}")
         # Re-raise the exception after logging
         raise
 
 
-# --- GLOBAL VECTOR STORE AND CONNECTION SETUP ---
-vector_store = None # Initialize as None, will be set by the indexing message
+# --- GLOBAL VECTOR STORE AND WARM START ---
+vector_store = None # Initialize as None, will be set by warm start and/or first indexing 
 
+def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optional[Milvus]:
+    """    
+    Connects to Milvus, loads an existing collection into memory (if present),
+    warms embeddings/LLM, and returns a Milvus vector store handle.
+    """
+    global llm
+
+    milvus_connection_args = {"host": "standalone", "port": "19530"}
+    try:
+        # 1) Connect early
+        connections.connect(alias="default",
+                            host=milvus_connection_args["host"],
+                            port=milvus_connection_args["port"])
+        logging.info("Warm Start: Connected to Milvus.")
+
+        # 2) Prepare embeddings early (pulls model into memory)
+        #embeddings = OllamaEmbeddings(model="mistral", base_url=ollama_host)
+        embeddings = OllamaEmbeddings(model=EMBED_MODEL, base_url=ollama_host)
+        try:
+            _ = embeddings.embed_query("warmup")
+            logging.info("Warm Start: Embeddings model is warm.")
+        except Exception as e:
+            logging.warning(f"Warmup: embeddings failed (non-fatal): {e}")
+
+        # 3) Warm the LLM so the first real call isn't cold
+        if llm is not None:
+            try:
+                _ = llm.invoke("Warm up and return 'ok'")
+                logging.info("Warm Start: LLM is warm.")
+            except Exception as e:
+                logging.warning(f"Warmup: llm failed (non-fatal): {e}")
+
+        # 4) If the collection exists, load it into memory now
+        vector = None
+        if utility.has_collection(collection_name):
+            # try:
+            #     utility.load_collection(collection_name) # brings index & segments into memory
+            #     logging.info(f"Milvus Warm Start: Loaded '{collection_name}' into memory.")
+            # except Exception as e:
+            #     logging.warning(f"Milvus Warm Start: load_collection failed (non-fatal): {e}")
+            try:
+                coll = Collection(collection_name)   # attaches to existing collection
+                coll.load()                          # loads segments to memory
+                logging.info(f"Milvus Setup: '{collection_name}' loaded to memory.")
+            except Exception as e:
+                logging.warning(f"Milvus Setup: collection load failed (non-fatal): {e}")
+
+            # Create vector store handle pointing to existing collection
+            vector = Milvus(
+                embeddings,
+                collection_name=collection_name,
+                connection_args=milvus_connection_args,
+                auto_id=True,
+                index_params=INDEX_PARAMS,
+                search_params=SEARCH_PARAMS,
+            )
+
+            # Optional tiny retrieval to warm search path
+            #This warmup retrieval doesn’t affect data or indexes
+            #one-time micro-query to make sure every part of RAG pipeline is “awake” before handling real tasks(dummy query).
+            try:
+                retriever = vector.as_retriever(search_kwargs={"k": 1})
+                _ = retriever.invoke("warmup")
+                logging.info("Warm Start: Retriever path is warm.")
+            except Exception as e:
+                logging.warning(f"Warmup: retriever failed (non-fatal): {e}")
+        
+        else:
+            logging.warning(f"Milvus Warm Start: Collection '{collection_name}' not found yet (will be created on first ingest).")
+            # Return a handle anyway; it will be used to create the collection
+            vector = Milvus(
+                embeddings,
+                collection_name=collection_name,
+                connection_args=milvus_connection_args,
+                auto_id=True,
+                index_params=INDEX_PARAMS,
+                search_params=SEARCH_PARAMS,
+            )
+        return vector
+
+    except Exception as e:
+        logging.error(f"Milvus Warm Start: failed with error: {e}")
+        return None
 
 # --- RABBITMQ MESSAGE HANDLERS ---
 
@@ -227,17 +351,17 @@ def handle_indexing_request(message):
     global vector_store
     try:
 
-        print(f"\n--- Indexing Request Received: {len(message)} records ---")
+        logging.info(f"\n--- Indexing Request Received: {len(message)} records ---")
 
         # Build the new vector store and update the global reference
         vector_store = load_data_and_setup_vector_store(message)
 
-        print("--- Indexing Complete. RAG Processor is ready for queries. ---")
+        logging.info("--- Indexing Complete. RAG Processor is ready for queries. ---")
         
     except json.JSONDecodeError:
-        print(f"Indexing Error: Failed to decode JSON body. Nacking.")
+        logging.error(f"Indexing Error: Failed to decode JSON body. Nacking.")
     except Exception as e:
-        print(f"Indexing Error: Failed during vector store creation: {e}")
+        logging.error(f"Indexing Error: Failed during vector store creation: {e}")
         import traceback
         traceback.print_exc()
  
@@ -248,23 +372,24 @@ def process_rag_query(message):
     question = message.get("prompt", "")
 
     """Executes the RAG pipeline for a given question and publishes the answer."""
-    print(f"\n--- RAG Processing Started for: '{question}' ---")
-    max_attempts = 3
-    sleep_seconds = 30
-    while vector_store is None or llm is None or extraction_chain is None:
-        if max_attempts > 0:
-            print(f"Waiting on vector store for {sleep_seconds} before retrying")
-            max_attempts -= 1
-            time.sleep(sleep_seconds)
+    logging.info(f"\n--- RAG Processing Started for: '{question}' ---")
+    # max_attempts = 3
+    # sleep_seconds = 30
+    # while vector_store is None or llm is None or extraction_chain is None:
+    #     if max_attempts > 0:
+    #         print(f"Waiting on vector store for {sleep_seconds} before retrying")
+    #         max_attempts -= 1
+    #         time.sleep(sleep_seconds)
         
     # Check if the vector store is initialized and LLM is ready
     if vector_store is None or llm is None or extraction_chain is None:
-        error_msg = "RAG Error: Core components (Vector Store or LLM) are not initialized. Please ensure the 'indexing_requests' queue was processed successfully."
-        print(error_msg)
+        error_msg = "RAG Error: Core components (Vector Store or LLM) are not initialized. Please ensure the 'rag.index' queue was processed successfully."
+        logging.error(error_msg)
         response_payload = {"original_prompt": question, "error": error_msg, "timestamp": time.time()}
         try: 
             publisher.publish("rag.response", response_payload)
-        except:
+        except Exception as e:
+            logging.error(f"Failed to publish error response: {e}")
             publisher.ensure_connection()
             time.sleep(3)
             publisher.publish("rag.response", response_payload)
@@ -273,18 +398,18 @@ def process_rag_query(message):
     try:
         request_id = message.get('request_id')
         mgrs_query = message.get('grid')  # ← Get from message!
-        print(f"RAG Step 1 (Extraction): MGRS identified: {mgrs_query}")
+        logging.info(f"RAG Step 1 (Extraction): MGRS identified: {mgrs_query}")
 
         # Step 2: Retrieve relevant documents with Milvus filter
         search_kwargs = {"k": 8}
         if mgrs_query:
             filter_expr = f'mgrs == "{mgrs_query}"'
             search_kwargs['expr'] = filter_expr
-            print(f"RAG Step 2 (Retrieval): Using filter: {filter_expr}")
+            logging.info(f"RAG Step 2 (Retrieval): Using filter: {filter_expr}")
 
         retriever = vector_store.as_retriever(search_kwargs=search_kwargs)
         retrieved_docs = retriever.invoke(question)
-        print(f"RAG Step 2 (Retrieval): Retrieved {len(retrieved_docs)} documents.")
+        logging.info(f"RAG Step 2 (Retrieval): Retrieved {len(retrieved_docs)} documents.")
 
         # Step 3: Format prompt
         formatted_prompt = rag_prompt_template_string.format(
@@ -294,7 +419,7 @@ def process_rag_query(message):
 
         # Step 4: Invoke LLM
         llm_response_text = llm.invoke(formatted_prompt)
-        print("RAG Step 4 (LLM): Response generated successfully.")
+        logging.info("RAG Step 4 (LLM): Response generated successfully.")
         
         # Assemble final JSON payload
         response_payload = {
@@ -307,7 +432,7 @@ def process_rag_query(message):
         }
         
     except Exception as e:
-        print(f"RAG Error: Failed during pipeline execution: {e}")
+        logging.error(f"RAG Error: Failed during pipeline execution: {e}")
         import traceback
         traceback.print_exc()
         response_payload = {
@@ -319,11 +444,12 @@ def process_rag_query(message):
     # --- RabbitMQ Producer Action (Send the answer back) ---
     try:
         publisher.publish("rag.response", response_payload)
-    except:
+    except Exception as e:
+        logging.error("Failed to publish RAG response. Re-establishing connection...")
         publisher.ensure_connection()
         time.sleep(3)
         publisher.publish("rag.response", response_payload)
-    print(f"--- RAG Processing Finished ---")
+    logging.info(f"--- RAG Processing Finished ---")
 
 if __name__ == '__main__':
 
@@ -341,11 +467,21 @@ if __name__ == '__main__':
         "rag_requests": "rag.process",
         "rag_data": "rag.index"
     }
+    # ---- Pre-initialize Milvus + models to avoid first-hit latency ----
+    try:
+        vector_store = warm_start_vector_store("weather_mgrs_data")
+        if vector_store is not None:
+            logging.info("Warm Start: vector_store handle is ready.")
+        else:
+            logging.warning("Warm Start: vector_store handle not created (will initialize on first ingest).")
+    except Exception as e:
+        logging.error(f"Warm Start: unexpected error: {e}")
 
-    # This builds your receiver object, and will spawn a thread for each entry in your queue_bindings dictionary
+    # This builds receiver object, and will spawn a thread for each entry in your queue_bindings dictionary
     # Everytime you get a message it will be routed to the appropriate handler in your handlers dictionary
     receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, handlers)
     receiver.consume()
 
+    logging.info("RAG processor is running and waiting for messages...")
     while True:
         time.sleep(1)
