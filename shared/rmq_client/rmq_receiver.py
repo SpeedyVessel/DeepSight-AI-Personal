@@ -13,6 +13,7 @@ class Rmq_Receiver:
     # Code that is called when a message is received.
     # your handlers are classes/methods that will receive the message
     def callback(self, ch, method, properties, body):
+        self.logger.info(f"Received message from {routing_key}")
         try:
             message = json.loads(body)
             routing_key = method.routing_key
@@ -28,7 +29,8 @@ class Rmq_Receiver:
                 self.logger.warning(f"No handler for: {routing_key}")
             
             ch.basic_ack(delivery_tag=method.delivery_tag)
-            self.logger.info(f"Received message from {routing_key}")
+            self.logger.info(f"Processing message from {routing_key}")
+            
 
         except Exception as e:
             self.logger.error(f"Callback error: {e}", exc_info=True)            
