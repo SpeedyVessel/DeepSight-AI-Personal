@@ -24,7 +24,7 @@ services:
     environment:
       - WEB_SCRAPER_DELAY_MIN=2  # Faster for dev
       - WEB_SCRAPER_DELAY_MAX=5
-      - SCRAPE_INTERVAL_SECONDS=500 # 1 minute between cycles for testing
+      - SCRAPE_INTERVAL_SECONDS=120 # 1 minute between cycles for testing
       - RMQ_HOST=rmq_broker
       - RMQ_PORT=5672
       - RMQ_USER=${RABBITMQ_USER:-guest}
@@ -70,13 +70,13 @@ services:
     environment:
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=compute,utility
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices:
-    #         - driver: nvidia
-    #           count: 1
-    #           capabilities: [gpu]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
     # Development logging
     logging:
       driver: "json-file"

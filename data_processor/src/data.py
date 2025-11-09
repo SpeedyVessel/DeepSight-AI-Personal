@@ -7,7 +7,7 @@ from decimal import Decimal
 import pika
 import pandas as pd
 import time
-import logging, signal, sys
+import logging, signal, sys, threading
 
 logging.basicConfig(
     level=logging.INFO,
@@ -24,10 +24,13 @@ logger = logging.getLogger("Data_Processor")
 def get_db_connection():
     # Establishes and returns a database connection using .env variables.
     load_dotenv()
-    return psycopg2.connect(
-        dbname=os.getenv("DB_NAME"), user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
-    )
+    db_connection_lock = threading.Lock()
+    with db_connection_lock:
+
+        return psycopg2.connect(
+            dbname=os.getenv("DB_NAME"), user=os.getenv("DB_USER"),
+            password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
+        )
 
 # ------------------------------------------------- RMQ Publisher ------------------------------------------------------------ #
 # this object will be callable within the rest of your script.
@@ -228,11 +231,19 @@ def insert_wave_data(cur, source_id, location_id, hash_id, message_data):
         ocean_current_direction = message_data.get("ocean_current_direction")
         sea_level_height_msl = message_data.get("sea_level_height_msl")
 
+        def get_value_safely(message_key):
+            value = message_data.get(message_key)
+            if type(value) is str:
+                #TODO handle string values
+                pass
+
+        # TODO: verify we get actual data for each data point.  could be "No Data" and our DB does not handle strings.  
         if all(v is None for v in [
             wave_height, wave_direction, wave_period,
             wind_wave_height, swell_wave_height,
             sea_surface_temperature, ocean_current_velocity
         ]):
+            logger.info(message_data)
             logger.warning("No valid wave data found in message — skipping insert.")
             return
 
@@ -248,9 +259,10 @@ def insert_wave_data(cur, source_id, location_id, hash_id, message_data):
                 tertiary_swell_wave_height, tertiary_swell_wave_period, tertiary_swell_wave_direction,
                 sea_surface_temperature, ocean_current_velocity, ocean_current_direction,
                 sea_level_height_msl, raw_json_data
-            ) VALUES ( %s, %s, NOW(), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ) VALUES ( %s, %s, %s, NOW(), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT DO NOTHING;
         """, (
+            source_id,
             hash_id,
             location_id,
             wave_height, wave_direction, wave_period,
@@ -392,8 +404,6 @@ def handle_weather_data(message_data):
         
         cur.execute("SELECT hash_id FROM source_hashes WHERE source_id = %s AND location_id = %s", (source_id, location_id))
         result = cur.fetchone()[0]
-        o_result = get_hash_by_url_grid(cur, url, grid)
-        logger.info(f"\nOur results from looking up by ids is: {result}\nOur results from looking up by values is: {o_result}")
 
         if result is None:
             logger.warning(f"Hash not found yet for {url} @ {grid} - hash handler may not have run yet")
@@ -439,7 +449,7 @@ def handle_wave_data(message_data):
         url = message_data.get('url', 'unknown_source')
         grid = message_data.get('grid')
 
-        request_id = message_data('request_id')
+        request_id = message_data.get('request_id')
         logger.info(f"This wave data was being waited on by request: {request_id}")
 
         cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
@@ -450,8 +460,6 @@ def handle_wave_data(message_data):
         
         cur.execute("SELECT hash_id FROM source_hashes WHERE source_id = %s AND location_id = %s", (source_id, location_id))
         result = cur.fetchone()[0]
-        o_result = get_hash_by_url_grid(cur, url, grid)
-        logger.info(f"\nOur results from looking up by ids is: {result}\nOur results from looking up by values is: {o_result}")
 
         if result is None:
             logger.warning(f"Hash for wave not found yet for {url} @ {grid} - hash handler may not have ran yet")
@@ -553,6 +561,26 @@ def handle_get_hash(message_data):
         url = message_data.get('url')
         grid = message_data.get('grid')
         reply_to = message_data.get('reply_to')
+
+        # Get or create source
+        cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
+        result = cur.fetchone()
+        
+        if result:
+            source_id = result[0]
+        else:
+            source_id = insert_data_source(cur, url)
+        
+        # Get location (UI must create it first)
+        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
+        location_result = cur.fetchone()
+        
+        if location_result:
+            location_id = location_result[0]
+        else:
+            location_id = insert_location(cur, grid)
+        
+        conn.commit()
         
         # Look up source and location
         cur.execute("""
@@ -693,7 +721,6 @@ def check_pending_requests(request_id):
         grid = request.get("grid")
         search_results = build_rag_dataset(cur, grid)
         conn.close()
-        logger.info(f"++++++++++++++++{search_results}")
         
         if search_results:
             # Send to RAG
@@ -833,8 +860,6 @@ def build_rag_dataset(cur, grid):
         print(f"No records found matching '{grid}'.")
     else:
         print(f"Found {len(weather_data)} weather records and {len(wave_data)} wave records ")
-        for row in combined_data:
-            print(row)
     return combined_data
 
 # ------------------------------------------------- MAIN --------------------------------------------- #

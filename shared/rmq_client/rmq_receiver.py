@@ -13,12 +13,12 @@ class Rmq_Receiver:
     # Code that is called when a message is received.
     # your handlers are classes/methods that will receive the message
     def callback(self, ch, method, properties, body):
-        self.logger.info(f"Received message from {routing_key}")
         try:
             message = json.loads(body)
             routing_key = method.routing_key
 
             handler = self.handlers.get(routing_key)
+            self.logger.info(f"Received message from {routing_key}")
 
             if handler:
                 if hasattr(handler, 'handle_message'):
@@ -71,7 +71,7 @@ class Rmq_Receiver:
                 break
             except:
                 if attempt < max_retries - 1:
-                    print(f"Connection failed, retrying in {retry_delay}s... {attempt+1}")
+                    print(f"Connection to '{q_name}' -> '{routing_key}' failed, retrying in {retry_delay}s... {attempt+1}")
                     time.sleep(retry_delay)
                 else:
                     raise
