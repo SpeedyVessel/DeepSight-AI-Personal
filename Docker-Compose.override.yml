@@ -24,7 +24,7 @@ services:
     environment:
       - WEB_SCRAPER_DELAY_MIN=2  # Faster for dev
       - WEB_SCRAPER_DELAY_MAX=5
-      - SCRAPE_INTERVAL_SECONDS=500  # 1 minute between cycles for testing
+      - SCRAPE_INTERVAL_SECONDS=500 # 1 minute between cycles for testing
       - RMQ_HOST=rmq_broker
       - RMQ_PORT=5672
       - RMQ_USER=${RABBITMQ_USER:-guest}
@@ -70,13 +70,13 @@ services:
     environment:
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=compute,utility
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
     # Development logging
     logging:
       driver: "json-file"
@@ -95,6 +95,15 @@ services:
       - RMQ_PORT=5672
       - RMQ_USER=${RABBITMQ_USER:-guest}
       - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+      - OLLAMA_HOST=http://ollama:11434      # <<< ADDED (ensure app hits the Ollama container)
+      - EMBED_MODEL=nomic-embed-text         # <<< ADDED (smaller, purpose-built embedding model)
+      - LLM_MODEL=phi3:mini                  # <<< ADDED
+      # - MILVUS_HOST=standalone             # <<< OPTIONAL (if you externalize these)
+      # - MILVUS_PORT=19530                  # <<< OPTIONAL
+      # - OLLAMA_NO_GPU=1                    # <<< OPTIONAL only if you must force CPU for embeds
+    depends_on:                              # <<< ADDED (ensure Ollama is up before RAG app starts)
+      ollama:
+        condition: service_started
     develop:
       watch:
         - action: sync+restart
