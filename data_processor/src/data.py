@@ -140,7 +140,7 @@ def insert_weather_data(cur, source_id, location_id, hash_id, message_data):
         wind_dir_80m = message_data.get("wind_direction_80m", [])
         wind_dir_120m = message_data.get("wind_direction_120m", [])
         wind_dir_180m = message_data.get("wind_direction_180m", [])
-        wind_gusts_10m = message_data.get("wind_gusts_10m", [])
+        wind_gusts_10m = message_data.get("wind_gusts_10m", []) 
         
         # Determine number of records (use longest array)
         num_records = max(
@@ -198,6 +198,78 @@ def insert_weather_data(cur, source_id, location_id, hash_id, message_data):
         import traceback
         traceback.print_exc()
         raise
+
+def insert_wave_data(cur, source_id, location_id, hash_id, message_data):
+    """
+    Insert wave readings into the database
+    """
+    try:
+        logger.info("Insert wave data")
+
+        wave_height = message_data.get("wave_height")
+        wave_direction = message_data.get("wave_direction")
+        wave_period = message_data.get("wave_period")
+        wind_wave_peak_period = message_data.get("wind_wave_peak_period")
+        wind_wave_height = message_data.get("wind_wave_height")
+        wind_wave_direction = message_data.get("wind_wave_direction")
+        wind_wave_period = message_data.get("wind_wave_period")
+        swell_wave_height = message_data.get("swell_wave_height")
+        swell_wave_direction = message_data.get("swell_wave_direction")
+        swell_wave_period = message_data.get("swell_wave_period")
+        swell_wave_peak_period = message_data.get("swell_wave_peak_period")
+        secondary_swell_wave_height = message_data.get("secondary_swell_wave_height")
+        secondary_swell_wave_period = message_data.get("secondary_swell_wave_period")
+        secondary_swell_wave_direction = message_data.get("secondary_swell_wave_direction")
+        tertiary_swell_wave_height = message_data.get("tertiary_swell_wave_height")
+        tertiary_swell_wave_period = message_data.get("tertiary_swell_wave_period")
+        tertiary_swell_wave_direction = message_data.get("tertiary_swell_wave_direction")
+        sea_surface_temperature = message_data.get("sea_surface_temperature")
+        ocean_current_velocity = message_data.get("ocean_current_velocity")
+        ocean_current_direction = message_data.get("ocean_current_direction")
+        sea_level_height_msl = message_data.get("sea_level_height_msl")
+
+        if all(v is None for v in [
+            wave_height, wave_direction, wave_period,
+            wind_wave_height, swell_wave_height,
+            sea_surface_temperature, ocean_current_velocity
+        ]):
+            logger.warning("No valid wave data found in message — skipping insert.")
+            return
+
+        logger.info("Valid wave data found, proceeding with insert.")
+
+        cur.execute("""
+            INSERT INTO wave_readings (
+                source_id, hash_id, location_id, reading_time,
+                wave_height, wave_direction, wave_period,
+                wind_wave_peak_period, wind_wave_height, wind_wave_direction, wind_wave_period,
+                swell_wave_height, swell_wave_direction, swell_wave_period, swell_wave_peak_period,
+                secondary_swell_wave_height, secondary_swell_wave_period, secondary_swell_wave_direction,
+                tertiary_swell_wave_height, tertiary_swell_wave_period, tertiary_swell_wave_direction,
+                sea_surface_temperature, ocean_current_velocity, ocean_current_direction,
+                sea_level_height_msl, raw_json_data
+            ) VALUES ( %s, %s, NOW(), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT DO NOTHING;
+        """, (
+            hash_id,
+            location_id,
+            wave_height, wave_direction, wave_period,
+            wind_wave_peak_period, wind_wave_height, wind_wave_direction, wind_wave_period,
+            swell_wave_height, swell_wave_direction, swell_wave_period, swell_wave_peak_period,
+            secondary_swell_wave_height, secondary_swell_wave_period, secondary_swell_wave_direction,
+            tertiary_swell_wave_height, tertiary_swell_wave_period, tertiary_swell_wave_direction,
+            sea_surface_temperature, ocean_current_velocity, ocean_current_direction,
+            sea_level_height_msl, json.dumps(message_data)
+        ))
+
+        num_records = cur.rowcount
+        logger.info(f"Succesfully inserted {num_records} wave readings")
+
+    except Exception as e:
+        logger.error(f"Failed to insert wave data: {e}")
+        import traceback
+        traceback.print_exc()
+        raise
  
 def read_cyclone_data(cur) -> list:
     try:
@@ -230,11 +302,25 @@ def read_weather_data(cur) -> list:
         logger.info(f'Found {len(weather_data)} rows in Weather data')
         return weather_data
     except Exception as e:
-        print(f"Error can't read query {e}")
+        print(f"Error can't read weather data query {e}")
 
 def read_wave_data(cur) -> list:
-    #TODO implement wave data sql
-    pass
+    try:
+        cur.execute("""
+            SELECT s.url, l.grid, wr.reading_time,
+                wr.wave_height, wr.wave_direction, wr.wave_period,
+                wr.wind_wave_height, wr.swell_wave_height, wr.sea_surface_temperature,
+                wr.ocean_current_velocity, wr.ocean_current_direction
+            FROM wave_readings wr
+            JOIN sources s ON wr.source_id = s.source_id
+            JOIN locations l ON wr.location_id = l.location_id
+            ORDER BY wr.reading_time DESC;
+        """)
+        wave_data = cur.fetchall()
+        logger.info(f'Found {len(wave_data)} rows in Wave data')
+        return wave_data
+    except Exception as e:
+        print("Error can't read wave data query {e}")
 
 def read_piracy_data(cur) -> list:
     #TODO implement piracy data sql
@@ -265,7 +351,11 @@ def handle_ui_jobs(message_data):
         location_id = insert_location(cur, grid)
         conn.commit()
 
-        cur.execute("SELECT COUNT(*) FROM weather_readings WHERE location_id = %s", (location_id,))
+        cur.execute("""
+            SELECT 
+                (SELECT COUNT(*) FROM weather_readings WHERE location_id = %s) +
+                (SELECT COUNT(*) FROM wave_readings WHERE location_id = %s)
+        """, (location_id, location_id))
         reading_count = cur.fetchone()[0]
 
         if reading_count > 0:
@@ -292,7 +382,7 @@ def handle_weather_data(message_data):
         grid = message_data.get('grid')
         
         request_id = message_data.get('request_id')
-        logger.info(f"This data was being waited on by request: {request_id}")
+        logger.info(f"This weather data was being waited on by request: {request_id}")
         
         cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
         location_id = cur.fetchone()[0]
@@ -339,9 +429,59 @@ def handle_weather_data(message_data):
         if 'conn' in locals() and conn:
             conn.close()    
 
-def handle_wave_data(response):
-    #TODO parse and store wave data message
-    pass
+def handle_wave_data(message_data):
+    logger.info(f" [x] Receiving wave data")
+
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        
+        url = message_data.get('url', 'unknown_source')
+        grid = message_data.get('grid')
+
+        request_id = message_data('request_id')
+        logger.info(f"This wave data was being waited on by request: {request_id}")
+
+        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
+        location_id = cur.fetchone()[0]
+
+        cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
+        source_id = cur.fetchone()[0]
+        
+        cur.execute("SELECT hash_id FROM source_hashes WHERE source_id = %s AND location_id = %s", (source_id, location_id))
+        result = cur.fetchone()[0]
+        o_result = get_hash_by_url_grid(cur, url, grid)
+        logger.info(f"\nOur results from looking up by ids is: {result}\nOur results from looking up by values is: {o_result}")
+
+        if result is None:
+            logger.warning(f"Hash for wave not found yet for {url} @ {grid} - hash handler may not have ran yet")
+            publisher.ensure_connection()
+            time.sleep(3)
+            publisher.publish("newdata.wave", message_data)
+            return
+        hash_id = result
+
+        if not grid:
+            raise ValueError("Missing required field: grid")
+        if not hash_id:
+            raise ValueError(f"No hash found for {url} @ {grid}")
+        
+        insert_wave_data(cur, source_id, location_id, hash_id, message_data)
+        conn.commit()
+
+        logger.info(f"Wave data stored succesfully for {url}")
+        if request_id:
+            check_pending_requests(request_id)
+
+    except Exception as e:
+        logger.error(f"ERROR while processing wave_data: {e}")
+        import traceback
+        traceback.print_exc()
+        if 'conn' in locals() and conn:
+            conn.rollback()
+    finally:
+        if 'conn' in locals() and conn:
+            conn.close()
 
 def handle_store_hash(message_data):
     try:
@@ -516,7 +656,7 @@ def handle_new_location(grid, prompt, request_id):
         publisher.ensure_connection()
         time.sleep(3)
         publisher.publish("scrape.weather", scrape_request)
-        # publisher.publish("scrape.wave", scrape_request)
+        publisher.publish("scrape.wave", scrape_request)
         #TODO need a way to verify all scrapers have returned for store/check pending UI requests
         store_pending_ui_request(grid, prompt, request_id)
     except Exception as e:
@@ -636,8 +776,8 @@ def build_rag_dataset(cur, grid):
     all_data = cur.fetchall()
     logger.info(f"All weather data by location_id: {all_data}")
 
-    cur.execute(
-        """
+    # Weather data query
+    cur.execute("""
         SELECT wr.temperature_2m, wr.apparent_temperature, wr.precipitation_probability, wr.precipitation, wr.pressure_msl, wr.surface_pressure,
         wr.visibility, wr.wind_speed_10m, wr.wind_speed_80m, wr.wind_speed_120m, wr.wind_speed_180m, wr.wind_direction_10m, wr.wind_direction_80m, 
         wr.wind_direction_120m, wr.wind_direction_180m, wr.wind_gusts_10m, l.grid, s.url
@@ -645,9 +785,7 @@ def build_rag_dataset(cur, grid):
         JOIN locations l ON wr.location_id = l.location_id
         JOIN sources s ON wr.source_id = s.source_id
         WHERE l.grid LIKE %s;
-        """,
-        (grid,)
-    )
+        """,(grid,))
     results = cur.fetchall() # This variable will hold the "query results".
     columns = [desc[0] for desc in cur.description]
 
@@ -657,6 +795,30 @@ def build_rag_dataset(cur, grid):
         weather_dict = dict(zip(columns, row_data))
         weather_data.append(weather_dict)
 
+    # Wave data query
+    cur.execute("""
+        SELECT wr.wave_height, wr.wave_direction, wr.wave_period,
+        wr.wind_wave_peak_period, wr.wind_wave_height, wr.wind_wave_direction, wr.wind_wave_period,
+        wr.swell_wave_height, wr.swell_wave_direction, wr.swell_wave_period, wr.swell_wave_peak_period,
+        wr.secondary_swell_wave_height, wr.secondary_swell_wave_period, wr.secondary_swell_wave_direction,
+        wr.tertiary_swell_wave_height, wr.tertiary_swell_wave_period, wr.tertiary_swell_wave_direction,
+        wr.sea_surface_temperature, wr.ocean_current_velocity, wr.ocean_current_direction, wr.sea_level_height_msl,
+        l.grid, s.url
+        FROM wave_readings wr
+        JOIN locations l ON wr.location_id = l.location_id
+        JOIN sources s ON wr.hash_id = s.source_id
+        WHERE l.grid LIKE %s;        
+        """, (grid,))
+    wave_results = cur.fetchall()
+    wave_columns = [desc[0] for desc in cur.description]
+
+    wave_data = []
+    for row in wave_results:
+        row_data = convert_decimals(row)
+        wave_dict = dict(zip(wave_columns, row_data))
+        wave_data.append(wave_dict)
+
+    combined_data = weather_data + wave_data
     #cur.execute(
     #    """
     #    SELECT cf.system_name, cf.grid
@@ -667,13 +829,13 @@ def build_rag_dataset(cur, grid):
     #)
     #results.extend(cur.fetchall())
 
-    if not results:
-        print(f" No records found matching '{grid}'.")
+    if not combined_data:
+        print(f"No records found matching '{grid}'.")
     else:
-        print(f" Found {len(results)} matching records:")
-        for row in results:
+        print(f"Found {len(weather_data)} weather records and {len(wave_data)} wave records ")
+        for row in combined_data:
             print(row)
-    return weather_data
+    return combined_data
 
 # ------------------------------------------------- MAIN --------------------------------------------- #
 

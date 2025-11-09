@@ -1,8 +1,10 @@
 DROP TABLE IF EXISTS weather_readings CASCADE;
+DROP TABLE IF EXISTS wave_readings CASCADE;
 DROP TABLE IF EXISTS cyclone_fix CASCADE;
 DROP TABLE IF EXISTS source_hashes CASCADE;
 DROP TABLE IF EXISTS locations CASCADE;
 DROP TABLE IF EXISTS sources CASCADE;
+DROP TABLE IF EXISTS llm_responses CASCADE;
 
 CREATE TABLE IF NOT EXISTS sources (
     source_id SERIAL PRIMARY KEY,
@@ -61,6 +63,37 @@ CREATE TABLE IF NOT EXISTS weather_readings (
 
     -- Raw backup
     raw_json_data JSONB
+);
+
+CREATE TABLE IF NOT EXISTS wave_readings (
+    reading_id SERIAL PRIMARY KEY,
+    hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
+    source_id INT REFERENCES sources(source_id) ON DELETE CASCADE,
+    location_id INT REFERENCES locations(location_id) ON DELETE CASCADE,
+    reading_time TIMESTAMP,
+    wave_height DECIMAL(6,2),
+    wave_direction DECIMAL(6,2),
+    wave_period DECIMAL(6,2),
+    wind_wave_peak_period DECIMAL(6,2),
+    wind_wave_height DECIMAL(6,2),
+    wind_wave_direction DECIMAL(6,2),
+    wind_wave_period DECIMAL(6,2),
+    swell_wave_height DECIMAL(6,2),
+    swell_wave_direction DECIMAL(6,2),
+    swell_wave_period DECIMAL(6,2),
+    swell_wave_peak_period DECIMAL(6,2),
+    secondary_swell_wave_height DECIMAL(6,2),
+    secondary_swell_wave_period DECIMAL(6,2),
+    secondary_swell_wave_direction DECIMAL(6,2),
+    tertiary_swell_wave_height DECIMAL(6,2),
+    tertiary_swell_wave_period DECIMAL(6,2),
+    tertiary_swell_wave_direction DECIMAL(6,2),
+    sea_surface_temperature DECIMAL(6,2),
+    ocean_current_velocity DECIMAL(6,2),
+    ocean_current_direction DECIMAL(6,2),
+    sea_level_height_msl DECIMAL(6,2),
+    raw_json_data JSONB,
+    created_at TIMESTAMP DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS llm_responses(
