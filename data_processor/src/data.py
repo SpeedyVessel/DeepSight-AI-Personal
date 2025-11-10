@@ -19,18 +19,17 @@ logging.basicConfig(
 from rmq_client import Rmq_Publisher, Rmq_Receiver
 
 logger = logging.getLogger("Data_Processor")
-
+db_connection_lock = threading.Lock()
+pending_request_lock = threading.Lock()
 # ------------------------------------------------- DB Connection ------------------------------------------------------------ #
 def get_db_connection():
     # Establishes and returns a database connection using .env variables.
     load_dotenv()
-    db_connection_lock = threading.Lock()
-    with db_connection_lock:
 
-        return psycopg2.connect(
-            dbname=os.getenv("DB_NAME"), user=os.getenv("DB_USER"),
-            password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
-        )
+    return psycopg2.connect(
+        dbname=os.getenv("DB_NAME"), user=os.getenv("DB_USER"),
+        password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
+    )
 
 # ------------------------------------------------- RMQ Publisher ------------------------------------------------------------ #
 # this object will be callable within the rest of your script.
@@ -355,27 +354,23 @@ def handle_ui_jobs(message_data):
         logger.error("Missing required fields: payload.grid")
         return
     
-     
-    conn = get_db_connection()
-    cur = conn.cursor()
-
     try:
-        location_id = insert_location(cur, grid)
-        conn.commit()
+        with db_connection_lock:
+            conn = get_db_connection()
+            cur = conn.cursor()
 
-        cur.execute("""
-            SELECT 
-                (SELECT COUNT(*) FROM weather_readings WHERE location_id = %s) +
-                (SELECT COUNT(*) FROM wave_readings WHERE location_id = %s)
-        """, (location_id, location_id))
-        reading_count = cur.fetchone()[0]
-
-        if reading_count > 0:
-            logger.info(f"Location found: location_id={location_id}")
-            handle_existing_location(grid, prompt, request_id)
-        else:
-            logger.info(f"No data for grid {grid}, sending to scraper")
-            handle_new_location(grid, prompt, request_id)
+            location_id = insert_location(cur, grid)
+            conn.commit()
+    
+            cur.execute("""
+                SELECT 
+                    (SELECT COUNT(*) FROM weather_readings WHERE location_id = %s) +
+                    (SELECT COUNT(*) FROM wave_readings WHERE location_id = %s)
+            """, (location_id, location_id))
+            reading_count = cur.fetchone()[0]
+            conn.close()
+    
+        
     except Exception as e:
         logger.error(f'Database query failed: {e.__traceback__}')
         send_error_response('Database error', request_id)
@@ -383,296 +378,311 @@ def handle_ui_jobs(message_data):
     finally:
         conn.close()
 
+    if reading_count > 0:
+        logger.info(f"Location found: location_id={location_id}")
+        handle_existing_location(grid, prompt, request_id)
+    else:
+        logger.info(f"No data for grid {grid}, sending to scraper")
+        handle_new_location(grid, prompt, request_id)
+
 def handle_weather_data(message_data):
     logger.info(f" [x] Receiving weather data")
 
-    try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        
-        url = message_data.get('url', 'unknown_source')
-        grid = message_data.get('grid')
-        
-        request_id = message_data.get('request_id')
+    url = message_data.get('url', 'unknown_source')
+    grid = message_data.get('grid')
+
+    request_id = message_data.get('request_id')
+    if request_id is not None:
         logger.info(f"This weather data was being waited on by request: {request_id}")
-        
-        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
-        location_id = cur.fetchone()[0]
 
-        cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
-        source_id = cur.fetchone()[0]
-        
-        cur.execute("SELECT hash_id FROM source_hashes WHERE source_id = %s AND location_id = %s", (source_id, location_id))
-        result = cur.fetchone()[0]
+    with db_connection_lock:
+        try:
+            conn = get_db_connection()
+            cur = conn.cursor()
 
-        if result is None:
-            logger.warning(f"Hash not found yet for {url} @ {grid} - hash handler may not have run yet")
-            # Republish message to queue to retry later
-            publisher.ensure_connection()
-            time.sleep(3)
-            publisher.publish("newdata.weather", message_data)
-            return
+            cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
+            location_id = cur.fetchone()[0]
 
-        hash_id = result       
+            cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
+            source_id = cur.fetchone()[0]
 
-        # Validate required fields
-        if not grid:
-            raise ValueError("Missing required field: grid")
-        if not hash_id:
-            raise ValueError(f"No hash found for {url} @ {grid}")
-        
-        insert_weather_data(cur, source_id, location_id, hash_id, message_data)
-        conn.commit()
+            cur.execute("SELECT hash_id FROM source_hashes WHERE source_id = %s AND location_id = %s", (source_id, location_id))
+            result = cur.fetchone()[0]
 
-        logger.info(f"Weather data stored successfully for {url}")
+            hash_id = result       
 
-        if request_id:
-            check_pending_requests(request_id)
-        
-    except Exception as e:
-        logger.error(f"ERROR while processing weather_data: {e}")
-        import traceback
-        traceback.print_exc()
-        if 'conn' in locals() and conn:
-            conn.rollback()
-    finally:
-        if 'conn' in locals() and conn:
-            conn.close()    
+            # Validate required fields
+            if not grid:
+                raise ValueError("Missing required field: grid")
+            if not hash_id:
+                raise ValueError(f"No hash found for {url} @ {grid}")
+
+            insert_weather_data(cur, source_id, location_id, hash_id, message_data)
+            conn.commit()
+            conn.close()
+
+        except Exception as e:
+            logger.error(f"ERROR while processing weather_data: {e}")
+            import traceback
+            traceback.print_exc()
+            if 'conn' in locals() and conn:
+                conn.rollback()
+        finally:
+            if 'conn' in locals() and conn:
+                conn.close()
+
+    if result is None:
+        logger.warning(f"Hash not found yet for {url} @ {grid} - hash handler may not have run yet")
+        # Republish message to queue to retry later
+        publisher.ensure_connection()
+        time.sleep(3)
+        publisher.publish("newdata.weather", message_data)
+        return
+    
+    logger.info(f"Weather data stored successfully for {url}")
+    if request_id:
+        check_pending_requests(request_id)
 
 def handle_wave_data(message_data):
     logger.info(f" [x] Receiving wave data")
 
-    try:
-        conn = get_db_connection()
-        cur = conn.cursor()
+    with db_connection_lock:
+        try:
+            conn = get_db_connection()
+            cur = conn.cursor()
+
+            url = message_data.get('url', 'unknown_source')
+            grid = message_data.get('grid')
+
+            request_id = message_data.get('request_id')
+            logger.info(f"This wave data was being waited on by request: {request_id}")
+
+            cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
+            location_id = cur.fetchone()[0]
+
+            cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
+            source_id = cur.fetchone()[0]
+
+            cur.execute("SELECT hash_id FROM source_hashes WHERE source_id = %s AND location_id = %s", (source_id, location_id))
+            result = cur.fetchone()[0]
+
+            if not grid:
+                raise ValueError("Missing required field: grid")
+            if not hash_id:
+                raise ValueError(f"No hash found for {url} @ {grid}")
+
+            insert_wave_data(cur, source_id, location_id, hash_id, message_data)
+            conn.commit()
+            conn.close()
         
-        url = message_data.get('url', 'unknown_source')
-        grid = message_data.get('grid')
-
-        request_id = message_data.get('request_id')
-        logger.info(f"This wave data was being waited on by request: {request_id}")
-
-        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
-        location_id = cur.fetchone()[0]
-
-        cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
-        source_id = cur.fetchone()[0]
+        except Exception as e:
+            logger.error(f"ERROR while processing wave_data: {e}")
+            import traceback
+            traceback.print_exc()
+            if 'conn' in locals() and conn:
+                conn.rollback()
+        finally:
+            if 'conn' in locals() and conn:
+                conn.close()
         
-        cur.execute("SELECT hash_id FROM source_hashes WHERE source_id = %s AND location_id = %s", (source_id, location_id))
-        result = cur.fetchone()[0]
-
-        if result is None:
-            logger.warning(f"Hash for wave not found yet for {url} @ {grid} - hash handler may not have ran yet")
-            publisher.ensure_connection()
-            time.sleep(3)
-            publisher.publish("newdata.wave", message_data)
-            return
-        hash_id = result
-
-        if not grid:
-            raise ValueError("Missing required field: grid")
-        if not hash_id:
-            raise ValueError(f"No hash found for {url} @ {grid}")
-        
-        insert_wave_data(cur, source_id, location_id, hash_id, message_data)
-        conn.commit()
-
-        logger.info(f"Wave data stored succesfully for {url}")
-        if request_id:
+    if request_id is not None:
+        with pending_request_lock:
             check_pending_requests(request_id)
 
-    except Exception as e:
-        logger.error(f"ERROR while processing wave_data: {e}")
-        import traceback
-        traceback.print_exc()
-        if 'conn' in locals() and conn:
-            conn.rollback()
-    finally:
-        if 'conn' in locals() and conn:
-            conn.close()
+    if result is None:
+        logger.warning(f"Hash for wave not found yet for {url} @ {grid} - hash handler may not have ran yet")
+        publisher.ensure_connection()
+        time.sleep(3)
+        publisher.publish("newdata.wave", message_data)
+        return
+    
+    hash_id = result
+    logger.info(f"Wave data stored succesfully for {url}")
 
 def handle_store_hash(message_data):
-    try:
-        logger.info(f" [x] Received hashes from Webscraper: \n Message type: {type(message_data)}")
-        
-        # Extract required fields
-        url = message_data.get('url')
-        new_hash = message_data.get('hash')
-        grid = message_data.get('grid')
-        
-        logger.info(f"Storing hash for {url} @ ({grid}): {new_hash[:8]}...")
+    logger.info(f" [x] Received hashes from Webscraper: \n Message type: {type(message_data)}")
+    
+    # Extract required fields
+    url = message_data.get('url')
+    new_hash = message_data.get('hash')
+    grid = message_data.get('grid')
 
-        conn = get_db_connection()
-        cur = conn.cursor()
-        
-        # Get or create source
-        cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
-        result = cur.fetchone()
-        
-        if result:
-            source_id = result[0]
-        else:
-            source_id = insert_data_source(cur, url)
-        
-        # Get location (UI must create it first)
-        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
-        location_result = cur.fetchone()
-        
-        if location_result:
-            location_id = location_result[0]
-        else:
-            location_id = insert_location(cur, grid)
-        
-        conn.commit()
-        
-        # Upsert hash for this source+location
-        cur.execute("""
-            INSERT INTO source_hashes (source_id, location_id, current_hash, last_updated)
-            VALUES (%s, %s, %s, NOW())
-            ON CONFLICT (source_id, location_id) DO UPDATE
-            SET current_hash = EXCLUDED.current_hash,
-                last_updated = NOW()
-            RETURNING hash_id;
-        """, (source_id, location_id, new_hash))
-        
-        hash_id = cur.fetchone()[0]
-        
-        conn.commit()
-        logger.info(f"Hash stored successfully (hash_id: {hash_id})")
+    with db_connection_lock:
+        try:
 
-        return hash_id
-    except Exception as e:
-        logger.error(f"Failed to store hash: {e}")
-        import traceback
-        traceback.print_exc()
-        if 'conn' in locals() and conn:
-            conn.rollback()
-        raise
-    finally:
-        if 'conn' in locals() and conn:
-            conn.close()
+            logger.info(f"Storing hash for {url} @ ({grid}): {new_hash[:8]}...")
+
+            conn = get_db_connection()
+            cur = conn.cursor()
+
+            # Get or create source
+            cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
+            result = cur.fetchone()
+
+            if result:
+                source_id = result[0]
+            else:
+                source_id = insert_data_source(cur, url)
+
+            # Get location (UI must create it first)
+            cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
+            location_result = cur.fetchone()
+
+            if location_result:
+                location_id = location_result[0]
+            else:
+                location_id = insert_location(cur, grid)
+
+            conn.commit()
+
+            # Upsert hash for this source+location
+            cur.execute("""
+                INSERT INTO source_hashes (source_id, location_id, current_hash, last_updated)
+                VALUES (%s, %s, %s, NOW())
+                ON CONFLICT (source_id, location_id) DO UPDATE
+                SET current_hash = EXCLUDED.current_hash,
+                    last_updated = NOW()
+                RETURNING hash_id;
+            """, (source_id, location_id, new_hash))
+
+            hash_id = cur.fetchone()[0]
+
+            conn.commit()
+        except Exception as e:
+                logger.error(f"Failed to store hash: {e}")
+                import traceback
+                traceback.print_exc()
+                if 'conn' in locals() and conn:
+                    conn.rollback()
+                raise
+        finally:
+            if 'conn' in locals() and conn:
+                conn.close()
+    logger.info(f"Hash stored successfully (hash_id: {hash_id})")
+    return hash_id
+       
 
 def handle_get_hash(message_data):
-    try:
-        logger.info(f" [x] Received hash request from Webscraper: \n Message type: {type(message_data)}")
-        conn = get_db_connection()
-        cur = conn.cursor()
-        
-        url = message_data.get('url')
-        grid = message_data.get('grid')
-        reply_to = message_data.get('reply_to')
-
-        # Get or create source
-        cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
-        result = cur.fetchone()
-        
-        if result:
-            source_id = result[0]
-        else:
-            source_id = insert_data_source(cur, url)
-        
-        # Get location (UI must create it first)
-        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
-        location_result = cur.fetchone()
-        
-        if location_result:
-            location_id = location_result[0]
-        else:
-            location_id = insert_location(cur, grid)
-        
-        conn.commit()
-        
-        # Look up source and location
-        cur.execute("""
-            SELECT sh.current_hash, sh.last_updated
-            FROM source_hashes sh
-            JOIN sources s ON sh.source_id = s.source_id
-            JOIN locations l ON sh.location_id = l.location_id
-            WHERE s.url = %s 
-            AND l.grid = %s;
-        """, (url, grid))
-        
-        result = cur.fetchone()
-
-        if result:
-            stored_hash, last_updated = result
-            response = {
-                'url': url,
-                'grid': grid,
-                'hash': stored_hash,
-                'last_updated': last_updated.isoformat(),
-                'found': True
-            }
-            logger.info(f"Hash retrieved: {url} @ ({grid}) -> {stored_hash[:8]}...")
-        else:
-            response = {
-                'url': url,
-                'grid': grid,
-                'hash': None,
-                'found': False
-            }
-            logger.info(f"No hash found for: {url} @ ({grid})")
-        
-        # Publish response back to webscraper
+    logger.info(f" [x] Received hash request from Webscraper: \n Message type: {type(message_data)}")
+    with db_connection_lock:
         try:
-            publisher.publish(reply_to, data=response)        
-        except:
-            publisher.ensure_connection()
-            time.sleep(3)
-            publisher.publish(reply_to, data=response)
-        return response
-        
-    except Exception as e:
-        logger.error(f"Failed to retrieve hash: {e}")
-        raise
-    finally:
-        if conn:
-            conn.close()
+            conn = get_db_connection()
+            cur = conn.cursor()
+
+            url = message_data.get('url')
+            grid = message_data.get('grid')
+            reply_to = message_data.get('reply_to')
+
+            # Get or create source
+            cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
+            result = cur.fetchone()
+
+            if result:
+                source_id = result[0]
+            else:
+                source_id = insert_data_source(cur, url)
+
+            # Get location (UI must create it first)
+            cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
+            location_result = cur.fetchone()
+
+            if location_result:
+                location_id = location_result[0]
+            else:
+                location_id = insert_location(cur, grid)
+
+            conn.commit()
+
+            # Look up source and location
+            cur.execute("""
+                SELECT sh.current_hash, sh.last_updated
+                FROM source_hashes sh
+                JOIN sources s ON sh.source_id = s.source_id
+                JOIN locations l ON sh.location_id = l.location_id
+                WHERE s.url = %s 
+                AND l.grid = %s;
+            """, (url, grid))
+
+            result = cur.fetchone()
+        except Exception as e:
+            logger.error(f"Failed to retrieve hash: {e}")
+            raise
+        finally:
+            if conn:
+                conn.close()
+
+    if result:
+        stored_hash, last_updated = result
+        response = {
+            'url': url,
+            'grid': grid,
+            'hash': stored_hash,
+            'last_updated': last_updated.isoformat(),
+            'found': True
+        }
+        logger.info(f"Hash retrieved: {url} @ ({grid}) -> {stored_hash[:8]}...")
+    else:
+        response = {
+            'url': url,
+            'grid': grid,
+            'hash': None,
+            'found': False
+        }
+        logger.info(f"No hash found for: {url} @ ({grid})")
+    # Publish response back to webscraper
+    try:
+        publisher.publish(reply_to, data=response)        
+    except:
+        publisher.ensure_connection()
+        time.sleep(3)
+        publisher.publish(reply_to, data=response)
+    return response
+
+    
 
 def handle_rag_response(response):
     logger.info(f" [x] Received response from LLM: \n Message type: {type(response)}")
     # TODO update rag_response table to hold a request id
-    try:
-        mgrs_filter = response.get('grid', '')
-        user_prompt = response.get('original_prompt', '')
-        llm_answer = response.get('summary', '')
-        logger.info(f"++++++++++++grid+++++++++++++++\n{mgrs_filter}")
-        logger.info(f"++++++++++++user_prompt+++++++++++++++\n{user_prompt}")
-        logger.info(f"++++++++++++rag_response+++++++++++++++\n{llm_answer}")
-        conn = get_db_connection()
-        cur = conn.cursor()
-        # Insert directly into llm_responses table
-        cur.execute("""
-            INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
-            VALUES (%s, %s, %s);
-        """, (mgrs_filter, user_prompt, llm_answer))
-        conn.commit()
-        conn.close()
-        print(f" Stored LLM response for grid '{mgrs_filter}' in llm_responses table.")
-    except json.JSONDecodeError:
-        print(" Failed to decode LLM response.")
-    except Exception as e:
-        print(f"Database insert failed: {e}")
+    mgrs_filter = response.get('grid', '')
+    user_prompt = response.get('original_prompt', '')
+    llm_answer = response.get('summary', '')
+    with db_connection_lock:
+        try:
+            conn = get_db_connection()
+            cur = conn.cursor()
+            # Insert directly into llm_responses table
+            cur.execute("""
+                INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
+                VALUES (%s, %s, %s);
+            """, (mgrs_filter, user_prompt, llm_answer))
+            conn.commit()
+            conn.close()
+        except json.JSONDecodeError:
+            print(" Failed to decode LLM response.")
+        except Exception as e:
+            print(f"Database insert failed: {e}")
+    print(f" Stored LLM response for grid '{mgrs_filter}' in llm_responses table.")
 
 # ------------------------------------------------- Handler Helper Methods ---------------------------------------- #  
 def handle_existing_location(grid, prompt, request_id):
-    conn = get_db_connection()
-    cur = conn.cursor()
+    with db_connection_lock:
+        conn = get_db_connection()
+        cur = conn.cursor()
 
-    try:
-        search_results = build_rag_dataset(cur, grid)
-    except Exception as e:
-        logger.error(f"Search failed: {e}")
-        send_error_response('DB Search failed', request_id)
-        return
-    finally:
-        conn.close() 
+        try:
+            search_results = build_rag_dataset(cur, grid)
+        except Exception as e:
+            logger.error(f"Search failed: {e}")
+            send_error_response('DB Search failed', request_id)
+            return
+        finally:
+            conn.close() 
     #TODO this should check the date of the search results.  only forward current results to rag
     if search_results:
         logger.info(f"Found {len(search_results)} records, sending to RAG")
         publish_rag_request(grid, prompt, request_id, search_results)
     else:
-        logger.warning(f"No recent data for {grid}, sending to scraper")
+        logger.info(f"No recent data for {grid}, sending to scraper")
         handle_new_location(grid, prompt, request_id)
 
 def handle_new_location(grid, prompt, request_id):
@@ -686,7 +696,8 @@ def handle_new_location(grid, prompt, request_id):
         publisher.publish("scrape.weather", scrape_request)
         publisher.publish("scrape.wave", scrape_request)
         #TODO need a way to verify all scrapers have returned for store/check pending UI requests
-        store_pending_ui_request(grid, prompt, request_id)
+        with pending_request_lock:
+            store_pending_ui_request(grid, prompt, request_id)
     except Exception as e:
         logger.error(f"Failed to trigger scrapers: {e}")
         send_error_response("Failed to start data collection", request_id)
@@ -703,32 +714,21 @@ def store_pending_ui_request(grid, prompt, request_id):
     }
     logger.info(f"Stored pending request {request_id}. Waiting on webscraper...")
 
+# TODO: this happens with a lock, then handle_existing_location also grabs a lock...fix possible deadlock
 def check_pending_requests(request_id):
     """Check if any pending UI requests can now be fulfilled"""
-    logger.info(f"++++++++++++++++++ Checking pending request {request_id}. +++++++++++++++++++++++")
+    logger.info(f"++++++++++++++++++ Checking pending request: {request_id}. +++++++++++++++++++++++")
 
-    try:
-        request = pending_requests.get(request_id)
-        logger.info(f"++++++++++++++++++ Request Pending: {len(pending_requests)} +++++++++++++++++++++++")
-        requests = json.dumps(pending_requests)
-        logger.info(requests)
-    except Exception as e:
-        logger.info(f"Error with accessing request: {e}")
-    if request:
-        # Search database for the new data
-        conn = get_db_connection()
-        cur = conn.cursor()
-        grid = request.get("grid")
-        search_results = build_rag_dataset(cur, grid)
-        conn.close()
-        
-        if search_results:
-            # Send to RAG
-            prompt = request.get('prompt')
-            data = search_results
+    request = pending_requests.get(request_id)
+    if request is not None:
+        logger.info(f"++++++++++++++++++ Pending request found for: {request_id}. +++++++++++++++++++++++")
+        del pending_requests[request_id]
+
+    grid = request.get("grid")
+    prompt = request.get("prompt")
+    
+    handle_existing_location(grid, prompt, request)
             
-            publish_rag_request(grid, prompt, request_id, data)
-            del pending_requests[request_id]
 
 def convert_decimals(data):
     """Convert Decimal objects to float for JSON serialization"""
