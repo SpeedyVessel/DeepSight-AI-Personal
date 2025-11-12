@@ -482,6 +482,59 @@ def get_source_id(url):
         conn.close()
 
     return result
+
+def get_weather_data(location_id):
+    conn = get_db_connection()
+    cur = conn.cursor()
+
+    try:
+        cur.execute("""
+        SELECT wr.temperature_2m, wr.apparent_temperature, wr.precipitation_probability, wr.precipitation, wr.pressure_msl, wr.surface_pressure,
+        wr.visibility, wr.wind_speed_10m, wr.wind_speed_80m, wr.wind_speed_120m, wr.wind_speed_180m, wr.wind_direction_10m, wr.wind_direction_80m, 
+        wr.wind_direction_120m, wr.wind_direction_180m, wr.wind_gusts_10m, l.grid, s.url
+        FROM weather_readings wr
+        JOIN locations l ON wr.location_id = l.location_id
+        JOIN sources s ON wr.source_id = s.source_id
+        WHERE l.grid = %s;
+        """,(location_id,))
+        results = cur.fetchall()
+        columns = [desc[0] for desc in cur.description]
+    except:
+        logger.warning(f"Error reading locations \n {e}")
+    finally:
+        cur.close()
+        conn.close()
+
+    return results, columns
+
+def get_wave_data(location_id):
+    conn = get_db_connection()
+    cur = conn.cursor()
+
+    try:
+        cur.execute("""
+        SELECT wr.wave_height, wr.wave_direction, wr.wave_period,
+        wr.wind_wave_peak_period, wr.wind_wave_height, wr.wind_wave_direction, wr.wind_wave_period,
+        wr.swell_wave_height, wr.swell_wave_direction, wr.swell_wave_period, wr.swell_wave_peak_period,
+        wr.secondary_swell_wave_height, wr.secondary_swell_wave_period, wr.secondary_swell_wave_direction,
+        wr.tertiary_swell_wave_height, wr.tertiary_swell_wave_period, wr.tertiary_swell_wave_direction,
+        wr.sea_surface_temperature, wr.ocean_current_velocity, wr.ocean_current_direction, wr.sea_level_height_msl,
+        l.grid, s.url
+        FROM wave_readings wr
+        JOIN locations l ON wr.location_id = l.location_id
+        JOIN sources s ON wr.hash_id = s.source_id
+        WHERE l.grid LIKE %s;        
+        """, (location_id,))
+        results = cur.fetchall()
+        columns = [desc[0] for desc in cur.description]
+    except:
+        logger.warning(f"Error reading locations \n {e}")
+    finally:
+        cur.close()
+        conn.close()
+
+    return results, columns
+
 # ------------------------------------------------- Handlers for RMQ ---------------------------------------- #
 
 def handle_ui_jobs(message_data):
@@ -516,7 +569,8 @@ def handle_ui_jobs(message_data):
         logger.info(f"No data for grid {grid}, sending to scraper")
         handle_new_location(grid, prompt, request_id)
 
-#  TODO: +++++++++++++++++ helper method for checking url/grid/hash for incoming data.  
+#  TODO: +++++++++++++++++ helper method for checking url/grid/hash for incoming data.
+
 def handle_weather_data(message_data):
     logger.info(f" [x] Receiving weather data")
 
@@ -651,6 +705,7 @@ def handle_get_hash(message_data):
         raise
     finally:
         if conn:
+            cur.close()
             conn.close()
 
     if result:
@@ -691,20 +746,9 @@ def handle_rag_response(response):
     print(f" Stored LLM response for grid '{mgrs_filter}' in llm_responses table.")
 
 # ------------------------------------------------- Handler Helper Methods ---------------------------------------- #  
-# ++++++++++++++ Continue removing locks from methods, locks belong in CRUD methods
 def handle_existing_location(grid, prompt, request_id):
-    with db_connection_lock:
-        conn = get_db_connection()
-        cur = conn.cursor()
-
-        try:
-            search_results = build_rag_dataset(cur, grid)
-        except Exception as e:
-            logger.error(f"Search failed: {e}")
-            send_error_response('DB Search failed', request_id)
-            return
-        finally:
-            conn.close() 
+    search_results = build_rag_dataset(grid)
+ 
     #TODO this should check the date of the search results.  only forward current results to rag
     if search_results:
         logger.info(f"Found {len(search_results)} records, sending to RAG")
@@ -723,13 +767,12 @@ def handle_new_location(grid, prompt, request_id):
         time.sleep(3)
         publisher.publish("scrape.weather", scrape_request)
         publisher.publish("scrape.wave", scrape_request)
-        #TODO need a way to verify all scrapers have returned for store/check pending UI requests
-        with pending_request_lock:
-            store_pending_ui_request(grid, prompt, request_id)
     except Exception as e:
         logger.error(f"Failed to trigger scrapers: {e}")
         send_error_response("Failed to start data collection", request_id)
-
+    
+    #TODO need a way to verify all scrapers have returned for store/check pending UI requests
+    store_pending_ui_request(grid, prompt, request_id)
 
 pending_requests = {}
 
@@ -759,7 +802,6 @@ def check_pending_requests(request_id):
     
     handle_existing_location(grid, prompt, request)
             
-
 def convert_decimals(data):
     """Convert Decimal objects to float for JSON serialization"""
     if isinstance(data, list):
@@ -802,49 +844,20 @@ def send_error_response(message, request_id):
         logger.error(f"Failed to send error response {e}")
 
 # -------------------------------------------------  SEARCH FUNCTION -------------------------------------------------------- # 
-
-def build_rag_dataset(cur, grid):
+# ++++++++++++++ Continue removing locks from methods, locks belong in CRUD methods
+def build_rag_dataset(grid):
     # Searches the database for an MGRS grid based on user input.
     print(f"\n--- Searching for MGRS grid beginning with '{grid}' ---")
     
     # 1. Check if location exists
-    cur.execute("SELECT location_id, grid FROM locations WHERE grid = %s", (grid,))
-    location = cur.fetchone()
-    logger.info(f"Location found: {location}")
+    location_id = get_location_id(grid)
+    logger.info(f"Location found: {location_id}")
 
-    if not location:
+    if location_id is None:
         logger.warning(f"No location found for grid '{grid}'")
         return []
 
-    location_id = location[0]
-
-    # DEBUG: Show what location_ids exist
-    cur.execute("SELECT DISTINCT location_id FROM weather_readings LIMIT 10")
-    existing_locations = cur.fetchall()
-    logger.info(f"Existing location_ids in weather_readings: {existing_locations}")
-    
-    # DEBUG: Show data for YOUR location_id
-    cur.execute("SELECT COUNT(*), location_id FROM weather_readings WHERE location_id = %s GROUP BY location_id", (location_id,))
-    result = cur.fetchone()
-    logger.info(f"Weather readings for location_id {location_id}: {result}")
-    
-    # DEBUG: Show ALL data grouped by location_id
-    cur.execute("SELECT location_id, COUNT(*) FROM weather_readings GROUP BY location_id")
-    all_data = cur.fetchall()
-    logger.info(f"All weather data by location_id: {all_data}")
-
-    # Weather data query
-    cur.execute("""
-        SELECT wr.temperature_2m, wr.apparent_temperature, wr.precipitation_probability, wr.precipitation, wr.pressure_msl, wr.surface_pressure,
-        wr.visibility, wr.wind_speed_10m, wr.wind_speed_80m, wr.wind_speed_120m, wr.wind_speed_180m, wr.wind_direction_10m, wr.wind_direction_80m, 
-        wr.wind_direction_120m, wr.wind_direction_180m, wr.wind_gusts_10m, l.grid, s.url
-        FROM weather_readings wr
-        JOIN locations l ON wr.location_id = l.location_id
-        JOIN sources s ON wr.source_id = s.source_id
-        WHERE l.grid LIKE %s;
-        """,(grid,))
-    results = cur.fetchall() # This variable will hold the "query results".
-    columns = [desc[0] for desc in cur.description]
+    results, columns = get_weather_data(location_id)
 
     weather_data = []
     for row in results:
@@ -852,22 +865,7 @@ def build_rag_dataset(cur, grid):
         weather_dict = dict(zip(columns, row_data))
         weather_data.append(weather_dict)
 
-    # Wave data query
-    cur.execute("""
-        SELECT wr.wave_height, wr.wave_direction, wr.wave_period,
-        wr.wind_wave_peak_period, wr.wind_wave_height, wr.wind_wave_direction, wr.wind_wave_period,
-        wr.swell_wave_height, wr.swell_wave_direction, wr.swell_wave_period, wr.swell_wave_peak_period,
-        wr.secondary_swell_wave_height, wr.secondary_swell_wave_period, wr.secondary_swell_wave_direction,
-        wr.tertiary_swell_wave_height, wr.tertiary_swell_wave_period, wr.tertiary_swell_wave_direction,
-        wr.sea_surface_temperature, wr.ocean_current_velocity, wr.ocean_current_direction, wr.sea_level_height_msl,
-        l.grid, s.url
-        FROM wave_readings wr
-        JOIN locations l ON wr.location_id = l.location_id
-        JOIN sources s ON wr.hash_id = s.source_id
-        WHERE l.grid LIKE %s;        
-        """, (grid,))
-    wave_results = cur.fetchall()
-    wave_columns = [desc[0] for desc in cur.description]
+    wave_results, wave_columns = get_wave_data(location_id)
 
     wave_data = []
     for row in wave_results:
@@ -876,15 +874,6 @@ def build_rag_dataset(cur, grid):
         wave_data.append(wave_dict)
 
     combined_data = weather_data + wave_data
-    #cur.execute(
-    #    """
-    #    SELECT cf.system_name, cf.grid
-    #    FROM cyclone_fix cf
-    #    WHERE cf.grid LIKE %s;
-    #    """,
-    #    (grid,)
-    #)
-    #results.extend(cur.fetchall())
 
     if not combined_data:
         print(f"No records found matching '{grid}'.")
@@ -910,6 +899,7 @@ def main():
         print(f"!!! A fatal error occurred: {e}")
     finally:
         if conn:
+            cur.close()
             conn.close()
             print("Database connection closed.")
 
