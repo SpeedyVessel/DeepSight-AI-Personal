@@ -1,1 +1,0 @@
-from .sample_weather_batch import Weather_data

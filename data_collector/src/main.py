@@ -2,7 +2,6 @@ import time, sys, logging, signal
 from src.config import Config
 from .core.metoc import Scraper_jtwc
 from .core.meteo import Meteo_api_weather, Meteo_api_wave
-from .core.aviation_weather import Weather_data
 
 logging.basicConfig(
     level=logging.INFO,
@@ -24,16 +23,16 @@ def main():
     # this object will be passed into your code.  allowing you to call publisher.publish(<routing_key>, dict[str, any]) 
     # that's it for the publisher!
     weather_publisher = Rmq_Publisher(rmq_host, exchange_name)
-    #wave_publisher = Rmq_Publisher(rmq_host, exchange_name)
+    wave_publisher = Rmq_Publisher(rmq_host, exchange_name)
 
     # Dictionaries of routing keys : handlers
     # Routing keys are messages you would like to receive.
     # handlers are any callable code (can be object, method, lambda etc)
     weather_scraper = Meteo_api_weather(weather_publisher)
-    #wave_scraper = Meteo_api_wave(wave_publisher)
+    wave_scraper = Meteo_api_wave(wave_publisher)
     scrapers = {
         "scrape.weather": weather_scraper,
-        #"scrape.wave": wave_scraper,
+        "scrape.wave": wave_scraper,
         #"scrape.oni": Scraper_ONI_WTS(publisher),
         #"scrape.noaa": Noaa_api_wrapper(publisher),
     }
@@ -43,14 +42,14 @@ def main():
     queue_bindings ={
         "weather_queue": "scrape.weather",
         "hash_response_weather": weather_scraper.response_key,
-        #"wave_queue": "scrape.wave",
-        #"hash_response_wave": wave_scraper.response_key
+        "wave_queue": "scrape.wave",
+        "hash_response_wave": wave_scraper.response_key
         # "oni_queue": "site.oni",
     }
 
     handlers = scrapers.copy()
     handlers[weather_scraper.response_key] = weather_scraper.handle_hash_response
-    #handlers[wave_scraper.response_key] = wave_scraper.handle_hash_response
+    handlers[wave_scraper.response_key] = wave_scraper.handle_hash_response
     receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, handlers)
     receiver.consume()
 

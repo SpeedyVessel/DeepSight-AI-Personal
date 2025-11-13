@@ -37,11 +37,10 @@ class BaseScraper(ABC):
         if self.max_retries is None:
             self.max_retries = Config.MAX_RETRIES
         
-        self.publish_hash_request()
-        
         if  message:
             grid = message.get('grid')
             self.set_grid(grid)
+            self.logger.info(f'Collecting data for grid: {self.get_grid()}')
             self.curr_request = message.get('request_id')
             lat, lng = self.grid_to_latlng(grid)
             self.set_lat(lat)
@@ -55,7 +54,10 @@ class BaseScraper(ABC):
         site_data = None
         if self.grid is None:
             grid = self.latlng_to_mgrs(self.lat, self.lng, 4)
+            self.logger.info(f'Grid was {self.get_grid()} setting grid to {grid}')
             self.set_grid(grid)
+        
+        self.publish_hash_request()
 
         for attempt in range(self.max_retries):
             try:
