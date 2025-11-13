@@ -537,8 +537,9 @@ def get_wave_data(location_id):
         wr.sea_surface_temperature, wr.ocean_current_velocity, wr.ocean_current_direction, wr.sea_level_height_msl,
         l.grid, s.url
         FROM wave_readings wr
-        JOIN locations l ON wr.location_id = l.location_id
-        JOIN sources s ON wr.hash_id = s.source_id
+        JOIN locations l ON wr.location_id = l.location_id       
+        JOIN sources s ON wr.source_id = s.source_id
+            
         WHERE wr.location_id = %s;        
         """, (location_id,))
         results = cur.fetchall()
@@ -828,6 +829,7 @@ def check_pending_requests(request_id):
             
     wave = pending_requests.get('wave')
     weather = pending_requests.get('weather')
+    logger.info(f'wave and weather: {weather}, {wave}')
     if wave and weather:
         handle_existing_location(grid, prompt, request)
         with pending_request_lock:
