@@ -268,35 +268,28 @@ def insert_wave_data(source_id, location_id, hash_id, message_data):
         try:
             logger.info("Insert wave data")
 
-            wave_height = message_data.get("wave_height")
-            wave_direction = message_data.get("wave_direction")
-            wave_period = message_data.get("wave_period")
-            wind_wave_peak_period = message_data.get("wind_wave_peak_period")
-            wind_wave_height = message_data.get("wind_wave_height")
-            wind_wave_direction = message_data.get("wind_wave_direction")
-            wind_wave_period = message_data.get("wind_wave_period")
-            swell_wave_height = message_data.get("swell_wave_height")
-            swell_wave_direction = message_data.get("swell_wave_direction")
-            swell_wave_period = message_data.get("swell_wave_period")
-            swell_wave_peak_period = message_data.get("swell_wave_peak_period")
-            secondary_swell_wave_height = message_data.get("secondary_swell_wave_height")
-            secondary_swell_wave_period = message_data.get("secondary_swell_wave_period")
-            secondary_swell_wave_direction = message_data.get("secondary_swell_wave_direction")
-            tertiary_swell_wave_height = message_data.get("tertiary_swell_wave_height")
-            tertiary_swell_wave_period = message_data.get("tertiary_swell_wave_period")
-            tertiary_swell_wave_direction = message_data.get("tertiary_swell_wave_direction")
-            sea_surface_temperature = message_data.get("sea_surface_temperature")
-            ocean_current_velocity = message_data.get("ocean_current_velocity")
-            ocean_current_direction = message_data.get("ocean_current_direction")
-            sea_level_height_msl = message_data.get("sea_level_height_msl")
-
-            def get_value_safely(message_key):
-                value = message_data.get(message_key)
-                if type(value) is str:
-                    #TODO handle string values
-                    pass
-
-            # TODO: verify we get actual data for each data point.  could be "No Data" and our DB does not handle strings.  
+            wave_height = get_value_safely("wave_height", message_data)
+            wave_direction = get_value_safely("wave_direction", message_data)
+            wave_period = get_value_safely("wave_period", message_data)
+            wind_wave_peak_period = get_value_safely("wind_wave_peak_period", message_data)
+            wind_wave_height = get_value_safely("wind_wave_height", message_data)
+            wind_wave_direction = get_value_safely("wind_wave_direction", message_data)
+            wind_wave_period = get_value_safely("wind_wave_period", message_data)
+            swell_wave_height = get_value_safely("swell_wave_height", message_data)
+            swell_wave_direction = get_value_safely("swell_wave_direction", message_data)
+            swell_wave_period = get_value_safely("swell_wave_period", message_data)
+            swell_wave_peak_period = get_value_safely("swell_wave_peak_period", message_data)
+            secondary_swell_wave_height = get_value_safely("secondary_swell_wave_height", message_data)
+            secondary_swell_wave_period = get_value_safely("secondary_swell_wave_period", message_data)
+            secondary_swell_wave_direction = get_value_safely("secondary_swell_wave_direction", message_data)
+            tertiary_swell_wave_height = get_value_safely("tertiary_swell_wave_height", message_data)
+            tertiary_swell_wave_period = get_value_safely("tertiary_swell_wave_period", message_data)
+            tertiary_swell_wave_direction = get_value_safely("tertiary_swell_wave_direction", message_data)
+            sea_surface_temperature = get_value_safely("sea_surface_temperature", message_data)
+            ocean_current_velocity = get_value_safely("ocean_current_velocity", message_data)
+            ocean_current_direction = get_value_safely("ocean_current_direction", message_data)
+            sea_level_height_msl = get_value_safely("sea_level_height_msl", message_data)
+ 
             if all(v is None for v in [
                 wave_height, wave_direction, wave_period,
                 wind_wave_height, swell_wave_height,
@@ -552,6 +545,23 @@ def get_wave_data(location_id):
 
     return results, columns
 
+def get_value_safely(message_key, message_data):
+    value = message_data.get(message_key)
+    if type(value) is str:
+    #handle "no data" string values
+        if value.strip() == "No Data":
+            return None
+        try:
+            return Decimal(str(value))
+        except Exception:
+            return None
+    elif value is None:
+            return None
+    else:
+        try:
+            return Decimal(str(value))
+        except Exception:
+            return None
 # ------------------------------------------------- Handlers for RMQ ---------------------------------------- #
 
 def handle_ui_jobs(message_data):
@@ -643,11 +653,11 @@ def handle_wave_data(message_data):
         location_id = insert_location(grid)
 
     hash = get_hash_by_url_grid(source_id, location_id)
-    hash_id = None
-    if hash is not None:
-        hash_id = hash[0]
+    #hash_id = None
+    #if hash is not None:
+        #hash_id = hash[0]
 
-    if hash_id is None:
+    if hash is None:
         logger.warning(f"Hash not found yet for {url} @ {grid} - hash handler may not have run yet, republishing message to newdata.wave")
         # Republish message to queue to retry later
         publisher.ensure_connection()

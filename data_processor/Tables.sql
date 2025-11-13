@@ -103,3 +103,14 @@ CREATE TABLE IF NOT EXISTS llm_responses(
     llm_answer TEXT,
     received_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS request_tracker (
+    request_id UUID PRIMARY KEY,                        -- unique ID for each user request, shared across all handlers
+    grid VARCHAR(50) REFERENCES locations(grid) ON DELETE CASCADE,                               
+    user_prompt TEXT,                                     
+    source_type VARCHAR(50),                              
+    status VARCHAR(50) DEFAULT 'pending',                 
+    created_at TIMESTAMPTZ DEFAULT NOW(),                 
+    updated_at TIMESTAMPTZ DEFAULT NOW(),                 
+    completed_at TIMESTAMPTZ                              
+);
