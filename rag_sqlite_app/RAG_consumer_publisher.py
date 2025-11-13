@@ -5,7 +5,7 @@ import json
 import pika
 import pandas as pd # Kept for future flexibility, though not used for primary data loading here
 import uuid
-import logging, signal
+import logging, signal, threading
 
 from typing import Optional
 from pydantic import BaseModel, Field
@@ -28,9 +28,9 @@ logging.basicConfig(
         logging.StreamHandler(),
     ]
 )
-
 from rmq_client import Rmq_Receiver, Rmq_Publisher
 
+vector_store_lock = threading.Lock()
 #RMQ publisher setup
 exchange_name = "events"
 rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
@@ -546,7 +546,7 @@ def process_rag_query(message):
         
         # Assemble final JSON payload
         response_payload = {
-            "job_id": request_id,
+            "request_id": request_id,
             "original_prompt": question,
             "grid": mgrs_query,
             "retrieved_count": len(retrieved_docs),

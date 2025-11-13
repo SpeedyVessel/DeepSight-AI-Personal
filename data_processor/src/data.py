@@ -19,6 +19,7 @@ logging.basicConfig(
 from rmq_client import Rmq_Publisher, Rmq_Receiver
 
 logger = logging.getLogger("Data_Processor")
+
 db_connection_lock = threading.Lock()
 pending_request_lock = threading.Lock()
 # ------------------------------------------------- DB Connection ------------------------------------------------------------ #
@@ -338,19 +339,17 @@ def insert_wave_data(source_id, location_id, hash_id, message_data):
             cur.close()
             conn.close()
 
-def insert_llm_respose(grid, prompt, answer):
+def insert_llm_respose(grid, prompt, answer, request_id):
     """Insert a new llm response"""
     with db_connection_lock:
         conn = get_db_connection()
         cur = conn.cursor()
-        response_id = None
+        response_id = str(request_id)
         try: 
             cur.execute("""
-            INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
-            VALUES (%s, %s, %s);
-        """, (grid, prompt, answer))
-            
-            response_id = cur.fetchone()[0]
+            INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer, request_id)
+            VALUES (%s, %s, %s, %s);
+        """, (grid, prompt, answer, response_id))
             conn.commit()
         except Exception as e:
             logger.warning(f'Database failed to insert llm response {answer}. \n{e}')
@@ -359,7 +358,6 @@ def insert_llm_respose(grid, prompt, answer):
         finally:
             cur.close()
             conn.close()
-    return response_id
  
 def read_cyclone_data() -> list:
     conn = get_db_connection()
@@ -768,8 +766,9 @@ def handle_rag_response(response):
     mgrs_filter = response.get('grid', '')
     user_prompt = response.get('original_prompt', '')
     llm_answer = response.get('summary', '')
+    request_id = response.get('request_id', '')
     
-    insert_llm_respose(mgrs_filter, user_prompt, llm_answer)
+    insert_llm_respose(mgrs_filter, user_prompt, llm_answer, request_id)
     print(f" Stored LLM response for grid '{mgrs_filter}' in llm_responses table.")
 
 # ------------------------------------------------- Handler Helper Methods ---------------------------------------- #  

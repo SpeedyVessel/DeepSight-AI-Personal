@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS llm_responses(
     mgrs_filter VARCHAR(50),
     user_prompt TEXT,
     llm_answer TEXT,
+    request_id TEXT,
     received_at TIMESTAMPTZ DEFAULT NOW()
 );
 
