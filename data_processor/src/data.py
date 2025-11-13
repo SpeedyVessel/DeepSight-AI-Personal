@@ -827,8 +827,8 @@ def check_pending_requests(request_id):
             grid = request.get("grid")
             prompt = request.get("prompt")
             
-    wave = pending_requests.get('wave')
-    weather = pending_requests.get('weather')
+    wave = request.get('wave')
+    weather = request.get('weather')
     logger.info(f'wave and weather: {weather}, {wave}')
     if wave and weather:
         handle_existing_location(grid, prompt, request)
