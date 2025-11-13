@@ -47,6 +47,70 @@ def shut_down(sig, frame):
 signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
 signal.signal(signal.SIGTERM, shut_down)  # Docker stop
 
+#added to handle time series report coming from webscraper
+def preprocess_timeseries_data(report_data: dict) -> list[dict]:
+    """
+    "Unzips" a single data report containing arrays into a list of 
+    dictionaries, one for each timestamp.
+    """
+    
+    # 1. Identify scalar metadata (data that applies to all records)
+    scalar_data = {}
+    array_data_str = {}
+    array_keys = []
+    
+    for key, value in report_data.items():
+        # Check if value is a string that looks like a JSON list
+        if isinstance(value, str) and value.startswith('[') and value.endswith(']'):
+            array_data_str[key] = value
+            array_keys.append(key)
+        else:
+            scalar_data[key] = value
+            
+    # 2. Check for the essential 'date' array which we will loop over
+    if 'date' not in array_keys:
+        logging.warning(f"Skipping report: 'date' array not found. Keys: {report_data.keys()}")
+        # Return it as a single (un-processed) record.
+        return [report_data]
+
+    # 3. Parse all array strings into Python lists
+    parsed_arrays = {}
+    try:
+        for key in array_keys:
+            parsed_arrays[key] = json.loads(array_data_str[key])
+    except json.JSONDecodeError as e:
+        logging.error(f"Failed to parse JSON array in report: {e}. Data: {array_data_str}")
+        return [] # Failed to process
+        
+    # 4. Get the number of records (based on the 'date' array length)
+    try:
+        num_records = len(parsed_arrays['date'])
+    except TypeError:
+         logging.error(f"Failed to get length of 'date' array. Data: {parsed_arrays.get('date')}")
+         return []
+    
+    logging.info(f"Preprocessing 1 report into {num_records} time-step records.")
+    
+    # 5. "Unzip" the arrays into individual records
+    flattened_records = []
+    for i in range(num_records):
+        new_record = scalar_data.copy() # Start with all scalar data (like grid, url)
+        
+        # Add the specific value from each array for this index 'i'
+        for key in array_keys:
+            try:
+                # Check if array is long enough (for safety)
+                if i < len(parsed_arrays[key]):
+                    new_record[key] = parsed_arrays[key][i]
+                else:
+                    new_record[key] = None # Data was missing for this key at this index
+            except (IndexError, TypeError):
+                logging.warning(f"Array '{key}' was shorter than 'date' array or not an array.")
+                new_record[key] = None
+        
+        flattened_records.append(new_record)
+        
+    return flattened_records
 
 # --- RAG PIPELINE COMPONENTS (Moved to global scope for reuse) ---
 
@@ -221,7 +285,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
                 embeddings,
                 collection_name=collection_name,
                 connection_args=milvus_connection_args,
-                auto_id=True,
+                #auto_id=True,
                 index_params=INDEX_PARAMS,
                 search_params=SEARCH_PARAMS
             )
@@ -234,7 +298,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
                 embeddings,
                 collection_name=collection_name,
                 connection_args=milvus_connection_args,
-                auto_id=True,
+                #auto_id=True,
                 index_params=INDEX_PARAMS,
                 search_params=SEARCH_PARAMS
             )
@@ -308,7 +372,7 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
                 embeddings,
                 collection_name=collection_name,
                 connection_args=milvus_connection_args,
-                auto_id=True,
+                #auto_id=True,
                 index_params=INDEX_PARAMS,
                 search_params=SEARCH_PARAMS,
             )
@@ -330,7 +394,7 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
                 embeddings,
                 collection_name=collection_name,
                 connection_args=milvus_connection_args,
-                auto_id=True,
+                #auto_id=True,
                 index_params=INDEX_PARAMS,
                 search_params=SEARCH_PARAMS,
             )
@@ -342,15 +406,78 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
 
 # --- RABBITMQ MESSAGE HANDLERS ---
 
-def handle_indexing_request(message):
-    """Callback function for incoming dataset/indexing messages."""
-    global vector_store
-    try:
+# def handle_indexing_request(message):
+#     """Callback function for incoming dataset/indexing messages."""
+#     global vector_store
+#     try:
 
-        logging.info(f"\n--- Indexing Request Received: {len(message)} records ---")
+#         logging.info(f"\n--- Indexing Request Received: {len(message)} records ---")
+
+#         # Build the new vector store and update the global reference
+#         vector_store = load_data_and_setup_vector_store(message)
+
+#         logging.info("--- Indexing Complete. RAG Processor is ready for queries. ---")
+        
+#     except json.JSONDecodeError:
+#         logging.error(f"Indexing Error: Failed to decode JSON body. Nacking.")
+#     except Exception as e:
+#         logging.error(f"Indexing Error: Failed during vector store creation: {e}")
+#         import traceback
+#         traceback.print_exc()
+def handle_indexing_request(message):
+    """
+    Callback function for incoming dataset/indexing messages.
+    Handles two data formats:
+    1. A LIST of pre-processed records (from data_processor).
+    2. A SINGLE report dictionary (from web_scraper) which may contain
+       time-series arrays that need flattening OR be a "No Data" report.
+    """
+    global vector_store
+    
+    all_flattened_records = []
+    
+    try:
+        if isinstance(message, list):
+            # --- CASE 1: Data from Data Processor ---
+            # The message is ALREADY a list of flat records.
+            logging.info(f"\n--- Indexing Request Received: {len(message)} pre-processed records (from data_processor) ---")
+            all_flattened_records = message
+            
+        elif isinstance(message, dict):
+            # --- CASE 2: Data from Web Scraper ---
+            # The message is a SINGLE report dictionary.
+            item_dict = message
+            grid = item_dict.get('grid', 'UNKNOWN')
+            logging.info(f"\n--- Indexing Request Received: 1 report (from web_scraper) for grid {grid} ---")
+
+            # Check if this single report is a time-series report
+            if isinstance(item_dict.get('date'), str) and item_dict['date'].startswith('['):
+                # This is the Time-Series Report example
+                logging.info("Report is time-series, flattening...")
+                flattened_records = preprocess_timeseries_data(item_dict)
+                all_flattened_records.extend(flattened_records)
+            else:
+                # This is a flat report (e.g., the "No Data" example)
+                # We can add a filter here to IGNORE "No Data" reports
+                if item_dict.get("wave_height") == "No Data" or item_dict.get("temperature_2m") == "No Data":
+                     logging.warning(f"Skipping 'No Data' report for grid {grid}. No data to index.")
+                     return # Stop processing, don't index this.
+                
+                logging.info("Report is flat, processing as single record.")
+                all_flattened_records.append(item_dict)
+        
+        else:
+            logging.error(f"Indexing Error: Received message of unexpected type: {type(message)}")
+            return
+            
+
+        if not all_flattened_records:
+            logging.warning("Indexing: No valid records found after preprocessing.")
+            return # Nothing to index
 
         # Build the new vector store and update the global reference
-        vector_store = load_data_and_setup_vector_store(message)
+        logging.info(f"Total records to index: {len(all_flattened_records)}")
+        vector_store = load_data_and_setup_vector_store(all_flattened_records)
 
         logging.info("--- Indexing Complete. RAG Processor is ready for queries. ---")
         
