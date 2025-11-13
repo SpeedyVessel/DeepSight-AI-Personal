@@ -18,6 +18,7 @@ class Rmq_Receiver:
             routing_key = method.routing_key
 
             handler = self.handlers.get(routing_key)
+            self.logger.info(f"Received message from {routing_key}")
 
             if handler:
                 if hasattr(handler, 'handle_message'):
@@ -28,7 +29,8 @@ class Rmq_Receiver:
                 self.logger.warning(f"No handler for: {routing_key}")
             
             ch.basic_ack(delivery_tag=method.delivery_tag)
-            self.logger.info(f"Received message from {routing_key}")
+            self.logger.info(f"Processing message from {routing_key}")
+            
 
         except Exception as e:
             self.logger.error(f"Callback error: {e}", exc_info=True)            
@@ -69,7 +71,7 @@ class Rmq_Receiver:
                 break
             except:
                 if attempt < max_retries - 1:
-                    print(f"Connection failed, retrying in {retry_delay}s... {attempt+1}")
+                    print(f"Connection to '{q_name}' -> '{routing_key}' failed, retrying in {retry_delay}s... {attempt+1}")
                     time.sleep(retry_delay)
                 else:
                     raise

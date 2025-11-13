@@ -1,4 +1,4 @@
-import openmeteo_requests, pandas as pd, requests_cache, json, struct
+import openmeteo_requests, pandas as pd, requests_cache, json, struct, math
 from datetime import datetime, timezone
 from retry_requests import retry
 from ..base_scraper import BaseScraper
@@ -100,6 +100,9 @@ class Meteo_api_wave(BaseScraper):
     def safe_get_value(self, current, index):
         """Safely get value from API, return None if not available"""
         try:
-            return current.Variables(index).Value()
+            value = current.Variables(index).Value()
+            if math.isnan(value):
+                value = 'No Data'
+            return value
         except (struct.error, IndexError, AttributeError, TypeError):
             return None

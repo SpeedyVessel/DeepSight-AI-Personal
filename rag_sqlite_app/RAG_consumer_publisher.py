@@ -30,6 +30,7 @@ logging.basicConfig(
 )
 
 from rmq_client import Rmq_Receiver, Rmq_Publisher
+
 #RMQ publisher setup
 exchange_name = "events"
 rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
@@ -55,11 +56,11 @@ ollama_host = os.getenv('OLLAMA_HOST', 'http://localhost:11434')
 # This allows to choose a lightweight embedding model like nomic-embed-text
 # via Docker env: EMBED_MODEL=nomic-embed-text
 # It defaults to nomic-embed-text if not set.
-EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
+#EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
 try:
     # NOTE: Ollama will be running as a Docker service named 'ollama' in your compose file
-    #llm = Ollama(model="mistral", base_url=ollama_host)
-    llm = Ollama(model=os.getenv("LLM_MODEL", "phi3:mini"), base_url=ollama_host)  
+    llm = Ollama(model="mistral", base_url=ollama_host)
+    #llm = Ollama(model=os.getenv("LLM_MODEL", "phi3:mini"), base_url=ollama_host)  
 
     logging.info("RAG Processor: Successfully connected to the Mistral model.")
 except Exception as e:
@@ -109,6 +110,7 @@ Question: {input}
 """
 # ----------------------------------------------------------------------
 #index settings
+# we'll keep both for now, for future testing
 # IVF_FLAT (trainable, good baseline,large dataset,slower)
 #tell Milvus what indexing algorithm to use internally for fast similarity search.Uncomment to use:
 #INDEX_PARAMS = {"index_type": "IVF_FLAT", "metric_type": "COSINE", "params": {"nlist": 1024}} 
@@ -117,7 +119,7 @@ Question: {input}
 
 # HNSW (non-trainable, very fast, great recall,fast,small to mid dataset). 
 #tell Milvus what indexing algorithm to use internally for fast similarity search
-INDEX_PARAMS = {"index_type": "HNSW", "metric_type": "COSINE", "params": {"M": 16, "efConstruction": 200}}
+INDEX_PARAMS = {"index_type": "HNSW", "metric_type": "L2", "params": {"M": 16, "efConstruction": 200}}
 #tell Milvus how the search should behave — how many clusters or graph edges to scan when looking for the most similar vectors.
 SEARCH_PARAMS = {"metric_type": "L2", "params": {"ef": 64}}
 
@@ -195,8 +197,8 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
     logging.info(f"Data Loader: Processed data into {len(docs)} chunks.")
 
     logging.info("Milvus Setup: Creating embeddings and building the vector store...")
-    #embeddings = OllamaEmbeddings(model="mistral", base_url=ollama_host)
-    embeddings = OllamaEmbeddings(model=EMBED_MODEL, base_url=ollama_host)
+    embeddings = OllamaEmbeddings(model="mistral", base_url=ollama_host)
+    #embeddings = OllamaEmbeddings(model=EMBED_MODEL, base_url=ollama_host)
     collection_name = "weather_mgrs_data" 
     
     try:
@@ -276,8 +278,7 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
         logging.info("Warm Start: Connected to Milvus.")
 
         # 2) Prepare embeddings early (pulls model into memory)
-        #embeddings = OllamaEmbeddings(model="mistral", base_url=ollama_host)
-        embeddings = OllamaEmbeddings(model=EMBED_MODEL, base_url=ollama_host)
+        embeddings = OllamaEmbeddings(model="mistral", base_url=ollama_host)
         try:
             _ = embeddings.embed_query("warmup")
             logging.info("Warm Start: Embeddings model is warm.")
@@ -295,11 +296,6 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
         # 4) If the collection exists, load it into memory now
         vector = None
         if utility.has_collection(collection_name):
-            # try:
-            #     utility.load_collection(collection_name) # brings index & segments into memory
-            #     logging.info(f"Milvus Warm Start: Loaded '{collection_name}' into memory.")
-            # except Exception as e:
-            #     logging.warning(f"Milvus Warm Start: load_collection failed (non-fatal): {e}")
             try:
                 coll = Collection(collection_name)   # attaches to existing collection
                 coll.load()                          # loads segments to memory
