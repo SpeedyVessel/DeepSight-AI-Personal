@@ -64,6 +64,7 @@ def insert_data_source(url):
     with db_connection_lock:
         conn = get_db_connection()
         cur = conn.cursor()
+        source_id = None
         try: 
             cur.execute('''
                 INSERT INTO sources (url)
@@ -87,6 +88,7 @@ def insert_location(grid):
     with db_connection_lock:
         conn = get_db_connection()
         cur = conn.cursor()
+        location_id = None
         try: 
             cur.execute('''
                 INSERT INTO locations (grid)
@@ -110,6 +112,7 @@ def insert_or_updated_hash(source_id, location_id, new_hash):
     with db_connection_lock:
         conn = get_db_connection()
         cur = conn.cursor()
+        hash_id = None
         try: 
             cur.execute('''
                 INSERT INTO source_hashes (source_id, location_id, current_hash, last_updated)
@@ -128,21 +131,20 @@ def insert_or_updated_hash(source_id, location_id, new_hash):
             conn.close()
     return hash_id
 
-def get_hash_by_url_grid(url, grid):
+def get_hash_by_url_grid(source_id, location_id):
     """Retrieve existing hash for a source+grid"""
     conn = get_db_connection()
     cur = conn.cursor()
+    result = None
     cur.execute('''
-        SELECT sh.current_hash, sh.hash_id
-        FROM source_hashes sh
-        JOIN sources s ON sh.source_id = s.source_id
-        JOIN locations l on sh.location_id = l.location_id
-        where s.url = %s AND l.grid = %s;
-        ''', (url, grid))
+        SELECT hash_id, current_hash, last_updated
+        FROM source_hashes
+        where source_id = %s AND location_id = %s;
+        ''', (source_id, location_id))
     result = cur.fetchone()
     cur.close()
     conn.close()
-    return result if result else (None, None)
+    return result 
     
 def insert_cyclone_data(hash_id, new_data, grid):
     with db_connection_lock:
@@ -348,6 +350,7 @@ def insert_llm_respose(grid, prompt, answer):
     with db_connection_lock:
         conn = get_db_connection()
         cur = conn.cursor()
+        response_id = None
         try: 
             cur.execute("""
             INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
@@ -368,6 +371,7 @@ def insert_llm_respose(grid, prompt, answer):
 def read_cyclone_data() -> list:
     conn = get_db_connection()
     cur = conn.cursor()
+    cyclone_data = None
     try:
         # Cyclone data
         cur.execute("""
@@ -379,16 +383,18 @@ def read_cyclone_data() -> list:
         """)
         cyclone_data = cur.fetchall()
         logger.info(f'Found {len(cyclone_data)} rows in Cyclone data')
-        return cyclone_data
     except Exception as e:
         print(f"Error can't read query {e}")
     finally:
         cur.close()
         conn.close()
+    
+    return cyclone_data
 
 def read_weather_data() -> list:
     conn = get_db_connection()
     cur = conn.cursor()
+    weather_data = None
     try:
         # Weather data
         cur.execute("""
@@ -401,16 +407,18 @@ def read_weather_data() -> list:
         """)
         weather_data = cur.fetchall()
         logger.info(f'Found {len(weather_data)} rows in Weather data')
-        return weather_data
+        
     except Exception as e:
         print(f"Error can't read weather data query {e}")
     finally:
         cur.close()
         conn.close()
+    return weather_data
 
 def read_wave_data() -> list:
     conn = get_db_connection()
     cur = conn.cursor()
+    wave_data = None
     try:
         cur.execute("""
             SELECT s.url, l.grid, wr.reading_time,
@@ -424,12 +432,13 @@ def read_wave_data() -> list:
         """)
         wave_data = cur.fetchall()
         logger.info(f'Found {len(wave_data)} rows in Wave data')
-        return wave_data
     except Exception as e:
         print("Error can't read wave data query {e}")
     finally:
         cur.close()
         conn.close()
+    
+    return wave_data
 
 def read_piracy_data() -> list:
     #TODO implement piracy data sql
@@ -438,7 +447,7 @@ def read_piracy_data() -> list:
 def check_for_scraped_data(location_id):
     conn = get_db_connection()
     cur = conn.cursor()
-
+    reading_count = None
     try:
         cur.execute("""
             SELECT 
@@ -446,7 +455,7 @@ def check_for_scraped_data(location_id):
                 (SELECT COUNT(*) FROM wave_readings WHERE location_id = %s)
         """, (location_id, location_id))
         reading_count = cur.fetchone()[0]
-    except:
+    except Exception as e:
         print(f"Error reading scraped data {e}")
     finally:
         cur.close()
@@ -456,37 +465,43 @@ def check_for_scraped_data(location_id):
 def get_location_id(grid):
     conn = get_db_connection()
     cur = conn.cursor()
-
+    location_id = None
     try:
         cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
-        result = cur.fetchone()[0]
-    except:
+        result = cur.fetchone()
+        if result is not None:
+            location_id = result[0]
+    except Exception as e:
         logger.warning(f"Error reading locations \n {e}")
     finally:
         cur.close()
         conn.close()
 
-    return result
+    return location_id
 
 def get_source_id(url):
     conn = get_db_connection()
     cur = conn.cursor()
+    source_id = None
 
     try:
-        cur.execute("SELECT source_id FROM sources WHERE grid = %s", (url,))
-        result = cur.fetchone()[0]
-    except:
-        logger.warning(f"Error reading locations \n {e}")
+        cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
+        result = cur.fetchone()
+        if result is not None:
+            source_id = result[0]
+    except Exception as e:
+        logger.warning(f"Error reading sources \n {e}")
     finally:
         cur.close()
         conn.close()
 
-    return result
+    return source_id
 
 def get_weather_data(location_id):
     conn = get_db_connection()
     cur = conn.cursor()
-
+    results = None
+    columns = None
     try:
         cur.execute("""
         SELECT wr.temperature_2m, wr.apparent_temperature, wr.precipitation_probability, wr.precipitation, wr.pressure_msl, wr.surface_pressure,
@@ -500,7 +515,7 @@ def get_weather_data(location_id):
         results = cur.fetchall()
         columns = [desc[0] for desc in cur.description]
     except:
-        logger.warning(f"Error reading locations \n {e}")
+        logger.warning(f"Error reading weather data \n {e}")
     finally:
         cur.close()
         conn.close()
@@ -510,6 +525,8 @@ def get_weather_data(location_id):
 def get_wave_data(location_id):
     conn = get_db_connection()
     cur = conn.cursor()
+    results = None
+    columns = None
 
     try:
         cur.execute("""
@@ -527,8 +544,8 @@ def get_wave_data(location_id):
         """, (location_id,))
         results = cur.fetchall()
         columns = [desc[0] for desc in cur.description]
-    except:
-        logger.warning(f"Error reading locations \n {e}")
+    except Exception as e:
+        logger.warning(f"Error reading wave data \n {e}")
     finally:
         cur.close()
         conn.close()
@@ -589,15 +606,17 @@ def handle_weather_data(message_data):
     if location_id is None:
         location_id = insert_location(grid)
     
-    hash_id = get_hash_by_url_grid(source_id, location_id)
+    hash = get_hash_by_url_grid(source_id, location_id)
 
-    if hash_id is None:
+    if hash is None:
         logger.warning(f"Hash not found yet for {url} @ {grid} - hash handler may not have run yet, republishing message to newdata.weather")
         # Republish message to queue to retry later
         publisher.ensure_connection()
         time.sleep(3)
         publisher.publish("newdata.weather", message_data)
         return
+    else:
+        hash_id = hash[0]
     
     insert_weather_data(source_id, location_id, hash_id, message_data)
     logger.info(f" [x] Weather data stored successfully for {grid} from {url}")
@@ -622,8 +641,11 @@ def handle_wave_data(message_data):
     location_id = get_location_id(grid)
     if location_id is None:
         location_id = insert_location(grid)
-    
-    hash_id = get_hash_by_url_grid(source_id, location_id)
+
+    hash = get_hash_by_url_grid(source_id, location_id)
+    hash_id = None
+    if hash is not None:
+        hash_id = hash[0]
 
     if hash_id is None:
         logger.warning(f"Hash not found yet for {url} @ {grid} - hash handler may not have run yet, republishing message to newdata.wave")
@@ -646,29 +668,21 @@ def handle_store_hash(message_data):
     url = message_data.get('url')
     new_hash = message_data.get('hash')
     grid = message_data.get('grid')
-
-    conn = get_db_connection()
-    cur = conn.cursor()
     logger.info(f"Storing hash for {url} @ ({grid}): {new_hash[:8]}...")
     try:
         # Get or create source
-        cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
-        source_id = cur.fetchone()[0]
+        source_id = get_source_id(url)
+        if source_id is None:
+            source_id = insert_data_source(url)
 
         # Get location (UI must create it first)
-        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
-        location_id = cur.fetchone()[0]
+        location_id = get_location_id(grid)
+        if location_id is None:
+            location_id = insert_location(grid)
 
     except Exception as e:
             logger.error(f"Failed to store hash: {e}")
-    finally:
-        cur.close()
-        conn.close()
 
-    if source_id is None:
-        source_id = insert_data_source(url)
-    if location_id is None:
-        location_id = insert_location(cur, grid)
 
     hash_id = insert_or_updated_hash(source_id, location_id, new_hash)
 
@@ -677,8 +691,6 @@ def handle_store_hash(message_data):
 
 def handle_get_hash(message_data):
     logger.info(f" [x] Received hash request from Webscraper: \n Message type: {type(message_data)}")
-    conn = get_db_connection()
-    cur = conn.cursor()
 
     try:
         url = message_data.get('url')
@@ -686,30 +698,22 @@ def handle_get_hash(message_data):
         reply_to = message_data.get('reply_to')
 
         # Get or create source
-        cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
-        source_id = cur.fetchone()[0]
+        source_id = get_source_id(url)
+        if source_id is None:
+            source_id = insert_data_source(url)
 
         # Get location (UI must create it first)
-        cur.execute("SELECT location_id FROM locations WHERE grid = %s", (grid,))
-        location_id = cur.fetchone()[0]
-
-        if source_id is None:
-            source_id = insert_data_source(cur, url)
-
+        location_id = get_location_id(grid)
         if location_id is None:
-            location_id = insert_location(cur, grid)
+            location_id = insert_location(grid)
 
-        result = get_hash_by_url_grid(url, grid)
+        result = get_hash_by_url_grid(source_id, location_id)
     except Exception as e:
         logger.error(f"Failed to retrieve hash: {e}")
         raise
-    finally:
-        if conn:
-            cur.close()
-            conn.close()
 
     if result:
-        stored_hash, last_updated = result
+        hash_id, stored_hash, last_updated = result
         response = {
             'url': url,
             'grid': grid,
@@ -852,13 +856,11 @@ def build_rag_dataset(grid):
     # 1. Check if location exists
     location_id = get_location_id(grid)
     logger.info(f"Location found: {location_id}")
-
     if location_id is None:
         logger.warning(f"No location found for grid '{grid}'")
         return []
 
     results, columns = get_weather_data(location_id)
-
     weather_data = []
     for row in results:
         row_data = convert_decimals(row)
@@ -866,7 +868,6 @@ def build_rag_dataset(grid):
         weather_data.append(weather_dict)
 
     wave_results, wave_columns = get_wave_data(location_id)
-
     wave_data = []
     for row in wave_results:
         row_data = convert_decimals(row)
