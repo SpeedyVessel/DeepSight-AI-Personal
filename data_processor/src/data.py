@@ -443,11 +443,17 @@ def check_for_scraped_data(location_id):
     reading_count = None
     try:
         cur.execute("""
-            SELECT 
-                (SELECT COUNT(*) FROM weather_readings WHERE location_id = %s) +
-                (SELECT COUNT(*) FROM wave_readings WHERE location_id = %s)
-        """, (location_id, location_id))
-        reading_count = cur.fetchone()[0]
+            SELECT COUNT(*) FROM weather_readings WHERE location_id = %s
+        """, (location_id,))
+        weather_count = cur.fetchone()[0]
+        cur.execute("""
+            SELECT COUNT(*) FROM wave_readings WHERE location_id = %s
+        """, (location_id,))
+        wave_count = cur.fetchone()[0]
+        logger.info(f'Weather count: {weather_count}')
+        logger.info(f'Wave Count: {wave_count}')
+
+        reading_count = weather_count + wave_count
     except Exception as e:
         print(f"Error reading scraped data {e}")
     finally:
@@ -503,11 +509,11 @@ def get_weather_data(location_id):
         FROM weather_readings wr
         JOIN locations l ON wr.location_id = l.location_id
         JOIN sources s ON wr.source_id = s.source_id
-        WHERE l.grid = %s;
+        WHERE wr.location_id = %s;
         """,(location_id,))
         results = cur.fetchall()
         columns = [desc[0] for desc in cur.description]
-    except:
+    except Exception as e:
         logger.warning(f"Error reading weather data \n {e}")
     finally:
         cur.close()
@@ -533,7 +539,7 @@ def get_wave_data(location_id):
         FROM wave_readings wr
         JOIN locations l ON wr.location_id = l.location_id
         JOIN sources s ON wr.hash_id = s.source_id
-        WHERE l.grid LIKE %s;        
+        WHERE wr.location_id = %s;        
         """, (location_id,))
         results = cur.fetchall()
         columns = [desc[0] for desc in cur.description]
@@ -583,7 +589,6 @@ def handle_ui_jobs(message_data):
         location_id = insert_location(grid)
         reading_count = check_for_scraped_data(location_id)
     
-        
     except Exception as e:
         logger.error(f'Database query failed: {e.__traceback__}')
         send_error_response('Database error', request_id)
@@ -617,8 +622,11 @@ def handle_weather_data(message_data):
         location_id = insert_location(grid)
     
     hash = get_hash_by_url_grid(source_id, location_id)
+    hash_id = None
+    if hash is not None:
+        hash_id = hash[0]
 
-    if hash is None:
+    if hash_id is None:
         logger.warning(f"Hash not found yet for {url} @ {grid} - hash handler may not have run yet, republishing message to newdata.weather")
         # Republish message to queue to retry later
         publisher.ensure_connection()
@@ -632,6 +640,8 @@ def handle_weather_data(message_data):
     logger.info(f" [x] Weather data stored successfully for {grid} from {url}")
 
     if request_id:
+        logger.info(f"++++++++++++++++++ Pending weather data request found for: {request_id}. +++++++++++++++++++++++")
+        pending_requests[request_id]['weather'] = True
         check_pending_requests(request_id)
 
 def handle_wave_data(message_data):
@@ -653,11 +663,11 @@ def handle_wave_data(message_data):
         location_id = insert_location(grid)
 
     hash = get_hash_by_url_grid(source_id, location_id)
-    #hash_id = None
-    #if hash is not None:
-        #hash_id = hash[0]
+    hash_id = None
+    if hash is not None:
+        hash_id = hash[0]
 
-    if hash is None:
+    if hash_id is None:
         logger.warning(f"Hash not found yet for {url} @ {grid} - hash handler may not have run yet, republishing message to newdata.wave")
         # Republish message to queue to retry later
         publisher.ensure_connection()
@@ -669,6 +679,8 @@ def handle_wave_data(message_data):
     logger.info(f" [x] Wave data stored successfully for {grid} from {url}")
     
     if request_id:
+        logger.info(f"++++++++++++++++++ Pending wave data request found for: {request_id}. +++++++++++++++++++++++")
+        pending_requests[request_id]['wave'] = True
         check_pending_requests(request_id)
 
 def handle_store_hash(message_data):
@@ -796,25 +808,32 @@ def store_pending_ui_request(grid, prompt, request_id):
     with pending_request_lock:
         pending_requests[request_id] = {
             'grid': grid,
-            'prompt': prompt
+            'prompt': prompt,
+            'weather': False,
+            'wave': False
         }
     logger.info(f"Stored pending request {request_id}. Waiting on webscraper...")
 
-# TODO: this happens with a lock, then handle_existing_location also grabs a lock...fix possible deadlock
+# TODO: ensure all data for request has been retrieved
 def check_pending_requests(request_id):
     """Check if any pending UI requests can now be fulfilled"""
-    logger.info(f"++++++++++++++++++ Checking pending request: {request_id}. +++++++++++++++++++++++")
+    print(pending_requests)
 
     with pending_request_lock:
         request = pending_requests.get(request_id)
+        logger.info(f"++++++++++++++++++ Pending request: {request}. +++++++++++++++++++++++")
         if request is not None:
-            logger.info(f"++++++++++++++++++ Pending request found for: {request_id}. +++++++++++++++++++++++")
+            grid = request.get("grid")
+            prompt = request.get("prompt")
+            
+    wave = pending_requests.get('wave')
+    weather = pending_requests.get('weather')
+    if wave and weather:
+        handle_existing_location(grid, prompt, request)
+        with pending_request_lock:
             del pending_requests[request_id]
-
-    grid = request.get("grid")
-    prompt = request.get("prompt")
+            logger.info(f"++++++++++++++++++ Pending request deleted: {request_id}. +++++++++++++++++++++++")
     
-    handle_existing_location(grid, prompt, request)
             
 def convert_decimals(data):
     """Convert Decimal objects to float for JSON serialization"""
