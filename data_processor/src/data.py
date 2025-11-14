@@ -347,7 +347,8 @@ def insert_llm_respose(grid, prompt, answer):
         try: 
             cur.execute("""
             INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
-            VALUES (%s, %s, %s);
+            VALUES (%s, %s, %s)
+            RETURNING id;            
         """, (grid, prompt, answer))
             
             response_id = cur.fetchone()[0]
@@ -831,7 +832,7 @@ def check_pending_requests(request_id):
     weather = request.get('weather')
     logger.info(f'wave and weather: {weather}, {wave}')
     if wave and weather:
-        handle_existing_location(grid, prompt, request)
+        handle_existing_location(grid, prompt, request_id)
         with pending_request_lock:
             del pending_requests[request_id]
             logger.info(f"++++++++++++++++++ Pending request deleted: {request_id}. +++++++++++++++++++++++")
@@ -847,21 +848,43 @@ def convert_decimals(data):
         return float(data)
     return data
 
+# def publish_rag_request(grid, prompt, request_id, data):
+#     """Publish request to RAG system"""
+#     #TODO maybe build data set for RAG, include it in rag_request
+#     logger.info("++++++++++++++++++++++++++++++++++++++++++++++")
+#     rag_request = {
+#         'grid': grid,
+#         'prompt': prompt,
+#         'request_id': request_id
+#     }
+    
+#     try:
+#         publisher.publish("rag.process", rag_request)
+#         publisher.publish("rag.index", data)
+#     except Exception as e:
+#         logger.error(f"Failed to publish RAG request: {e}")
+#         send_error_response('Failed to process request', request_id)
+
+#BEYZA
+# Combine all info into ONE message for the 'rag.index' queue
 def publish_rag_request(grid, prompt, request_id, data):
     """Publish request to RAG system"""
-    #TODO maybe build data set for RAG, include it in rag_request
-    logger.info("++++++++++++++++++++++++++++++++++++++++++++++")
-    rag_request = {
+    logger.info("publishing grid, prompt, request_id,data")
+    
+    # Combine all info into ONE message for the 'rag.index' queue
+    indexing_job = {
         'grid': grid,
         'prompt': prompt,
-        'request_id': request_id
+        'request_id': request_id,
+        'data_records': data  # Nest the data inside
     }
     
     try:
-        publisher.publish("rag.process", rag_request)
-        publisher.publish("rag.index", data)
+        # publisher.publish("rag.process", rag_request) # <--- DO NOT PUBLISH THIS
+        publisher.publish("rag.index", indexing_job)     # <--- Send ONE combined job
+        logger.info(f"Sent indexing job {request_id} to RAG processor.")
     except Exception as e:
-        logger.error(f"Failed to publish RAG request: {e}")
+        logger.error(f"Failed to publish RAG indexing request: {e}")
         send_error_response('Failed to process request', request_id)
 
 def send_error_response(message, request_id):
