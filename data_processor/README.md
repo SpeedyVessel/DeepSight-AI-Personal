@@ -1,0 +1,3 @@
+## Data Processor Service
+  - The Data Processor is a core backend service responsible for managing marine data collection, storage, and retrieval. It acts as the central link between the UI, scrapers, RabbitMQ, PostgreSQL, and the RAG system.
+  - This service ensures that every user request for an MGRS grid is fulfilled, either immediately from the database or by triggering the scrapers to collect fresh data when necessary.
