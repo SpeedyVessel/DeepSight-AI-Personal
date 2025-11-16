@@ -563,6 +563,110 @@ def get_wave_data(location_id):
 
     return results, columns
 
+def insert_pending_request(grid, prompt, request_id):
+    """Insert a new pending request"""
+    with db_connection_lock:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try: 
+            cur.execute("""
+            INSERT INTO request_tracker (request_id, grid, prompt, weather_done, wave_done, status, updated_at)
+            VALUES (%s, %s, %s, FALSE, FALSE, 'pending', NOW())
+            ON CONFLICT (request_id) DO NOTHING;
+            """, (request_id, grid, prompt))
+            conn.commit()
+        except Exception as e:
+            logger.warning(f'Database failed to insert {request_id}. \n{e}')
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+def get_pending_request(request_id):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    row = None
+    logger.info(f"Checking pending request {request_id}.")
+    try:
+        cur.execute("""
+            SELECT grid, prompt, weather_done, wave_done
+            FROM request_tracker
+            WHERE request_id = %s;
+        """, (request_id,))
+        row = cur.fetchone()
+    except Exception as e:
+        logger.warning(f"Error reading request data \n {e}")
+    finally:
+        cur.close()
+        conn.close()
+
+    if not row:
+        logger.warning(f"No request found matchine {request_id}")
+        return row
+    logger.info(f"Request Pending: {request_id}")
+    return row
+
+def update_pending_request(request_id, weather_done: bool, wave_done: bool):
+    """Update a pending request"""
+    with db_connection_lock:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        logger.info(f"Updating pending request {request_id}.\nWeather: {weather_done}\nWave: {wave_done}")
+        try: 
+            if weather_done:
+                cur.execute("""
+                    UPDATE request_tracker
+                    SET weather_done = True,
+                        updated_at = NOW()
+                    WHERE request_id = %s;
+                """, (request_id,))
+            if wave_done:
+                cur.execute("""
+                    UPDATE request_tracker
+                    SET wave_done = True,
+                        updated_at = NOW()
+                    WHERE request_id = %s;
+                """, (request_id,))
+            conn.commit()
+
+            grid, prompt, weather, wave = get_pending_request(request_id)
+            if weather and wave:
+                cur.execute("""
+                    UPDATE request_tracker
+                    SET completed_at = NOW()
+                    WHERE request_id = %s;
+                """, (request_id,))
+
+        except Exception as e:
+            logger.warning(f'Database failed to update pending request {request_id}. \n{e}')
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+def delete_pending_request(request_id):
+    """Delete a pending request"""
+    with db_connection_lock:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        logger.info(f"Deleting pending request {request_id}.")
+        try: 
+            cur.execute("""
+                DELETE FROM request_tracker
+                WHERE request_id = %s;
+            """, (request_id,))
+            conn.commit()
+        except Exception as e:
+            logger.warning(f'Database failed to delete pending request {request_id}. \n{e}')
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+
 def get_value_safely(message_key, message_data):
     value = message_data.get(message_key)
     if type(value) is str:
@@ -650,7 +754,7 @@ def handle_weather_data(message_data):
     logger.info(f" [x] Weather data stored successfully for {grid} from {url}")
 
     if request_id:
-        logger.info(f"++++++++++++++++++ Pending weather data request found for: {request_id}. +++++++++++++++++++++++")
+        update_pending_request(request_id, True, False)
         check_pending_requests(request_id)
 
 def handle_wave_data(message_data):
@@ -689,7 +793,7 @@ def handle_wave_data(message_data):
     logger.info(f" [x] Wave data stored successfully for {grid} from {url}")
     
     if request_id:
-        logger.info(f"++++++++++++++++++ Pending wave data request found for: {request_id}. +++++++++++++++++++++++")
+        update_pending_request(request_id, False, True)
         check_pending_requests(request_id)
 
 def handle_store_hash(message_data):
@@ -778,6 +882,8 @@ def handle_rag_response(response):
     user_prompt = response.get('original_prompt', '')
     llm_answer = response.get('summary', '')
     request_id = response.get('request_id', '')
+
+    logger.info(f"LLM Response: {llm_answer}")
     
     insert_llm_respose(mgrs_filter, user_prompt, llm_answer, request_id)
     print(f" Stored LLM response for grid '{mgrs_filter}' in llm_responses table.")
@@ -807,62 +913,8 @@ def handle_new_location(grid, prompt, request_id):
     except Exception as e:
         logger.error(f"Failed to trigger scrapers: {e}")
         send_error_response("Failed to start data collection", request_id)
-    
-    #TODO need a way to verify all scrapers have returned for store/check pending UI requests
-    store_pending_ui_request(grid, prompt, request_id)
 
-#pending_requests = {}
-
-#def store_pending_ui_request(grid, prompt, request_id):
-#    """Store a pending UI request that's waiting for scraper data"""
-#    with pending_request_lock:
-#        pending_requests[request_id] = {
-#            'grid': grid,
-#            'prompt': prompt,
-#            'weather': False,
-#            'wave': False
-#        }
-#    logger.info(f"Stored pending request {request_id}. Waiting on webscraper...")
-
-# TODO Talk and test with Tim about this logic below
-# TIM: Method looks fine, lets move it to our crud section, and maybe call it insert_pendin... for consistency
-def store_pending_ui_request(grid, prompt, request_id):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        cur.execute("""
-            INSERT INTO request_tracker (request_id, grid, prompt, weather_done, wave_done, status)
-            VALUES (%s, %s, %s, FALSE, FALSE, 'pending')
-            ON CONFLICT (request_id) DO NOTHING;
-        """, (request_id, grid, prompt))
-        conn.commit()
-        logger.info(f"STored pending request {request_id} in request_tracker table. waiting on webscraper...")
-    except Exception as e:
-        conn.rollback()
-        logger.error(f"Failed to store pending request {request_id}: {e}")
-    finally:
-        cur.close()
-        conn.close()
-
-#def check_pending_requests(request_id):
-#    """Check if any pending UI requests can now be fulfilled"""
-#    print(pending_requests)
-#
-#    with pending_request_lock:
-#        request = pending_requests.get(request_id)
-#        logger.info(f"++++++++++++++++++ Pending request: {request}. +++++++++++++++++++++++")
-#        if request is not None:
-#            grid = request.get("grid")
-#            prompt = request.get("prompt")        
-#    wave = request.get('wave')
-#    weather = request.get('weather')
-#    logger.info(f'wave and weather: {weather}, {wave}')
-#
-#    if wave and weather:
-#        handle_existing_location(grid, prompt, request_id)
-#        with pending_request_lock:
-#            del pending_requests[request_id]
-#            logger.info(f"++++++++++++++++++ Pending request deleted: {request_id}. +++++++++++++++++++++++")
+    insert_pending_request(grid, prompt, request_id)
 
 #TODO:  I would suggest splitting this method like we did the others. 2 parts of this are crud, getting the request and deleting the request
 #TODO: The delete needs a db_lock so we absolutely want that in the crud section to help isolate our locks. 
@@ -871,52 +923,11 @@ def store_pending_ui_request(grid, prompt, request_id):
 # To help seperate this in your mind it may be worth it to create a new file for crud operations that houses all the sql statements
 # By doing that we could say no sql statements in data.py, you only access the db through the prepared statements in db_access.py (or whatever you want to name it.) 
 def check_pending_requests(request_id):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        cur.execute("""
-            SELECT grid, prompt, weather_done, wave_done
-            FROM request_tracker
-            WHERE request_id = %s;
-        """, (request_id,))
-        row = cur.fetchone()
-
-        if not row:
-            logger.warning(f"No request found matchine {request_id}")
-        grid, prompt, weather_done, wave_done = row
-
-        logger.info(f"++++++++++++++++++ Checking pending request {request_id}. +++++++++++++++++++++++")
-        logger.info(f"++++++++++++++++++ Request Pending: {request_id} +++++++++++++++++++++++")
-        logger.info(f"wave and weather: {weather_done}, {wave_done}")
-
-        if wave_done and weather_done:
-            handle_existing_location(grid, prompt, request_id)
-
-        #cur.execute("""
-        #    UPDATE request_tracker
-        #    SET status = 'complete',
-        #        updated_at = NOW(),
-        #        completed_at = NOW()
-        #    WHERE request_id = %s;
-        #""", (request_id,))
-        #conn.commit()
-            cur.execute("""
-                    DELETE FROM request_tracker
-                    WHERE request_id = %s;
-                """, (request_id,))
-            conn.commit()
-
-            logger.info(f"++++++++++++++++++ Pending request deleted: {request_id}. +++++++++++++++++++++++")
-
-    except Exception as e:
-        conn.rollback()
-        logger.error(f"Error checking pending request {request_id}:  {e}")
-    finally:
-        cur.close()
-        conn.close()
-
-
-             
+    grid, prompt, weather_done, wave_done = get_pending_request(request_id)
+    
+    if wave_done and weather_done:
+        handle_existing_location(grid, prompt, request_id)
+          
 def convert_decimals(data):
     """Convert Decimal objects to float for JSON serialization"""
     if isinstance(data, list):

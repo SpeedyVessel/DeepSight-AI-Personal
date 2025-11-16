@@ -136,29 +136,29 @@ except Exception as e:
     # sys.exit(1) # Commented out to allow file generation
 
 # --- 2. ENTITY EXTRACTION MODEL (MGRS) ---
-class Location(BaseModel):
-    mgrs: Optional[str] = Field(description="The Military Grid Reference System (MGRS) coordinate string mentioned in the question.")
-
-parser = PydanticOutputParser(pydantic_object=Location)
-
-extraction_prompt = ChatPromptTemplate.from_messages([
-    ("system",
-     """You are a helpful assistant that extracts a single, complete MGRS coordinate string (e.g., 16S CC 74332 32906) from a user's question.
-    CRITICAL: You must remove all spaces from the MGRS string before returning it (e.g., 16SCC7433232906). Please only return a JSON object with the string value, and do not include any other text.
-     If a coordinate is not mentioned, return null.
-
-     Example 1: What was the weather at 12S 43500 50000? -> {{"mgrs": "12S 43500 50000"}}
-     
-     {format_instructions}
-     """),
-    ("user", "{input}")
-])
-# Only create the chain if llm is successfully initialized
-if llm:
-    extraction_chain = extraction_prompt | llm | parser
-else:
-    extraction_chain = None
-    logging.warning("Warning: LLM chain not initialized due to connection error.")
+#########class Location(BaseModel):
+#########    mgrs: Optional[str] = Field(description="The Military Grid Reference System (MGRS) coordinate string mentioned in the question.")
+#########
+#########parser = PydanticOutputParser(pydantic_object=Location)
+#########
+#########extraction_prompt = ChatPromptTemplate.from_messages([
+#########    ("system",
+#########     """You are a helpful assistant that extracts a single, complete MGRS coordinate string (e.g., 16S CC 74332 32906) from a user's question.
+#########    CRITICAL: You must remove all spaces from the MGRS string before returning it (e.g., 16SCC7433232906). Please only return a JSON object with the string value, and do not include any other text.
+#########     If a coordinate is not mentioned, return null.
+#########
+#########     Example 1: What was the weather at 12S 43500 50000? -> {{"mgrs": "12S 43500 50000"}}
+#########     
+#########     {format_instructions}
+#########     """),
+#########    ("user", "{input}")
+#########])
+########## Only create the chain if llm is successfully initialized
+#########if llm:
+#########    extraction_chain = extraction_prompt | llm | parser
+#########else:
+#########    extraction_chain = None
+#########    logging.warning("Warning: LLM chain not initialized due to connection error.")
 
 # --- 3. RAG PROMPT TEMPLATE ---
 rag_prompt_template_string = """
@@ -426,140 +426,65 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
 #         traceback.print_exc()
 
 #second version that handles different data formats
-# def handle_indexing_request(message):
-#     """
-#     Callback function for incoming dataset/indexing messages.
-#     Handles two data formats:
-#     1. A LIST of pre-processed records (from data_processor).
-#     2. A SINGLE report dictionary (from web_scraper) which may contain
-#        time-series arrays that need flattening OR be a "No Data" report.
-#     """
-#     global vector_store
-    
-#     all_flattened_records = []
-    
-#     try:
-#         if isinstance(message, list):
-#             # --- CASE 1: Data from Data Processor ---
-#             # The message is ALREADY a list of flat records.
-#             logging.info(f"\n--- Indexing Request Received: {len(message)} pre-processed records (from data_processor) ---")
-#             all_flattened_records = message
-            
-#         elif isinstance(message, dict):
-#             # --- CASE 2: Data from Web Scraper ---
-#             # The message is a SINGLE report dictionary.
-#             item_dict = message
-#             grid = item_dict.get('grid', 'UNKNOWN')
-#             logging.info(f"\n--- Indexing Request Received: 1 report (from web_scraper) for grid {grid} ---")
-
-#             # Check if this single report is a time-series report
-#             if isinstance(item_dict.get('date'), str) and item_dict['date'].startswith('['):
-#                 # This is the Time-Series Report example
-#                 logging.info("Report is time-series, flattening...")
-#                 flattened_records = preprocess_timeseries_data(item_dict)
-#                 all_flattened_records.extend(flattened_records)
-#             else:
-#                 # This is a flat report (e.g., the "No Data" example)
-#                 # We can add a filter here to IGNORE "No Data" reports
-#                 if item_dict.get("wave_height") == "No Data" or item_dict.get("temperature_2m") == "No Data":
-#                      logging.warning(f"Skipping 'No Data' report for grid {grid}. No data to index.")
-#                      return # Stop processing, don't index this.
-                
-#                 logging.info("Report is flat, processing as single record.")
-#                 all_flattened_records.append(item_dict)
-        
-#         else:
-#             logging.error(f"Indexing Error: Received message of unexpected type: {type(message)}")
-#             return
-            
-
-#         if not all_flattened_records:
-#             logging.warning("Indexing: No valid records found after preprocessing.")
-#             return # Nothing to index
-
-#         # Build the new vector store and update the global reference
-#         logging.info(f"Total records to index: {len(all_flattened_records)}")
-#         vector_store = load_data_and_setup_vector_store(all_flattened_records)
-
-#         logging.info("--- Indexing Complete. RAG Processor is ready for queries. ---")
-        
-#     except json.JSONDecodeError:
-#         logging.error(f"Indexing Error: Failed to decode JSON body. Nacking.")
-#     except Exception as e:
-#         logging.error(f"Indexing Error: Failed during vector store creation: {e}")
-#         import traceback
-#         traceback.print_exc()
- 
 def handle_indexing_request(message):
     """
     Callback function for incoming dataset/indexing messages.
-    This now receives the data AND the prompt to run after indexing.
+    Handles two data formats:
+    1. A LIST of pre-processed records (from data_processor).
+    2. A SINGLE report dictionary (from web_scraper) which may contain
+       time-series arrays that need flattening OR be a "No Data" report.
     """
     global vector_store
-    
-    # 1. Extract all data from the single job message
+  
+    all_flattened_records = []
+  
     try:
-        # Get data from the nested 'data_records' key
-        data_to_index = message.get('data_records', []) 
-        grid = message.get('grid')
-        prompt = message.get('prompt')
-        request_id = message.get('request_id')
-
-        if not data_to_index or not grid or not prompt:
-            logging.error(f"Indexing Error: Message missing 'data_records', 'grid', or 'prompt'.")
-            return
-
-        logging.info(f"\n--- Indexing Request Received: {len(data_to_index)} records for request {request_id} ---")
-        
-        all_flattened_records = []
-        if isinstance(data_to_index, list):
-            all_flattened_records = data_to_index
-        elif isinstance(data_to_index, dict):
-            # ( logic for handling single web-scraper dicts)
-            logging.warning("Received single dict for indexing, ensure this is intended.")
-            item_dict = data_to_index
+        if isinstance(message, list):
+            # --- CASE 1: Data from Data Processor ---
+            # The message is ALREADY a list of flat records.
+            logging.info(f"\n--- Indexing Request Received: {len(message)} pre-processed records (from data_processor) ---")
+            all_flattened_records = message
+          
+        elif isinstance(message, dict):
+            # --- CASE 2: Data from Web Scraper ---
+            # The message is a SINGLE report dictionary.
+            item_dict = message
+            grid = item_dict.get('grid', 'UNKNOWN')
+            logging.info(f"\n--- Indexing Request Received: 1 report (from web_scraper) for grid {grid} ---")
+            # Check if this single report is a time-series report
             if isinstance(item_dict.get('date'), str) and item_dict['date'].startswith('['):
+                # This is the Time-Series Report example
                 logging.info("Report is time-series, flattening...")
                 flattened_records = preprocess_timeseries_data(item_dict)
                 all_flattened_records.extend(flattened_records)
             else:
+                # This is a flat report (e.g., the "No Data" example)
+                # We can add a filter here to IGNORE "No Data" reports
                 if item_dict.get("wave_height") == "No Data" or item_dict.get("temperature_2m") == "No Data":
                      logging.warning(f"Skipping 'No Data' report for grid {grid}. No data to index.")
-                     return 
-                
+                     return # Stop processing, don't index this.
+              
                 logging.info("Report is flat, processing as single record.")
                 all_flattened_records.append(item_dict)
+      
         else:
-            logging.error(f"Indexing Error: 'data_records' is not a list or dict: {type(data_to_index)}")
+            logging.error(f"Indexing Error: Received message of unexpected type: {type(message)}")
             return
-        
+          
         if not all_flattened_records:
             logging.warning("Indexing: No valid records found after preprocessing.")
-            return
-        # --- End of block ---
-
-        # 2. Build the vector store
+            return # Nothing to index
+        # Build the new vector store and update the global reference
         logging.info(f"Total records to index: {len(all_flattened_records)}")
         vector_store = load_data_and_setup_vector_store(all_flattened_records)
-        logging.info(f"--- Indexing Complete for {request_id}. ---")
-
-        # 3. NOW trigger the RAG query
-        # We create the message payload that process_rag_query expects
-        rag_query_payload = {
-            "prompt": prompt,
-            "grid": grid,
-            "request_id": request_id
-        }
-        # Call the function directly
-        process_rag_query(rag_query_payload) 
-
+        logging.info("--- Indexing Complete. RAG Processor is ready for queries. ---")
+      
     except json.JSONDecodeError:
-        logging.error(f"Indexing Error: Failed to decode JSON body.")
+        logging.error(f"Indexing Error: Failed to decode JSON body. Nacking.")
     except Exception as e:
         logging.error(f"Indexing Error: Failed during vector store creation: {e}")
         import traceback
-        traceback.print_exc() 
-
+        traceback.print_exc()
 
 def process_rag_query(message):
     question = message.get("prompt", "")
@@ -568,14 +493,14 @@ def process_rag_query(message):
     logging.info(f"\n--- RAG Processing Started for: '{question}' ---")
     # max_attempts = 3
     # sleep_seconds = 30
-    # while vector_store is None or llm is None or extraction_chain is None:
+    # while vector_store is None or llm is None is None:
     #     if max_attempts > 0:
     #         print(f"Waiting on vector store for {sleep_seconds} before retrying")
     #         max_attempts -= 1
     #         time.sleep(sleep_seconds)
         
     # Check if the vector store is initialized and LLM is ready
-    if vector_store is None or llm is None or extraction_chain is None:
+    if vector_store is None or llm is None is None:
         error_msg = "RAG Error: Core components (Vector Store or LLM) are not initialized. Please ensure the 'rag.index' queue was processed successfully."
         logging.error(error_msg)
         response_payload = {"original_prompt": question, "error": error_msg, "timestamp": time.time()}
