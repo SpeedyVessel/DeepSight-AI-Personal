@@ -1,5 +1,5 @@
 import { analyze } from './api'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Formik } from 'formik'
 import * as Yup from 'yup'
 import SidebarPanels from './SidebarPanels.jsx'
@@ -308,6 +308,30 @@ export default function App () {
     }
   }
 
+  // ---------------------------------------------------------
+  //          SIMPLE POLLING (every 4 seconds)
+  // ---------------------------------------------------------
+  useEffect(() => {
+    if (!currentGrid) return
+    const norm = currentGrid.trim().toUpperCase()
+    if (!norm) return
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`/grid/${norm}/sections`)
+        if (!res.ok) return
+        const data = await res.json()
+        if (data && Object.keys(data).length > 0) {
+          applyNewSections(data)
+        }
+      } catch (err) {
+        console.error("poll error:", err)
+      }
+    }, 4000)
+
+    return () => clearInterval(interval)
+  }, [currentGrid])
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
@@ -341,9 +365,9 @@ export default function App () {
               <Stack direction="row" spacing={2} alignItems="center">
                 {/* "Last updated" is now real time, not hardcoded */}
                 <Typography variant="body2" color="text.secondary">
-                  {lastUpdatedTs
+                  {/*lastUpdatedTs
                     ? `Last updated ${new Date(lastUpdatedTs).toLocaleString()}`
-                    : 'No data yet'}
+                    : 'No data yet'*/}
                 </Typography>
 
                 {/* Export button */}
