@@ -48,7 +48,7 @@ if not publisher:
 
 def on_result(msg):
     job_id = str(msg.get("job_id") or msg.get("request_id") or "")
-    grid = (msg.get("grid") or "").strip().upper()
+    grid = normalize_grid(msg.get("grid") or "")
     status = msg.get("status") or "DONE"
     summary = msg.get("summary")
     sections = msg.get("sections") or {}
@@ -79,6 +79,38 @@ def on_sections(msg):
             "updated_at": msg.get("timestamp") or dt.datetime.utcnow().isoformat() + "Z",
         }
 
+def on_sidebar(msg: dict):
+    grid = normalize_grid(msg.get("grid") or "")
+    if not grid:
+        return
+    
+    #Building a clean object for UI
+    weather_data = {
+      "temperature_2m": msg.get("temperature_2m"),
+      "apparent_temperature": msg.get("apparent_temperature"),
+      "visibility": msg.get("visibility"),
+      "wind_speed_10m": msg.get("wind_speed_10m"),
+      "wind_gusts_10m": msg.get("wind_gusts_10m"), 
+    }
+
+    # Ignore totally empty payloads
+    if all(v is None for v in weather_data.values()):
+        return
+    
+    # Merge into existing sections for this grid
+    existing_sections = GRID_SECTIONS.get(grid, {}).get("sections", {})
+    existing_sections["weather"] = {"data": weather_data}
+
+    GRID_SECTIONS[grid] = {
+        "grid": grid,
+        "sections": existing_sections,
+        "updated_at":msg.get("timestamp") or dt.datetime.utcnow().isformat() + "Z",
+    }
+
+    job_id = str(msg.get("job_id") or msg.get("request_id") or "")
+    if job_id and job_id in RESULTS:
+        RESULTS[job_id]["sections"] = existing_sections
+
 # -------------------- RabbitMQ config --------------------
 RMQ_HOST = "rmq_broker"
 UI_JOBS_QUEUE = "ui_jobs"
@@ -88,6 +120,7 @@ GRID_SECTIONS_QUEUE = "grid_sections"
 # -------------------- In-memory stores -------------------
 RESULTS: dict[str, dict] = {}
 GRID_SECTIONS: dict[str, dict] = {}
+SIDEBAR_DATA: dict[str, dict] = {}
 
 # -------------------- Consumer (background thread) -------
 
@@ -97,6 +130,7 @@ GRID_SECTIONS: dict[str, dict] = {}
 handlers = {
     "rag.response": on_result,
     "static.data": on_sections,
+    "ui.sidebar": on_sidebar,
 }
 
     # Dictionary of queue name : routing key
@@ -104,6 +138,7 @@ handlers = {
 queue_bindings ={
     "grid_sections": "static.data",
     "results": "rag.response",
+    "ui_sidebar": "ui.sidebar",
 }
 
 # This builds your receiver object, and will spawn a thread for each entry in your queue_bindings dictionary
@@ -194,6 +229,6 @@ def get_results(job_id: str):
 
 @app.get("/grid/{grid}/sections")
 def get_grid_sections(grid: str):
-    grid = grid.strip().upper()
+    grid = normalize_grid(grid)
     item = GRID_SECTIONS.get(grid)
     return item["sections"] if item else {}
