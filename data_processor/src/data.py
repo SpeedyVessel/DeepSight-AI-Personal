@@ -651,7 +651,6 @@ def handle_weather_data(message_data):
 
     if request_id:
         logger.info(f"++++++++++++++++++ Pending weather data request found for: {request_id}. +++++++++++++++++++++++")
-        pending_requests[request_id]['weather'] = True
         check_pending_requests(request_id)
 
 def handle_wave_data(message_data):
@@ -691,7 +690,6 @@ def handle_wave_data(message_data):
     
     if request_id:
         logger.info(f"++++++++++++++++++ Pending wave data request found for: {request_id}. +++++++++++++++++++++++")
-        pending_requests[request_id]['wave'] = True
         check_pending_requests(request_id)
 
 def handle_store_hash(message_data):
@@ -827,6 +825,7 @@ def handle_new_location(grid, prompt, request_id):
 #    logger.info(f"Stored pending request {request_id}. Waiting on webscraper...")
 
 # TODO Talk and test with Tim about this logic below
+# TIM: Method looks fine, lets move it to our crud section, and maybe call it insert_pendin... for consistency
 def store_pending_ui_request(grid, prompt, request_id):
     conn = get_db_connection()
     cur = conn.cursor()
@@ -865,6 +864,12 @@ def store_pending_ui_request(grid, prompt, request_id):
 #            del pending_requests[request_id]
 #            logger.info(f"++++++++++++++++++ Pending request deleted: {request_id}. +++++++++++++++++++++++")
 
+#TODO:  I would suggest splitting this method like we did the others. 2 parts of this are crud, getting the request and deleting the request
+#TODO: The delete needs a db_lock so we absolutely want that in the crud section to help isolate our locks. 
+#NOTE: The point of the architecture is to isolate all the db access methods from our code execution.  So when we call the db methods
+# the thread goes to the crud helper, waits until it gets a lock and can do whatever we need, release the lock, return our value. 
+# To help seperate this in your mind it may be worth it to create a new file for crud operations that houses all the sql statements
+# By doing that we could say no sql statements in data.py, you only access the db through the prepared statements in db_access.py (or whatever you want to name it.) 
 def check_pending_requests(request_id):
     conn = get_db_connection()
     cur = conn.cursor()
