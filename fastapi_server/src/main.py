@@ -47,7 +47,7 @@ if not publisher:
 
 
 def on_result(msg):
-    job_id = str(msg.get("job_id") or "")
+    job_id = str(msg.get("job_id") or msg.get("request_id") or "")
     grid = (msg.get("grid") or "").strip().upper()
     status = msg.get("status") or "DONE"
     summary = msg.get("summary")
