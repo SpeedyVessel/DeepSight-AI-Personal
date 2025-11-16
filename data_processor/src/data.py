@@ -299,36 +299,36 @@ def publish_rag_request(grid, prompt, request_id, data):
         send_error_response('Failed to process request', request_id)
 
 ##TODO Test and Check with Sam Regarding the Sidebar
-#def publish_ui_sidebar(grid, request_id):
-#    try:
-#        location_id = db_access.get_location_id(grid)
-#        if location_id is None:
-#            logger.warning(f"No location found for sidebar request: {grid}")
-#            return
-#        results, columns = db_access.get_weather_data(location_id)
-#
-#        if not results:
-#            logger.warning(f"No weather data available yet for sildebar: {grid}")
-#            return
-#        latest_row = results[0]
-#        data_dict = dict(zip(columns, convert_decimals(latest_row)))
-#
-#        sidebar_payload = {
-#            "request_id": request_id,
-#            "grid": grid,
-#            "temperature_2m": data_dict.get("temperature_2m"),
-#            "apparent_temperature": data_dict.get("apparent_temperature"),
-#            "visibility": data_dict.get("visibility"),
-#            "wind_speed_10m": data_dict.get("wind_speed_10m"),
-#            "wind_gusts_10m": data_dict.get("wind_gusts_10m"),
-#            "timestamp": datetime.now(timezone.utc).isoformat()
-#        }
-#
-#        logger.info(f"[+] Publishing sidebar data for {grid}")
-#        publisher.publish("ui.sidebar", sidebar_payload)
-#
-#    except Exception as e:
-#        logger.error(f"Failed to publish sidebar data for {grid}: {e}")
+def publish_ui_sidebar(grid, request_id):
+    try:
+        location_id = db_access.get_location_id(grid)
+        if location_id is None:
+            logger.warning(f"No location found for sidebar request: {grid}")
+            return
+        results, columns = db_access.get_weather_data(location_id)
+
+        if not results:
+            logger.warning(f"No weather data available yet for sildebar: {grid}")
+            return
+        latest_row = results[0]
+        data_dict = dict(zip(columns, convert_decimals(latest_row)))
+
+        sidebar_payload = {
+            "request_id": request_id,
+            "grid": grid,
+            "temperature_2m": data_dict.get("temperature_2m"),
+            "apparent_temperature": data_dict.get("apparent_temperature"),
+            "visibility": data_dict.get("visibility"),
+            "wind_speed_10m": data_dict.get("wind_speed_10m"),
+            "wind_gusts_10m": data_dict.get("wind_gusts_10m"),
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
+
+        logger.info(f"[+] Publishing sidebar data for {grid}")
+        publisher.publish("ui.sidebar", sidebar_payload)
+
+    except Exception as e:
+        logger.error(f"Failed to publish sidebar data for {grid}: {e}")
 
 def send_error_response(message, request_id):
     """Send error response to UI"""
