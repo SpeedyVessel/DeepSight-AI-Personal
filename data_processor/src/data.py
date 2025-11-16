@@ -19,13 +19,9 @@ logging.basicConfig(
 from rmq_client import Rmq_Publisher, Rmq_Receiver
 
 logger = logging.getLogger("Data_Processor")
-<<<<<<< HEAD
-
-=======
 # --------------- Thread Locks ------------------
 # Used to protect critical DB operations from running at the same 
 # time accross multiple threads. Prevents race conditions under heavy load. 
->>>>>>> 47b3f967b5b71c468e6dba07be2fedb76ceaaae2
 db_connection_lock = threading.Lock()
 pending_request_lock = threading.Lock()
 # ------------------------------------------------- DB Connection Helper ----------------------------------------------------- #
@@ -340,17 +336,11 @@ def insert_llm_respose(grid, prompt, answer, request_id):
         response_id = str(request_id)
         try: 
             cur.execute("""
-<<<<<<< HEAD
-            INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer, request_id)
-            VALUES (%s, %s, %s, %s);
-        """, (grid, prompt, answer, response_id))
-=======
             INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
             VALUES (%s, %s, %s)
             RETURNING id;            
         """, (grid, prompt, answer))
             response_id = cur.fetchone()[0]
->>>>>>> 47b3f967b5b71c468e6dba07be2fedb76ceaaae2
             conn.commit()
         except Exception as e:
             logger.warning(f'Database failed to insert llm response {answer}. \n{e}')
@@ -359,12 +349,9 @@ def insert_llm_respose(grid, prompt, answer, request_id):
         finally:
             cur.close()
             conn.close()
-<<<<<<< HEAD
-=======
     return response_id
 
 # -- Read Query Helpers --
->>>>>>> 47b3f967b5b71c468e6dba07be2fedb76ceaaae2
  
 def read_cyclone_data() -> list:
     conn = get_db_connection()
