@@ -80,6 +80,7 @@ def on_sections(msg):
         }
 
 def on_sidebar(msg: dict):
+    logger.info(f"Got sidebar message: {msg}")
     grid = normalize_grid(msg.get("grid") or "")
     if not grid:
         return
@@ -93,6 +94,8 @@ def on_sidebar(msg: dict):
       "wind_gusts_10m": msg.get("wind_gusts_10m"), 
     }
 
+    logger.info(f"Built clean front end object: {weather_data}")
+
     # Ignore totally empty payloads
     if all(v is None for v in weather_data.values()):
         return
@@ -104,7 +107,7 @@ def on_sidebar(msg: dict):
     GRID_SECTIONS[grid] = {
         "grid": grid,
         "sections": existing_sections,
-        "updated_at":msg.get("timestamp") or dt.datetime.utcnow().isformat() + "Z",
+        "updated_at":msg.get("timestamp") or dt.datetime.utcnow().isoformat() + "Z",
     }
 
     job_id = str(msg.get("job_id") or msg.get("request_id") or "")

@@ -251,6 +251,7 @@ def handle_existing_location(grid, prompt, request_id):
     search_results = build_rag_dataset(grid)
     if search_results:
         logger.info(f"Found {len(search_results)} records, sending to RAG")
+        publish_ui_sidebar(grid, request_id)
         publish_rag_request(grid, prompt, request_id, search_results)
     else:
         logger.info(f"No recent data for {grid}, sending to scraper")
@@ -325,6 +326,7 @@ def publish_ui_sidebar(grid, request_id):
         }
 
         logger.info(f"[+] Publishing sidebar data for {grid}")
+        logger.info(f"Sidebar payload: {sidebar_payload}")
         publisher.publish("ui.sidebar", sidebar_payload)
 
     except Exception as e:
@@ -360,13 +362,18 @@ def build_rag_dataset(grid):
     for row in results:
         row_data = convert_decimals(row)
         weather_dict = dict(zip(columns, row_data))
-        combined_data.append(weather_dict)
+    logger.info(f"Weather dict going to RAG: {weather_dict}")
+    combined_data.append(weather_dict)
 
     wave_results, wave_columns = db_access.get_wave_data(location_id)
     for row in wave_results:
         row_data = convert_decimals(row)
         wave_dict = dict(zip(wave_columns, row_data))
-        combined_data.append(wave_dict)
+    logger.info(f"Wave dict going to RAG: {wave_dict}")
+    combined_data.append(wave_dict)
+    logger.info(len(combined_data))
+
+    
 
     if not combined_data:
         logger.info(f"No records found matching '{grid}'.")
