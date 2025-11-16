@@ -156,7 +156,7 @@ class AnalyzeQueuedResponse(BaseModel):
 
 @app.post("/analyze", response_model=AnalyzeQueuedResponse)
 async def analyze(body: AnalyzeRequest):
-    grid = body.grid.strip().upper()
+    grid = normalize_grid(body.grid)
     query = body.query.strip()
     if not grid or not query:
         raise HTTPException(400, "grid and query required")
