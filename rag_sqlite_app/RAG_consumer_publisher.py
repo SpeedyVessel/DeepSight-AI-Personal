@@ -122,7 +122,7 @@ ollama_host = os.getenv('OLLAMA_HOST', 'http://localhost:11434')
 # It defaults to nomic-embed-text if not set.
 #EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
 try:
-    # NOTE: Ollama will be running as a Docker service named 'ollama' in your compose file
+    # NOTE: Ollama will be running as a Docker service named 'ollama' in compose file
     llm = Ollama(model="mistral", base_url=ollama_host)
     #llm = Ollama(model=os.getenv("LLM_MODEL", "phi3:mini"), base_url=ollama_host)  
 
@@ -285,7 +285,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
                 embeddings,
                 collection_name=collection_name,
                 connection_args=milvus_connection_args,
-                #auto_id=True,
+                auto_id=True,
                 index_params=INDEX_PARAMS,
                 search_params=SEARCH_PARAMS
             )
@@ -298,7 +298,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
                 embeddings,
                 collection_name=collection_name,
                 connection_args=milvus_connection_args,
-                #auto_id=True,
+                auto_id=True,
                 index_params=INDEX_PARAMS,
                 search_params=SEARCH_PARAMS
             )
@@ -372,7 +372,7 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
                 embeddings,
                 collection_name=collection_name,
                 connection_args=milvus_connection_args,
-                #auto_id=True,
+                auto_id=True,
                 index_params=INDEX_PARAMS,
                 search_params=SEARCH_PARAMS,
             )
@@ -394,7 +394,7 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
                 embeddings,
                 collection_name=collection_name,
                 connection_args=milvus_connection_args,
-                #auto_id=True,
+                auto_id=True,
                 index_params=INDEX_PARAMS,
                 search_params=SEARCH_PARAMS,
             )
@@ -424,71 +424,141 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
 #         logging.error(f"Indexing Error: Failed during vector store creation: {e}")
 #         import traceback
 #         traceback.print_exc()
+
+#second version that handles different data formats
+# def handle_indexing_request(message):
+#     """
+#     Callback function for incoming dataset/indexing messages.
+#     Handles two data formats:
+#     1. A LIST of pre-processed records (from data_processor).
+#     2. A SINGLE report dictionary (from web_scraper) which may contain
+#        time-series arrays that need flattening OR be a "No Data" report.
+#     """
+#     global vector_store
+    
+#     all_flattened_records = []
+    
+#     try:
+#         if isinstance(message, list):
+#             # --- CASE 1: Data from Data Processor ---
+#             # The message is ALREADY a list of flat records.
+#             logging.info(f"\n--- Indexing Request Received: {len(message)} pre-processed records (from data_processor) ---")
+#             all_flattened_records = message
+            
+#         elif isinstance(message, dict):
+#             # --- CASE 2: Data from Web Scraper ---
+#             # The message is a SINGLE report dictionary.
+#             item_dict = message
+#             grid = item_dict.get('grid', 'UNKNOWN')
+#             logging.info(f"\n--- Indexing Request Received: 1 report (from web_scraper) for grid {grid} ---")
+
+#             # Check if this single report is a time-series report
+#             if isinstance(item_dict.get('date'), str) and item_dict['date'].startswith('['):
+#                 # This is the Time-Series Report example
+#                 logging.info("Report is time-series, flattening...")
+#                 flattened_records = preprocess_timeseries_data(item_dict)
+#                 all_flattened_records.extend(flattened_records)
+#             else:
+#                 # This is a flat report (e.g., the "No Data" example)
+#                 # We can add a filter here to IGNORE "No Data" reports
+#                 if item_dict.get("wave_height") == "No Data" or item_dict.get("temperature_2m") == "No Data":
+#                      logging.warning(f"Skipping 'No Data' report for grid {grid}. No data to index.")
+#                      return # Stop processing, don't index this.
+                
+#                 logging.info("Report is flat, processing as single record.")
+#                 all_flattened_records.append(item_dict)
+        
+#         else:
+#             logging.error(f"Indexing Error: Received message of unexpected type: {type(message)}")
+#             return
+            
+
+#         if not all_flattened_records:
+#             logging.warning("Indexing: No valid records found after preprocessing.")
+#             return # Nothing to index
+
+#         # Build the new vector store and update the global reference
+#         logging.info(f"Total records to index: {len(all_flattened_records)}")
+#         vector_store = load_data_and_setup_vector_store(all_flattened_records)
+
+#         logging.info("--- Indexing Complete. RAG Processor is ready for queries. ---")
+        
+#     except json.JSONDecodeError:
+#         logging.error(f"Indexing Error: Failed to decode JSON body. Nacking.")
+#     except Exception as e:
+#         logging.error(f"Indexing Error: Failed during vector store creation: {e}")
+#         import traceback
+#         traceback.print_exc()
+ 
 def handle_indexing_request(message):
     """
     Callback function for incoming dataset/indexing messages.
-    Handles two data formats:
-    1. A LIST of pre-processed records (from data_processor).
-    2. A SINGLE report dictionary (from web_scraper) which may contain
-       time-series arrays that need flattening OR be a "No Data" report.
+    This now receives the data AND the prompt to run after indexing.
     """
     global vector_store
     
-    all_flattened_records = []
-    
+    # 1. Extract all data from the single job message
     try:
-        if isinstance(message, list):
-            # --- CASE 1: Data from Data Processor ---
-            # The message is ALREADY a list of flat records.
-            logging.info(f"\n--- Indexing Request Received: {len(message)} pre-processed records (from data_processor) ---")
-            all_flattened_records = message
-            
-        elif isinstance(message, dict):
-            # --- CASE 2: Data from Web Scraper ---
-            # The message is a SINGLE report dictionary.
-            item_dict = message
-            grid = item_dict.get('grid', 'UNKNOWN')
-            logging.info(f"\n--- Indexing Request Received: 1 report (from web_scraper) for grid {grid} ---")
+        # Get data from the nested 'data_records' key
+        data_to_index = message.get('data_records', []) 
+        grid = message.get('grid')
+        prompt = message.get('prompt')
+        request_id = message.get('request_id')
 
-            # Check if this single report is a time-series report
+        if not data_to_index or not grid or not prompt:
+            logging.error(f"Indexing Error: Message missing 'data_records', 'grid', or 'prompt'.")
+            return
+
+        logging.info(f"\n--- Indexing Request Received: {len(data_to_index)} records for request {request_id} ---")
+        
+        all_flattened_records = []
+        if isinstance(data_to_index, list):
+            all_flattened_records = data_to_index
+        elif isinstance(data_to_index, dict):
+            # ( logic for handling single web-scraper dicts)
+            logging.warning("Received single dict for indexing, ensure this is intended.")
+            item_dict = data_to_index
             if isinstance(item_dict.get('date'), str) and item_dict['date'].startswith('['):
-                # This is the Time-Series Report example
                 logging.info("Report is time-series, flattening...")
                 flattened_records = preprocess_timeseries_data(item_dict)
                 all_flattened_records.extend(flattened_records)
             else:
-                # This is a flat report (e.g., the "No Data" example)
-                # We can add a filter here to IGNORE "No Data" reports
                 if item_dict.get("wave_height") == "No Data" or item_dict.get("temperature_2m") == "No Data":
                      logging.warning(f"Skipping 'No Data' report for grid {grid}. No data to index.")
-                     return # Stop processing, don't index this.
+                     return 
                 
                 logging.info("Report is flat, processing as single record.")
                 all_flattened_records.append(item_dict)
-        
         else:
-            logging.error(f"Indexing Error: Received message of unexpected type: {type(message)}")
+            logging.error(f"Indexing Error: 'data_records' is not a list or dict: {type(data_to_index)}")
             return
-            
-
+        
         if not all_flattened_records:
             logging.warning("Indexing: No valid records found after preprocessing.")
-            return # Nothing to index
+            return
+        # --- End of block ---
 
-        # Build the new vector store and update the global reference
+        # 2. Build the vector store
         logging.info(f"Total records to index: {len(all_flattened_records)}")
         vector_store = load_data_and_setup_vector_store(all_flattened_records)
+        logging.info(f"--- Indexing Complete for {request_id}. ---")
 
-        logging.info("--- Indexing Complete. RAG Processor is ready for queries. ---")
-        
+        # 3. NOW trigger the RAG query
+        # We create the message payload that process_rag_query expects
+        rag_query_payload = {
+            "prompt": prompt,
+            "grid": grid,
+            "request_id": request_id
+        }
+        # Call the function directly
+        process_rag_query(rag_query_payload) 
+
     except json.JSONDecodeError:
-        logging.error(f"Indexing Error: Failed to decode JSON body. Nacking.")
+        logging.error(f"Indexing Error: Failed to decode JSON body.")
     except Exception as e:
         logging.error(f"Indexing Error: Failed during vector store creation: {e}")
         import traceback
-        traceback.print_exc()
- 
- 
+        traceback.print_exc() 
 
 
 def process_rag_query(message):
@@ -600,8 +670,8 @@ if __name__ == '__main__':
     except Exception as e:
         logging.error(f"Warm Start: unexpected error: {e}")
 
-    # This builds receiver object, and will spawn a thread for each entry in your queue_bindings dictionary
-    # Everytime you get a message it will be routed to the appropriate handler in your handlers dictionary
+    # This builds receiver object, and will spawn a thread for each entry in queue_bindings dictionary
+    # Everytime you get a message it will be routed to the appropriate handler in handlers dictionary
     receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, handlers)
     receiver.consume()
 

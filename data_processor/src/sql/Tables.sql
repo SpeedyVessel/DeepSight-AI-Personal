@@ -109,10 +109,21 @@ CREATE TABLE IF NOT EXISTS llm_responses(
 CREATE TABLE IF NOT EXISTS request_tracker (
     request_id UUID PRIMARY KEY,                        -- unique ID for each user request, shared across all handlers
     grid VARCHAR(50) REFERENCES locations(grid) ON DELETE CASCADE,                               
-    user_prompt TEXT,                                     
-    source_type VARCHAR(50),                              
+    prompt TEXT,
+    weather_done BOOLEAN DEFAULT FALSE,
+    wave_done BOOLEAN DEFAULT FALSE,                                     
+    --source_type VARCHAR(50),                              
     status VARCHAR(50) DEFAULT 'pending',                 
     created_at TIMESTAMPTZ DEFAULT NOW(),                 
     updated_at TIMESTAMPTZ DEFAULT NOW(),                 
-    completed_at TIMESTAMPTZ                              
+    completed_at TIMESTAMPTZ      
+
+    --grid, prompt, weather, wave   
+    --store/tie it with request_id 
+    -- store_pending_ui_request  
+
+    --2m , apparent, visibility, wind spped at 10m, wind guests,    
+    -- Define a pusbilsher to slide bar for UI either eith fastapi or rabbitmq 
+    -- timestamp with it
+    -- take variable out of get_weather_data            
 );

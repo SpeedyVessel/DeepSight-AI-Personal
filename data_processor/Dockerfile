@@ -21,10 +21,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy only source code
 COPY data_processor/src/ ./src/
-COPY data_processor/Tables.sql .
-# COPY sampledata.csv . 
-# COPY hash_data.json .                
-# COPY scraped_data/ ./scraped_data/
 
 RUN chown -R processor:processor /app
 

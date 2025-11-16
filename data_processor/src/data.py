@@ -19,19 +19,23 @@ logging.basicConfig(
 from rmq_client import Rmq_Publisher, Rmq_Receiver
 
 logger = logging.getLogger("Data_Processor")
+<<<<<<< HEAD
 
+=======
+# --------------- Thread Locks ------------------
+# Used to protect critical DB operations from running at the same 
+# time accross multiple threads. Prevents race conditions under heavy load. 
+>>>>>>> 47b3f967b5b71c468e6dba07be2fedb76ceaaae2
 db_connection_lock = threading.Lock()
 pending_request_lock = threading.Lock()
-# ------------------------------------------------- DB Connection ------------------------------------------------------------ #
+# ------------------------------------------------- DB Connection Helper ----------------------------------------------------- #
 def get_db_connection():
     # Establishes and returns a database connection using .env variables.
     load_dotenv()
-
     return psycopg2.connect(
         dbname=os.getenv("DB_NAME"), user=os.getenv("DB_USER"),
         password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
     )
-
 # ------------------------------------------------- RMQ Publisher ------------------------------------------------------------ #
 # this object will be callable within the rest of your script.
 # You call publisher.publish(<routing_key>, dict[str, any])
@@ -60,6 +64,9 @@ for attempt in range(max_retries):
             raise RuntimeError("Failed to initialize RabbitMQ publisher")
 
 # ------------------------------------------------- DB CRUD Helper Methods ------------------------------------------ #
+
+# -- Insert / Upsert Helpers --
+
 def insert_data_source(url):
     """Insert a new source or update existing one"""
     with db_connection_lock:
@@ -131,23 +138,9 @@ def insert_or_updated_hash(source_id, location_id, new_hash):
             cur.close()
             conn.close()
     return hash_id
-
-def get_hash_by_url_grid(source_id, location_id):
-    """Retrieve existing hash for a source+grid"""
-    conn = get_db_connection()
-    cur = conn.cursor()
-    result = None
-    cur.execute('''
-        SELECT hash_id, current_hash, last_updated
-        FROM source_hashes
-        where source_id = %s AND location_id = %s;
-        ''', (source_id, location_id))
-    result = cur.fetchone()
-    cur.close()
-    conn.close()
-    return result 
     
 def insert_cyclone_data(hash_id, new_data, grid):
+    """Insert cyclone fix record record if data exists"""
     with db_connection_lock:
         conn = get_db_connection()
         cur = conn.cursor()
@@ -347,9 +340,17 @@ def insert_llm_respose(grid, prompt, answer, request_id):
         response_id = str(request_id)
         try: 
             cur.execute("""
+<<<<<<< HEAD
             INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer, request_id)
             VALUES (%s, %s, %s, %s);
         """, (grid, prompt, answer, response_id))
+=======
+            INSERT INTO llm_responses (mgrs_filter, user_prompt, llm_answer)
+            VALUES (%s, %s, %s)
+            RETURNING id;            
+        """, (grid, prompt, answer))
+            response_id = cur.fetchone()[0]
+>>>>>>> 47b3f967b5b71c468e6dba07be2fedb76ceaaae2
             conn.commit()
         except Exception as e:
             logger.warning(f'Database failed to insert llm response {answer}. \n{e}')
@@ -358,6 +359,12 @@ def insert_llm_respose(grid, prompt, answer, request_id):
         finally:
             cur.close()
             conn.close()
+<<<<<<< HEAD
+=======
+    return response_id
+
+# -- Read Query Helpers --
+>>>>>>> 47b3f967b5b71c468e6dba07be2fedb76ceaaae2
  
 def read_cyclone_data() -> list:
     conn = get_db_connection()
@@ -435,6 +442,8 @@ def read_piracy_data() -> list:
     #TODO implement piracy data sql
     pass
 
+# -- Scrape Check Helper --
+
 def check_for_scraped_data(location_id):
     conn = get_db_connection()
     cur = conn.cursor()
@@ -458,6 +467,23 @@ def check_for_scraped_data(location_id):
         cur.close()
         conn.close()
     return reading_count
+
+# -- GET Helpers --
+
+def get_hash_by_url_grid(source_id, location_id):
+    """Retrieve existing hash for a source+grid"""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    result = None
+    cur.execute('''
+        SELECT hash_id, current_hash, last_updated
+        FROM source_hashes
+        where source_id = %s AND location_id = %s;
+        ''', (source_id, location_id))
+    result = cur.fetchone()
+    cur.close()
+    conn.close()
+    return result 
 
 def get_location_id(grid):
     conn = get_db_connection()
@@ -567,9 +593,11 @@ def get_value_safely(message_key, message_data):
             return Decimal(str(value))
         except Exception:
             return None
-# ------------------------------------------------- Handlers for RMQ ---------------------------------------- #
+        
+# ------------------------------------------------------- RMQ Handlers ------------------------------------------------------- #
 
 def handle_ui_jobs(message_data):
+    """Handle UI request for a grid"""
     payload = message_data.get('payload', {})
     logger.info(payload)
     grid = payload.get('grid')
@@ -583,26 +611,23 @@ def handle_ui_jobs(message_data):
     if not grid:
         logger.error("Missing required fields: payload.grid")
         return
-    
     try:
         location_id = insert_location(grid)
         reading_count = check_for_scraped_data(location_id)
-    
     except Exception as e:
         logger.error(f'Database query failed: {e.__traceback__}')
         send_error_response('Database error', request_id)
         return
-
     if reading_count > 0:
         logger.info(f"Location found: location_id={location_id}")
         handle_existing_location(grid, prompt, request_id)
     else:
         logger.info(f"No data for grid {grid}, sending to scraper")
         handle_new_location(grid, prompt, request_id)
-
 #  TODO: +++++++++++++++++ helper method for checking url/grid/hash for incoming data.
 
 def handle_weather_data(message_data):
+    """Handle incoming weather data"""
     logger.info(f" [x] Receiving weather data")
 
     url = message_data.get('url', 'unknown_source')
@@ -634,7 +659,6 @@ def handle_weather_data(message_data):
         return
     else:
         hash_id = hash[0]
-    
     insert_weather_data(source_id, location_id, hash_id, message_data)
     logger.info(f" [x] Weather data stored successfully for {grid} from {url}")
 
@@ -644,6 +668,7 @@ def handle_weather_data(message_data):
         check_pending_requests(request_id)
 
 def handle_wave_data(message_data):
+    """Handle incoming wave data"""
     logger.info(f" [x] Receiving wave data")
 
     url = message_data.get('url', 'unknown_source')
@@ -683,6 +708,7 @@ def handle_wave_data(message_data):
         check_pending_requests(request_id)
 
 def handle_store_hash(message_data):
+    """handle hash storage message"""
     logger.info(f" [x] Received hashes from Webscraper: \n Message type: {type(message_data)}")
     
     # Extract required fields
@@ -711,8 +737,8 @@ def handle_store_hash(message_data):
     return hash_id
 
 def handle_get_hash(message_data):
+    """Handle hash lookup message"""
     logger.info(f" [x] Received hash request from Webscraper: \n Message type: {type(message_data)}")
-
     try:
         url = message_data.get('url')
         grid = message_data.get('grid')
@@ -727,7 +753,6 @@ def handle_get_hash(message_data):
         location_id = get_location_id(grid)
         if location_id is None:
             location_id = insert_location(grid)
-
         result = get_hash_by_url_grid(source_id, location_id)
     except Exception as e:
         logger.error(f"Failed to retrieve hash: {e}")
@@ -761,6 +786,7 @@ def handle_get_hash(message_data):
     return response
 
 def handle_rag_response(response):
+    """Handle response from RAG"""
     logger.info(f" [x] Received response from LLM: \n Message type: {type(response)}")
     # TODO update rag_response table to hold a request id
     mgrs_filter = response.get('grid', '')
@@ -771,8 +797,10 @@ def handle_rag_response(response):
     insert_llm_respose(mgrs_filter, user_prompt, llm_answer, request_id)
     print(f" Stored LLM response for grid '{mgrs_filter}' in llm_responses table.")
 
-# ------------------------------------------------- Handler Helper Methods ---------------------------------------- #  
+# -- Workflow helpers -- 
+
 def handle_existing_location(grid, prompt, request_id):
+    """Use existing data for grid"""
     search_results = build_rag_dataset(grid)
  
     #TODO this should check the date of the search results.  only forward current results to rag
@@ -784,10 +812,8 @@ def handle_existing_location(grid, prompt, request_id):
         handle_new_location(grid, prompt, request_id)
 
 def handle_new_location(grid, prompt, request_id):
-    scrape_request = {
-        "grid": grid,
-        "request_id": request_id
-    }
+    """Trigger scrapers for missing data"""
+    scrape_request = {"grid": grid,"request_id": request_id}
     try:
         publisher.ensure_connection()
         time.sleep(3)
@@ -800,42 +826,105 @@ def handle_new_location(grid, prompt, request_id):
     #TODO need a way to verify all scrapers have returned for store/check pending UI requests
     store_pending_ui_request(grid, prompt, request_id)
 
-pending_requests = {}
+#pending_requests = {}
 
+#def store_pending_ui_request(grid, prompt, request_id):
+#    """Store a pending UI request that's waiting for scraper data"""
+#    with pending_request_lock:
+#        pending_requests[request_id] = {
+#            'grid': grid,
+#            'prompt': prompt,
+#            'weather': False,
+#            'wave': False
+#        }
+#    logger.info(f"Stored pending request {request_id}. Waiting on webscraper...")
+
+# TODO Talk and test with Tim about this logic below
 def store_pending_ui_request(grid, prompt, request_id):
-    """Store a pending UI request that's waiting for scraper data"""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            INSERT INTO request_tracker (request_id, grid, prompt, weather_done, wave_done, status)
+            VALUES (%s, %s, %s, FALSE, FALSE, 'pending')
+            ON CONFLICT (request_id) DO NOTHING;
+        """, (request_id, grid, prompt))
+        conn.commit()
+        logger.info(f"STored pending request {request_id} in request_tracker table. waiting on webscraper...")
+    except Exception as e:
+        conn.rollback()
+        logger.error(f"Failed to store pending request {request_id}: {e}")
+    finally:
+        cur.close()
+        conn.close()
 
-    with pending_request_lock:
-        pending_requests[request_id] = {
-            'grid': grid,
-            'prompt': prompt,
-            'weather': False,
-            'wave': False
-        }
-    logger.info(f"Stored pending request {request_id}. Waiting on webscraper...")
+#def check_pending_requests(request_id):
+#    """Check if any pending UI requests can now be fulfilled"""
+#    print(pending_requests)
+#
+#    with pending_request_lock:
+#        request = pending_requests.get(request_id)
+#        logger.info(f"++++++++++++++++++ Pending request: {request}. +++++++++++++++++++++++")
+#        if request is not None:
+#            grid = request.get("grid")
+#            prompt = request.get("prompt")        
+#    wave = request.get('wave')
+#    weather = request.get('weather')
+#    logger.info(f'wave and weather: {weather}, {wave}')
+#
+#    if wave and weather:
+#        handle_existing_location(grid, prompt, request_id)
+#        with pending_request_lock:
+#            del pending_requests[request_id]
+#            logger.info(f"++++++++++++++++++ Pending request deleted: {request_id}. +++++++++++++++++++++++")
 
-# TODO: ensure all data for request has been retrieved
 def check_pending_requests(request_id):
-    """Check if any pending UI requests can now be fulfilled"""
-    print(pending_requests)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT grid, prompt, weather_done, wave_done
+            FROM request_tracker
+            WHERE request_id = %s;
+        """, (request_id,))
+        row = cur.fetchone()
 
-    with pending_request_lock:
-        request = pending_requests.get(request_id)
-        logger.info(f"++++++++++++++++++ Pending request: {request}. +++++++++++++++++++++++")
-        if request is not None:
-            grid = request.get("grid")
-            prompt = request.get("prompt")
-            
-    wave = request.get('wave')
-    weather = request.get('weather')
-    logger.info(f'wave and weather: {weather}, {wave}')
-    if wave and weather:
-        handle_existing_location(grid, prompt, request)
-        with pending_request_lock:
-            del pending_requests[request_id]
+        if not row:
+            logger.warning(f"No request found matchine {request_id}")
+        grid, prompt, weather_done, wave_done = row
+
+        logger.info(f"++++++++++++++++++ Checking pending request {request_id}. +++++++++++++++++++++++")
+        logger.info(f"++++++++++++++++++ Request Pending: {request_id} +++++++++++++++++++++++")
+        logger.info(f"wave and weather: {weather_done}, {wave_done}")
+
+        if wave_done and weather_done:
+            handle_existing_location(grid, prompt, request_id)
+
+        #cur.execute("""
+        #    UPDATE request_tracker
+        #    SET status = 'complete',
+        #        updated_at = NOW(),
+        #        completed_at = NOW()
+        #    WHERE request_id = %s;
+        #""", (request_id,))
+        #conn.commit()
+            cur.execute("""
+                    DELETE FROM request_tracker
+                    WHERE request_id = %s;
+                """, (request_id,))
+            conn.commit()
+
             logger.info(f"++++++++++++++++++ Pending request deleted: {request_id}. +++++++++++++++++++++++")
-    
-            
+
+    except Exception as e:
+        conn.rollback()
+        logger.error(f"Error checking pending request {request_id}:  {e}")
+    finally:
+        cur.close()
+        conn.close()
+
+
+             
 def convert_decimals(data):
     """Convert Decimal objects to float for JSON serialization"""
     if isinstance(data, list):
@@ -850,18 +939,45 @@ def publish_rag_request(grid, prompt, request_id, data):
     """Publish request to RAG system"""
     #TODO maybe build data set for RAG, include it in rag_request
     logger.info("++++++++++++++++++++++++++++++++++++++++++++++")
-    rag_request = {
-        'grid': grid,
-        'prompt': prompt,
-        'request_id': request_id
-    }
-    
+    rag_request = {'grid': grid,'prompt': prompt,'request_id': request_id}
     try:
         publisher.publish("rag.process", rag_request)
         publisher.publish("rag.index", data)
     except Exception as e:
         logger.error(f"Failed to publish RAG request: {e}")
         send_error_response('Failed to process request', request_id)
+
+##TODO Test and Check with Sam Regarding the Sidebar
+#def publish_ui_sidebar(grid, request_id):
+#    try:
+#        location_id = get_location_id(grid)
+#        if location_id is None:
+#            logger.warning(f"No location found for sidebar request: {grid}")
+#            return
+#        results, columns = get_weather_data(location_id)
+#
+#        if not results:
+#            logger.warning(f"No weather data available yet for sildebar: {grid}")
+#            return
+#        latest_row = results[0]
+#        data_dict = dict(zip(columns, convert_decimals(latest_row)))
+#
+#        sidebar_payload = {
+#            "request_id": request_id,
+#            "grid": grid,
+#            "temperature_2m": data_dict.get("temperature_2m"),
+#            "apparent_temperature": data_dict.get("apparent_temperature"),
+#            "visibility": data_dict.get("visibility"),
+#            "wind_speed_10m": data_dict.get("wind_speed_10m"),
+#            "wind_gusts_10m": data_dict.get("wind_gusts_10m"),
+#            "timestamp": datetime.now(timezone.utc).isoformat()
+#        }
+#
+#        logger.info(f"[+] Publishing sidebar data for {grid}")
+#        publisher.publish("ui.sidebar", sidebar_payload)
+#
+#    except Exception as e:
+#        logger.error(f"Failed to publish sidebar data for {grid}: {e}")
 
 def send_error_response(message, request_id):
     """Send error response to UI"""
@@ -877,10 +993,8 @@ def send_error_response(message, request_id):
     except Exception as e:
         logger.error(f"Failed to send error response {e}")
 
-# -------------------------------------------------  SEARCH FUNCTION -------------------------------------------------------- # 
-# ++++++++++++++ Continue removing locks from methods, locks belong in CRUD methods
 def build_rag_dataset(grid):
-    # Searches the database for an MGRS grid based on user input.
+    """Fetch all weather and wave records for a grid"""
     print(f"\n--- Searching for MGRS grid beginning with '{grid}' ---")
     
     # 1. Check if location exists
@@ -912,7 +1026,7 @@ def build_rag_dataset(grid):
         print(f"Found {len(weather_data)} weather records and {len(wave_data)} wave records ")
     return combined_data
 
-# ------------------------------------------------- MAIN --------------------------------------------- #
+# ------------------------------------------------- Main Method --------------------------------------------- #
 
 def main():
     # Main function to process the JSON manifest and update the database.
@@ -921,7 +1035,7 @@ def main():
         cur = conn.cursor()
 
         # Ensure the database schema is created/updated
-        with open('Tables.sql', 'r') as f:
+        with open('src/sql/Tables.sql', 'r') as f:
             cur.execute(f.read())
         conn.commit()
         print("Database schema created/updated successfully.")
