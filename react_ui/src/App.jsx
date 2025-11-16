@@ -1,5 +1,5 @@
 import { analyze } from './api'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Formik } from 'formik'
 import * as Yup from 'yup'
 import SidebarPanels from './SidebarPanels.jsx'
@@ -365,9 +365,9 @@ export default function App () {
               <Stack direction="row" spacing={2} alignItems="center">
                 {/* "Last updated" is now real time, not hardcoded */}
                 <Typography variant="body2" color="text.secondary">
-                  {lastUpdatedTs
+                  {/*lastUpdatedTs
                     ? `Last updated ${new Date(lastUpdatedTs).toLocaleString()}`
-                    : 'No data yet'}
+                    : 'No data yet'*/}
                 </Typography>
 
                 {/* Export button */}
