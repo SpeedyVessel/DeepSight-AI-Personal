@@ -192,8 +192,8 @@ class DB_Access:
                             precipitation, pressure_msl, surface_pressure, visibility,
                             wind_speed_10m, wind_speed_80m, wind_speed_120m, wind_speed_180m,
                             wind_direction_10m, wind_direction_80m, wind_direction_120m, wind_direction_180m,
-                            wind_gusts_10m, raw_json_data
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            wind_gusts_10m
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         ON CONFLICT DO NOTHING;
                     """, (
                         source_id,
@@ -215,8 +215,7 @@ class DB_Access:
                         wind_dir_80m[i] if i < len(wind_dir_80m) else None,
                         wind_dir_120m[i] if i < len(wind_dir_120m) else None,
                         wind_dir_180m[i] if i < len(wind_dir_180m) else None,
-                        wind_gusts_10m[i] if i < len(wind_gusts_10m) else None,
-                        json.dumps(message_data)  # Store full message as backup
+                        wind_gusts_10m[i] if i < len(wind_gusts_10m) else None
                     ))
                 conn.commit()
                 self.logger.info(f"Successfully inserted {num_records} weather readings")
@@ -282,8 +281,8 @@ class DB_Access:
                         secondary_swell_wave_height, secondary_swell_wave_period, secondary_swell_wave_direction,
                         tertiary_swell_wave_height, tertiary_swell_wave_period, tertiary_swell_wave_direction,
                         sea_surface_temperature, ocean_current_velocity, ocean_current_direction,
-                        sea_level_height_msl, raw_json_data
-                    ) VALUES ( %s, %s, %s, NOW(), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        sea_level_height_msl
+                    ) VALUES ( %s, %s, %s, NOW(), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT DO NOTHING;
                 """, (
                     source_id,
@@ -295,9 +294,9 @@ class DB_Access:
                     secondary_swell_wave_height, secondary_swell_wave_period, secondary_swell_wave_direction,
                     tertiary_swell_wave_height, tertiary_swell_wave_period, tertiary_swell_wave_direction,
                     sea_surface_temperature, ocean_current_velocity, ocean_current_direction,
-                    sea_level_height_msl, json.dumps(message_data)
+                    sea_level_height_msl
                 ))
-
+                conn.commit()
                 num_records = cur.rowcount
                 self.logger.info(f"Succesfully inserted {num_records} wave readings")
 
@@ -495,6 +494,7 @@ class DB_Access:
         cur = conn.cursor()
         results = None
         columns = None
+        self.logger.info(f"Getting weather readings for: {location_id}.")
         try:
             cur.execute("""
             SELECT wr.temperature_2m, wr.apparent_temperature, wr.precipitation_probability, wr.precipitation, wr.pressure_msl, wr.surface_pressure,
@@ -520,7 +520,8 @@ class DB_Access:
         cur = conn.cursor()
         results = None
         columns = None
-
+        
+        self.logger.info(f"Getting wave readings for: {location_id}.")
         try:
             cur.execute("""
             SELECT wr.wave_height, wr.wave_direction, wr.wave_period,
@@ -538,6 +539,9 @@ class DB_Access:
             """, (location_id,))
             results = cur.fetchall()
             columns = [desc[0] for desc in cur.description]
+
+            self.logger.info(f"Found wave readings: \nData Type:{type(results)}\nData: {results}.")
+            self.logger.info(f"Found wave readings: \nData Type:{type(columns)}\nData: {columns}.")
         except Exception as e:
             self.logger.warning(f"Error reading wave data \n {e}")
         finally:
@@ -651,20 +655,14 @@ class DB_Access:
 
 
     def get_value_safely(self, message_key, message_data):
-        value = message_data.get(message_key)
-        if type(value) is str:
-        #handle "no data" string values
-            if value.strip() == "No Data":
+        value = message_data.get(message_key, "No Data")
+        try:
+            if value is None:
                 return None
-            try:
+            elif value is type(str) and value.strip() == "No Data":
+                return None
+            else:
+                self.logger.info(f"Wave data, {message_key}: {value}")
                 return Decimal(str(value))
-            except Exception:
-                return None
-        elif value is None:
-                return None
-        else:
-            try:
-                return Decimal(str(value))
-            except Exception:
-                return None
-        
+        except Exception as e:
+            self.logger.error(f"Failed to get wave data from message: {e}")

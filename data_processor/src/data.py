@@ -275,6 +275,7 @@ def check_pending_requests(request_id):
     
     if wave_done and weather_done:
         handle_existing_location(grid, prompt, request_id)
+        db_access.delete_pending_request(request_id)
           
 def convert_decimals(data):
     """Convert Decimal objects to float for JSON serialization"""
@@ -345,7 +346,7 @@ def send_error_response(message, request_id):
 
 def build_rag_dataset(grid):
     """Fetch all weather and wave records for a grid"""
-    print(f"\n--- Searching for MGRS grid beginning with '{grid}' ---")
+    logger.info(f"\n--- Searching for MGRS grid beginning with '{grid}' ---")
     
     # 1. Check if location exists
     location_id = db_access.get_location_id(grid)
@@ -355,25 +356,22 @@ def build_rag_dataset(grid):
         return []
 
     results, columns = db_access.get_weather_data(location_id)
-    weather_data = []
+    combined_data = []
     for row in results:
         row_data = convert_decimals(row)
         weather_dict = dict(zip(columns, row_data))
-        weather_data.append(weather_dict)
+        combined_data.append(weather_dict)
 
     wave_results, wave_columns = db_access.get_wave_data(location_id)
-    wave_data = []
     for row in wave_results:
         row_data = convert_decimals(row)
         wave_dict = dict(zip(wave_columns, row_data))
-        wave_data.append(wave_dict)
-
-    combined_data = weather_data + wave_data
+        combined_data.append(wave_dict)
 
     if not combined_data:
-        print(f"No records found matching '{grid}'.")
+        logger.info(f"No records found matching '{grid}'.")
     else:
-        print(f"Found {len(weather_data)} weather records and {len(wave_data)} wave records ")
+        logger.info(f"Found {len(weather_dict)} weather records and {len(wave_dict)} wave records ")
     return combined_data
 
 # ------------------------------------------------- Main Method --------------------------------------------- #
