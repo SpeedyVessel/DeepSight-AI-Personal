@@ -104,7 +104,7 @@ def on_sidebar(msg: dict):
     GRID_SECTIONS[grid] = {
         "grid": grid,
         "sections": existing_sections,
-        "updated_at":msg.get("timestamp") or dt.datetime.utcnow().isformat() + "Z",
+        "updated_at":msg.get("timestamp") or dt.datetime.utcnow().isoformat() + "Z",
     }
 
     job_id = str(msg.get("job_id") or msg.get("request_id") or "")
