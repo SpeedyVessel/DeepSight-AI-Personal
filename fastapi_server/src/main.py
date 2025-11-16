@@ -120,6 +120,14 @@ def shut_down(sig, frame):
 signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
 signal.signal(signal.SIGTERM, shut_down)  # Docker stop
 
+#------------------ Normalize Grid ----------------------
+def normalize_grid(grid: str) -> str:
+    # Removes all white space from grid coordinate 
+    # Example: ' 32 TKT 9876 5432 ' -> '32TKT98765432'
+    if not grid:
+        return ""
+    return "" .join(grid.split()).upper()
+
 # -------------------- FastAPI setup ----------------------
 app = FastAPI(
     title="DeepSight API",
