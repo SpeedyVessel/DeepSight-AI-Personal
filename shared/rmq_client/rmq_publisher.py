@@ -1,4 +1,4 @@
-import logging, pika, json, threading, pika
+import logging, pika, json, threading, pika, time
 from typing import Any
 
 class Rmq_Publisher():
@@ -44,6 +44,7 @@ class Rmq_Publisher():
         with self.publish_lock:
             try:
                 self.ensure_connection()
+                time.sleep(.5)
                 
                 # Serialize message
                 message_body = json.dumps(data)            

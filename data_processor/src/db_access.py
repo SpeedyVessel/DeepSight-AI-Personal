@@ -659,10 +659,11 @@ class DB_Access:
         try:
             if value is None:
                 return None
-            elif value is type(str) and value.strip() == "No Data":
-                return None
-            else:
-                self.logger.info(f"Wave data, {message_key}: {value}")
-                return Decimal(str(value))
+            if isinstance(value, str):
+                if value.strip() == "No Data":
+                    return None
+                
+            self.logger.info(f"Wave data, {message_key}: {value}")
+            return Decimal(str(value))
         except Exception as e:
             self.logger.error(f"Failed to get wave data from message: {e}")

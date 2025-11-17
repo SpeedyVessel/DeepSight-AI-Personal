@@ -62,3 +62,17 @@ export async function analyze({ grid, query }, init = {}) {
   }
 }
 
+export async function getGridSections(grid) {
+  try {
+    const res = await fetch(`${API_BASE}/grid/${grid}/sections`)
+    if (!res.ok) {
+      throw new Error(`Sidebar request failed: ${res.status}`)
+    }
+    return await res.json()
+  } catch (error) {
+    console.error('Sidebar API error:', error)
+    return {}  // Return empty object on error
+  }
+}
+
+

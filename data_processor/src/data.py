@@ -110,6 +110,9 @@ def handle_weather_data(message_data):
     db_access.insert_weather_data(source_id, location_id, hash_id, message_data)
     logger.info(f" [x] Weather data stored successfully for {grid} from {url}")
 
+    rag_data = build_rag_dataset(grid)
+    publisher.publish('rag.index', rag_data)
+
     if request_id:
         db_access.update_pending_request(request_id, True, False)
         check_pending_requests(request_id)
@@ -148,6 +151,9 @@ def handle_wave_data(message_data):
     
     db_access.insert_wave_data(source_id, location_id, hash_id, message_data)
     logger.info(f" [x] Wave data stored successfully for {grid} from {url}")
+
+    rag_data = build_rag_dataset(grid)
+    publisher.publish('rag.index', rag_data)
     
     if request_id:
         db_access.update_pending_request(request_id, False, True)
@@ -252,7 +258,7 @@ def handle_existing_location(grid, prompt, request_id):
     if search_results:
         logger.info(f"Found {len(search_results)} records, sending to RAG")
         publish_ui_sidebar(grid, request_id)
-        publish_rag_request(grid, prompt, request_id, search_results)
+        publish_rag_request(grid, prompt, request_id)
     else:
         logger.info(f"No recent data for {grid}, sending to scraper")
         handle_new_location(grid, prompt, request_id)
@@ -275,6 +281,7 @@ def check_pending_requests(request_id):
     grid, prompt, weather_done, wave_done = db_access.get_pending_request(request_id)
     
     if wave_done and weather_done:
+        
         handle_existing_location(grid, prompt, request_id)
         db_access.delete_pending_request(request_id)
           
@@ -288,13 +295,12 @@ def convert_decimals(data):
         return float(data)
     return data
 
-def publish_rag_request(grid, prompt, request_id, data):
+def publish_rag_request(grid, prompt, request_id):
     """Publish request to RAG system"""
     logger.info("++++++++++++++++++++++++++++++++++++++++++++++")
     rag_request = {'grid': grid,'prompt': prompt,'request_id': request_id}
     try:
         publisher.publish("rag.process", rag_request)
-        publisher.publish("rag.index", data)
     except Exception as e:
         logger.error(f"Failed to publish RAG request: {e}")
         send_error_response('Failed to process request', request_id)
@@ -359,26 +365,27 @@ def build_rag_dataset(grid):
 
     results, columns = db_access.get_weather_data(location_id)
     combined_data = []
+    weather_dict = None
     for row in results:
         row_data = convert_decimals(row)
         weather_dict = dict(zip(columns, row_data))
-    logger.info(f"Weather dict going to RAG: {weather_dict}")
-    combined_data.append(weather_dict)
+    if weather_dict:    
+        combined_data.append(weather_dict)
 
     wave_results, wave_columns = db_access.get_wave_data(location_id)
+    wave_dict = None
     for row in wave_results:
         row_data = convert_decimals(row)
         wave_dict = dict(zip(wave_columns, row_data))
-    logger.info(f"Wave dict going to RAG: {wave_dict}")
-    combined_data.append(wave_dict)
-    logger.info(len(combined_data))
-
-    
+    if wave_dict:
+        combined_data.append(wave_dict)
 
     if not combined_data:
         logger.info(f"No records found matching '{grid}'.")
     else:
-        logger.info(f"Found {len(weather_dict)} weather records and {len(wave_dict)} wave records ")
+        logger.info(f"Num data being sent to RAG: {len(combined_data)}")
+        logger.info(f"Data being sent to RAG: {combined_data}")
+
     return combined_data
 
 # ------------------------------------------------- Main Method --------------------------------------------- #

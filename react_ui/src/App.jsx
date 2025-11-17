@@ -1,4 +1,5 @@
 import { analyze } from './api'
+import { getGridSections } from './api';
 import { useState, useEffect } from 'react'
 import { Formik } from 'formik'
 import * as Yup from 'yup'
@@ -253,7 +254,7 @@ export default function App () {
   // Chat + sidebar data state
   // -----------------------------
   const [messages, setMessages] = useState([])
-  const [sections, setSections] = useState(null)
+  const [sections, setSections] = useState({})
   const [currentGrid, setCurrentGrid] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(true)
 
@@ -312,25 +313,23 @@ export default function App () {
   //          SIMPLE POLLING (every 4 seconds)
   // ---------------------------------------------------------
   useEffect(() => {
-    if (!currentGrid) return
-    const norm = currentGrid.trim().toUpperCase()
-    if (!norm) return
+  if (!currentGrid) return;
 
-    const interval = setInterval(async () => {
-      try {
-        const res = await fetch(`/grid/${norm}/sections`)
-        if (!res.ok) return
-        const data = await res.json()
-        if (data && Object.keys(data).length > 0) {
-          applyNewSections(data)
-        }
-      } catch (err) {
-        console.error("poll error:", err)
+  const interval = setInterval(async () => {
+    try {
+      const sidebarSections = await getGridSections(currentGrid.trim().toUpperCase());
+      console.log("Sidebar panels fetched:", sidebarSections);
+      if (sidebarSections && Object.keys(sidebarSections).length > 0) {
+        applyNewSections(sidebarSections);
       }
-    }, 4000)
+    } catch (e) {
+      console.error("Sidebar fetch error:", e);
+    }
+  }, 4000);
 
-    return () => clearInterval(interval)
-  }, [currentGrid])
+  return () => clearInterval(interval);
+}, [currentGrid]);
+
 
   return (
     <ThemeProvider theme={theme}>

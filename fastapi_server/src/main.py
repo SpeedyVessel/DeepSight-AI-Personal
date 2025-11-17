@@ -110,6 +110,8 @@ def on_sidebar(msg: dict):
         "updated_at":msg.get("timestamp") or dt.datetime.utcnow().isoformat() + "Z",
     }
 
+    print(f"Sidebar DEBUG for grid {grid}:", GRID_SECTIONS.get(grid))
+
     job_id = str(msg.get("job_id") or msg.get("request_id") or "")
     if job_id and job_id in RESULTS:
         RESULTS[job_id]["sections"] = existing_sections
@@ -232,6 +234,12 @@ def get_results(job_id: str):
 
 @app.get("/grid/{grid}/sections")
 def get_grid_sections(grid: str):
-    grid = normalize_grid(grid)
-    item = GRID_SECTIONS.get(grid)
-    return item["sections"] if item else {}
+    grid_normalized = normalize_grid(grid)
+    print(f"API grid param: '{grid}' | Normalized: '{grid_normalized}'")
+    print(f"GRID_SECTIONS keys: {list(GRID_SECTIONS.keys())}")
+    item = GRID_SECTIONS.get(grid_normalized)
+    print(f"API lookup result: {item}")
+    if item and "sections" in item:
+        return item["sections"]
+    return {}
+
