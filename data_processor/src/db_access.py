@@ -653,7 +653,6 @@ class DB_Access:
                 cur.close()
                 conn.close()
 
-
     def get_value_safely(self, message_key, message_data):
         value = message_data.get(message_key, "No Data")
         try:
