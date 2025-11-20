@@ -117,13 +117,5 @@ CREATE TABLE IF NOT EXISTS request_tracker (
     created_at TIMESTAMPTZ DEFAULT NOW(),                 
     updated_at TIMESTAMPTZ DEFAULT NOW(),                 
     completed_at TIMESTAMPTZ      
-
-    --grid, prompt, weather, wave   
-    --store/tie it with request_id 
-    -- store_pending_ui_request  
-
-    --2m , apparent, visibility, wind spped at 10m, wind guests,    
-    -- Define a pusbilsher to slide bar for UI either eith fastapi or rabbitmq 
-    -- timestamp with it
-    -- take variable out of get_weather_data            
+           
 );

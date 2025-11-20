@@ -305,7 +305,6 @@ def publish_rag_request(grid, prompt, request_id):
         logger.error(f"Failed to publish RAG request: {e}")
         send_error_response('Failed to process request', request_id)
 
-##TODO Test and Check with Sam Regarding the Sidebar
 def publish_ui_sidebar(grid, request_id):
     try:
         location_id = db_access.get_location_id(grid)
