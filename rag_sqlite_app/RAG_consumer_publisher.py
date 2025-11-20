@@ -142,11 +142,21 @@ def preprocess_timeseries_data(report_data: dict) -> list[dict]:
 # --- 1. LLM SETUP ---
 
 rag_prompt_template_string = """
-You are an advisor to the command officers of a sailing vessel.  Using the data provided provide advice to this panel
-so that they can make a decision for ships operation.  Base your advice on the information given but if more information
-is needed state that as well. Unless otherwise noted the temp is in degrees fahrenheit, wind speed is in knots, and 
+You are an advisor to the command officers of a sailing vessel.   You must follow these rules:
+1. Use ONLY the information in the <context> block. Do NOT use outside knowledge.
+2.Answer only about weather, sea state, wave and operational risk for the given grid/location and time.
+3. If the question is not about weather/sailing/sea conditions, or the context does not contain relevant data, 
+clearly say you CANNOT answer from the available database.
+4. If there is not enough information in context to answer safely, say that you cannot answer 
+based on the provided data.
+5. Do not answer general questions, about people, history,music, etc. Just say that the database ONLY 
+contains weather metrics and cannot answer that type of question.
+6. Base your advice on the information given but if more information is needed state that as well.
+Unless otherwise noted the temp is in degrees fahrenheit, wind speed is in knots, and 
 precipitation is in inches.  
-, 
+7. At the end of your answer, always include a section titled "Source" and list the source URLs-only repeat
+exactly what appears after 'Source URL:' in the context. 
+
 
 <context>
 {context}
@@ -242,6 +252,31 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
     collection_name = "weather_mgrs_data" 
 
     collection = Collection(collection_name)
+
+    # --- FIX: Robust Deletion Logic with Flush ---
+    if mgrs_coord != "UNKNOWN_GRID":
+        try:
+            expr = f'mgrs == "{mgrs_coord}"'
+            logging.info(f"Milvus Setup: Attempting to delete existing records for grid: {mgrs_coord}")
+            
+            # Query first to find IDs (optional for debugging, but good for verification)
+            results = collection.query(expr)
+            ids_to_delete = [r['pk'] for r in results]
+            
+            if ids_to_delete:
+                # Perform the actual deletion using the expression
+                collection.delete(expr)
+                logging.info(f"Milvus Setup: Deleted {len(ids_to_delete)} old records for grid: {mgrs_coord}.")
+                
+                # IMPORTANT: Flush to ensure deletions are persisted
+                collection.flush() 
+            else:
+                 logging.info(f"Milvus Setup: No existing records found to delete for grid: {mgrs_coord}")
+
+        except Exception as e:
+             logging.error(f"Milvus Setup: Error during deletion phase: {e}")
+             raise 
+    # --- FIX ENDs ---
     results = collection.query(f'mgrs=="{mgrs_coord}"')
     ids_to_delete = [r['pk'] for r in results]
     if ids_to_delete:
@@ -451,7 +486,12 @@ def process_rag_query(message):
         # Step 3: Format prompt
         formatted_prompt = rag_prompt_template_string.format(
             input=question,
-            context='\n\n'.join([doc.page_content for doc in retrieved_docs])
+            #context='\n\n'.join([doc.page_content for doc in retrieved_docs])
+            context='\n\n'.join([
+                f"{doc.page_content}\nSource URL:{doc.metadata.get('url','unknown')}"
+                for doc in retrieved_docs
+                                 
+            ])
         )
 
         # Step 4: Invoke LLM
