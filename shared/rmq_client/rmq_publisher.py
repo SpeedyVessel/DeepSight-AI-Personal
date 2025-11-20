@@ -10,6 +10,8 @@ class Rmq_Publisher():
         self.publish_lock = threading.Lock()
         self.connection = None
         self.channel = None
+        self.keep_alive_thread = None
+        self._stop_event = threading.Event()
         self.connect()
     
     # Connect to rabbitMQ
@@ -19,13 +21,25 @@ class Rmq_Publisher():
             self.connection = pika.BlockingConnection(pika.ConnectionParameters(self.host))
             self.channel = self.connection.channel()
 
+            if self.keep_alive_thread:
+                self.keep_alive_thread.join()
+
+            self._stop_event.clear()
+
+
             self.channel.exchange_declare(
                 exchange=self.exchange_name,
                 exchange_type=self.exchange_type,
                 durable=True
             )
 
+            self.keep_alive_thread = threading.Thread(target=self.keep_alive, daemon = True)
+            self.keep_alive_thread.start()
+
             self.logger.info(f"Connected to RabbitMQ, exchange: '{self.exchange_name}'")
+
+            #self.keep_alive_thread = threading.Thread(target=self.keep_alive, daemon=True)
+            #self.keep_alive_thread.start()
 
         except Exception as e:
             self.logger.error(f"Failed to connect: {e}")
@@ -41,11 +55,12 @@ class Rmq_Publisher():
     # Publish method to rmq_broker
     # Do not modify!
     def publish(self, routing_key: str, data: dict[str, Any]) -> bool:
+        if self.connection is None or self.connection.is_closed:
+            self.close()
+            self.ensure_connection()
+
         with self.publish_lock:
-            try:
-                self.ensure_connection()
-                time.sleep(.5)
-                
+            try:                
                 # Serialize message
                 message_body = json.dumps(data)            
     
@@ -65,12 +80,31 @@ class Rmq_Publisher():
                 return False
             except Exception as e:
                 self.logger.error(f"Failed to publish: {e}")
-                self.connection=None
+                self.close()
                 return False    
         return True
+    
+    def keep_alive(self):
+        while self.connection and not self.connection.is_closed and not self._stop_event.is_set():
+            try:
+                self.connection.process_data_events()
+                time.sleep(15)
+            except Exception as e:
+                self.logger.warning(f"keep-alive failed: {e}")
+                break
+
     # Gracefully close the connection
     # Do not modify!
     def close(self):
+        self._stop_event.set()
+        if self.keep_alive_thread:
+            self.keep_alive_thread.join()
         if self.connection and not self.connection.is_closed:
-            self.connection.close()
-            self.logger.info("Connection closed")
+            try:
+                self.connection.close()
+            except Exception as e:
+                self.logger.warning(f"Error closing connection: {e}")
+            finally:
+                self.connection = None
+                self.channel = None
+                self.logger.info("Connection closed")
