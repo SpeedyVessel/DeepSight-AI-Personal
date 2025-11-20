@@ -208,7 +208,8 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
         if not s or s_lower == 'nan' or s_lower == 'none' or s_lower == '<na>':
             return default_prefix
         
-        return s
+        return s  
+    
     
     documents = []
        
@@ -253,30 +254,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
 
     collection = Collection(collection_name)
 
-    # # --- FIX: Robust Deletion Logic with Flush ---
-    # if mgrs_coord != "UNKNOWN_GRID":
-    #     try:
-    #         expr = f'mgrs == "{mgrs_coord}"'
-    #         logging.info(f"Milvus Setup: Attempting to delete existing records for grid: {mgrs_coord}")
-            
-    #         # Query first to find IDs (optional for debugging, but good for verification)
-    #         results = collection.query(expr)
-    #         ids_to_delete = [r['pk'] for r in results]
-            
-    #         if ids_to_delete:
-    #             # Perform the actual deletion using the expression
-    #             collection.delete(expr)
-    #             logging.info(f"Milvus Setup: Deleted {len(ids_to_delete)} old records for grid: {mgrs_coord}.")
-                
-    #             # IMPORTANT: Flush to ensure deletions are persisted
-    #             collection.flush() 
-    #         else:
-    #              logging.info(f"Milvus Setup: No existing records found to delete for grid: {mgrs_coord}")
-
-    #     except Exception as e:
-    #          logging.error(f"Milvus Setup: Error during deletion phase: {e}")
-    #          raise 
-    # # --- FIX ENDs ---
+    
     results = collection.query(f'mgrs=="{mgrs_coord}"')
     ids_to_delete = [r['pk'] for r in results]
     if ids_to_delete:
@@ -472,7 +450,7 @@ def process_rag_query(message):
         logging.info(f"RAG Step 1 (Extraction): MGRS identified: {mgrs_query}")
 
         # Step 2: Retrieve relevant documents with Milvus filter
-        search_kwargs = {"k": 8}
+        search_kwargs = {"k": 11}
         if mgrs_query:
             filter_expr = f'mgrs == "{mgrs_query}"'
             search_kwargs['expr'] = filter_expr
@@ -495,6 +473,7 @@ def process_rag_query(message):
         )
 
         # Step 4: Invoke LLM
+        logging.info("RAG Step 4 (LLM): Generating response...")
         llm_response_text = LLM.invoke(formatted_prompt)
         logging.info("RAG Step 4 (LLM): Response generated successfully.")
         
