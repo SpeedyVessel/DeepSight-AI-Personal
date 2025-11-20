@@ -253,30 +253,30 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
 
     collection = Collection(collection_name)
 
-    # --- FIX: Robust Deletion Logic with Flush ---
-    if mgrs_coord != "UNKNOWN_GRID":
-        try:
-            expr = f'mgrs == "{mgrs_coord}"'
-            logging.info(f"Milvus Setup: Attempting to delete existing records for grid: {mgrs_coord}")
+    # # --- FIX: Robust Deletion Logic with Flush ---
+    # if mgrs_coord != "UNKNOWN_GRID":
+    #     try:
+    #         expr = f'mgrs == "{mgrs_coord}"'
+    #         logging.info(f"Milvus Setup: Attempting to delete existing records for grid: {mgrs_coord}")
             
-            # Query first to find IDs (optional for debugging, but good for verification)
-            results = collection.query(expr)
-            ids_to_delete = [r['pk'] for r in results]
+    #         # Query first to find IDs (optional for debugging, but good for verification)
+    #         results = collection.query(expr)
+    #         ids_to_delete = [r['pk'] for r in results]
             
-            if ids_to_delete:
-                # Perform the actual deletion using the expression
-                collection.delete(expr)
-                logging.info(f"Milvus Setup: Deleted {len(ids_to_delete)} old records for grid: {mgrs_coord}.")
+    #         if ids_to_delete:
+    #             # Perform the actual deletion using the expression
+    #             collection.delete(expr)
+    #             logging.info(f"Milvus Setup: Deleted {len(ids_to_delete)} old records for grid: {mgrs_coord}.")
                 
-                # IMPORTANT: Flush to ensure deletions are persisted
-                collection.flush() 
-            else:
-                 logging.info(f"Milvus Setup: No existing records found to delete for grid: {mgrs_coord}")
+    #             # IMPORTANT: Flush to ensure deletions are persisted
+    #             collection.flush() 
+    #         else:
+    #              logging.info(f"Milvus Setup: No existing records found to delete for grid: {mgrs_coord}")
 
-        except Exception as e:
-             logging.error(f"Milvus Setup: Error during deletion phase: {e}")
-             raise 
-    # --- FIX ENDs ---
+    #     except Exception as e:
+    #          logging.error(f"Milvus Setup: Error during deletion phase: {e}")
+    #          raise 
+    # # --- FIX ENDs ---
     results = collection.query(f'mgrs=="{mgrs_coord}"')
     ids_to_delete = [r['pk'] for r in results]
     if ids_to_delete:
