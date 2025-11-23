@@ -3,6 +3,7 @@ import { getGridSections } from './api';
 import { useState, useEffect } from 'react'
 import { Formik } from 'formik'
 import * as Yup from 'yup'
+import * as mgrs from 'mgrs'
 import SidebarPanels from './SidebarPanels.jsx'
 
 import {
@@ -41,34 +42,96 @@ const BUBBLE_MAX = { xs: '92%', md: '78%' }
 // --- MGRS helpers ---
 const normalizeGrid = s => (s || '').replace(/\s+/g, ' ').trim().toUpperCase()
 
-function isValidMGRS (raw) {
+function parseMGRSParts(raw) {
   const s = normalizeGrid(raw)
 
-  // Accept MGRS like "32T KT 9876 5432" or "32TKT98765432", etc.
+  // Style: 32T KT 9876 5432  or  32TKT98765432
   const mConcat = s.match(/^(\d{1,2})([C-HJ-NP-X])\s*([A-HJ-NP-Z]{2})\s*(\d{2,10})$/)
   if (mConcat) {
     const zone = parseInt(mConcat[1], 10)
-    if (zone < 1 || zone > 60) return false
+    if (zone < 1 || zone > 60) return null
+
+    const band = mConcat[2]
+    const square = mConcat[3]
     const digits = mConcat[4]
-    if (digits.length % 2 !== 0 || digits.length > 10) return false
+
+    // total digits must be even and ≤ 10 (so 1–5 per e/n)
+    if (digits.length % 2 !== 0 || digits.length > 10) return null
+
     const half = digits.length / 2
     const e = digits.slice(0, half)
     const n = digits.slice(half)
-    return /^\d+$/.test(e) && /^\d+$/.test(n)
+
+    return {
+      zone,
+      band,
+      square,
+      e,
+      n,
+      precision: e.length,
+      normalized: `${zone}${band}${square}${e}${n}`,
+    }
   }
 
+  // Style: 32T KT 9876 5432 (split e/n)
   const mSplit = s.match(/^(\d{1,2})([C-HJ-NP-X])\s*([A-HJ-NP-Z]{2})\s*(\d{1,5})\s+(\d{1,5})$/)
   if (mSplit) {
     const zone = parseInt(mSplit[1], 10)
-    if (zone < 1 || zone > 60) return false
-    const e = mSplit[4], n = mSplit[5]
-    if (e.length !== n.length) return false
-    if (e.length < 1 || e.length > 5) return false
-    return /^\d+$/.test(e) && /^\d+$/.test(n)
+    if (zone < 1 || zone > 60) return null
+
+    const band = mSplit[2]
+    const square = mSplit[3]
+    const e = mSplit[4]
+    const n = mSplit[5]
+
+    // must be equal length and 1–5 digits
+    if (e.length !== n.length) return null
+    if (e.length < 1 || e.length > 5) return null
+
+    return {
+      zone,
+      band,
+      square,
+      e,
+      n,
+      precision: e.length,
+      normalized: `${zone}${band}${square}${e}${n}`,
+    }
   }
 
-  return false
+  return null
 }
+
+function isValidMGRS(raw) {
+  try {
+    const parsed = parseMGRSParts(raw)
+    if (!parsed) return false
+
+    const { normalized, precision } = parsed
+
+    // 1) Can we convert to lat/lon at all?
+    const [lon, lat] = mgrs.toPoint(normalized)
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false
+
+    //  MGRS typically covers approx -80 to +84 lat
+    if (lat < -80 || lat > 84) return false
+
+    // 2) Round-trip check: lat/lon → MGRS with same precision
+    const roundTripped = mgrs.forward([lon, lat], precision)
+
+    // normalize both forms
+    const normIn = normalized.toUpperCase()
+    const normOut = roundTripped.replace(/\s+/g, '').toUpperCase()
+
+    return normIn === normOut
+  } catch (err) {
+    console.error('isValidMGRS error for input:', raw, err)
+    return false
+  }
+}
+
+
 
 // Yup schema
 const formSchema = Yup.object({
@@ -81,6 +144,15 @@ const formSchema = Yup.object({
     .min(3, 'Please enter a meaningful question')
     .required('Question is required'),
 })
+
+// Thinking messages 
+const THINKING_VARIANTS = [
+  'Analyzing your grid…',
+  'Fetching latest maritime intel…',
+  'Cross-checking nearby incidents…',
+  'Summarizing your local risk picture…',
+  'Making sure the AI doesn’t hallucinate an island…',
+]
 
 // Theme
 const theme = createTheme({
@@ -275,6 +347,11 @@ export default function App () {
   // shape: { weather: true, piracy: false, ... }
   const [panelUnread, setPanelUnread] = useState({})
 
+// Thinking messages 
+const [thinkingId, setThinkingId] = useState(null)
+const [thinkingIndex, setThinkingIndex] = useState(0)
+
+
   /**
    * applyNewSections(newSections)
    * - updates the sidebar panels
@@ -329,6 +406,35 @@ export default function App () {
 
   return () => clearInterval(interval);
 }, [currentGrid]);
+
+ // ---------------------------------------------------------
+  //          Thinking Message Rotation (every 2.5 seconds)
+  // ---------------------------------------------------------
+  useEffect(() => {
+  if (!thinkingId) return
+
+  // reset index when a new request starts
+  setThinkingIndex(0)
+
+  const interval = setInterval(() => {
+    setThinkingIndex(prevIndex => {
+      const nextIndex = (prevIndex + 1) % THINKING_VARIANTS.length
+
+      setMessages(prevMsgs =>
+        prevMsgs.map(m =>
+          m.ts === thinkingId
+            ? { ...m, text: THINKING_VARIANTS[nextIndex] }
+            : m
+        )
+      )
+
+      return nextIndex
+    })
+  }, 2500) // rotate every 2.5 seconds (tweak as you like)
+
+  return () => clearInterval(interval)
+}, [thinkingId, setMessages])
+
 
 
   return (
@@ -417,44 +523,11 @@ export default function App () {
                   { role: 'ai', text: 'Thinking…', grid, ts: tempId }
                 ])
 
+                setThinkingId(tempId)   // start rotating this bubble
+
                 try {
                   // REAL PIPELINE CALL (uncomment later when backend is alive)
                   const data = await analyze({ grid, query })
-
-                  // DEMO MOCK DATA (safe for presentation while data_processor / RAG are down)
-                  //const data = {
-                    //summary: `Current conditions for ${grid}: Light chop, moderate winds, no active piracy alerts in the last 24h.`,
-                    //sections: {
-                      //weather: {
-                        //data: {
-                          //temperature_c: 22,
-                          //wind_speed_kts: 12,
-                          //visibility_nm: 9,
-                          //pressure_mbar: 1008,
-                          //note: 'Clear skies, moderate swell'
-                        //}
-                      //},
-                      //risk_posture: {
-                        //data: {
-                          //threat_level: 'Elevated Watch',
-                          //reason: 'Increased small-boat traffic in last 24h, monitoring'
-                        //}
-                      //},
-                      //piracy: {
-                        //data: {
-                          //last_reported_incident:
-                            //'None within 50nm in past 48h',
-                          //advisory: 'No active warnings'
-                        //}
-                      //},
-                      //vessel_risk: {
-                        //data: {
-                          //nearby_high_risk_vessels: 1,
-                          //note: '1 vessel previously flagged for AIS spoofing behavior'
-                        //}
-                      //}
-                    //}
-                  //}
 
                   // replace "Thinking…" bubble with actual answer
                   const replyText = data?.summary || 'No summary returned.'
