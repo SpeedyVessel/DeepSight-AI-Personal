@@ -109,7 +109,7 @@ function isValidMGRS(raw) {
 
     const { normalized, precision } = parsed
 
-    // 1) Can we convert to lat/lon at all?
+    // Check: Can lon, lat be converted at all
     const [lon, lat] = mgrs.toPoint(normalized)
 
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false
@@ -117,7 +117,7 @@ function isValidMGRS(raw) {
     //  MGRS typically covers approx -80 to +84 lat
     if (lat < -80 || lat > 84) return false
 
-    // 2) Round-trip check: lat/lon → MGRS with same precision
+    // check: lat/lon → MGRS with same precision
     const roundTripped = mgrs.forward([lon, lat], precision)
 
     // normalize both forms
@@ -368,7 +368,6 @@ const [thinkingIndex, setThinkingIndex] = useState(0)
           const prevData = prevSections?.[key]?.data
           const nextData = newSections?.[key]?.data
 
-          // basic diff check
           const changed = JSON.stringify(prevData) !== JSON.stringify(nextData)
           if (changed) {
             nextUnread[key] = true
@@ -408,7 +407,7 @@ const [thinkingIndex, setThinkingIndex] = useState(0)
 }, [currentGrid]);
 
  // ---------------------------------------------------------
-  //          Thinking Message Rotation (every 2.5 seconds)
+  //          Thinking Message Rotation (every 2 seconds)
   // ---------------------------------------------------------
   useEffect(() => {
   if (!thinkingId) return
@@ -430,7 +429,7 @@ const [thinkingIndex, setThinkingIndex] = useState(0)
 
       return nextIndex
     })
-  }, 2500) // rotate every 2.5 seconds (tweak as you like)
+  }, 2000) // rotate every 2 seconds 
 
   return () => clearInterval(interval)
 }, [thinkingId, setMessages])
@@ -468,12 +467,6 @@ const [thinkingIndex, setThinkingIndex] = useState(0)
               <Typography variant="h5" fontWeight={600}>DeepSight AI</Typography>
 
               <Stack direction="row" spacing={2} alignItems="center">
-                {/* "Last updated" is now real time, not hardcoded */}
-                <Typography variant="body2" color="text.secondary">
-                  {/*lastUpdatedTs
-                    ? `Last updated ${new Date(lastUpdatedTs).toLocaleString()}`
-                    : 'No data yet'*/}
-                </Typography>
 
                 {/* Export button */}
                 <Button
@@ -523,10 +516,10 @@ const [thinkingIndex, setThinkingIndex] = useState(0)
                   { role: 'ai', text: 'Thinking…', grid, ts: tempId }
                 ])
 
-                setThinkingId(tempId)   // start rotating this bubble
+                setThinkingId(tempId)  // start rotating bubble
 
                 try {
-                  // REAL PIPELINE CALL (uncomment later when backend is alive)
+                  // PIPELINE CALL (uncomment later when backend is alive)
                   const data = await analyze({ grid, query })
 
                   // replace "Thinking…" bubble with actual answer
@@ -606,7 +599,7 @@ const [thinkingIndex, setThinkingIndex] = useState(0)
                         >
                           <Autocomplete
                             freeSolo
-                            // recentGrids comes from live state, not a hardcoded list
+                            // Live state for recent grid coordinates 
                             options={recentGrids}
                             inputValue={values.grid}
                             onInputChange={(_, v) => {
@@ -735,9 +728,9 @@ const [thinkingIndex, setThinkingIndex] = useState(0)
             <SidebarPanels
               grid={currentGrid || null}
               sections={sections}
-              panelUnread={panelUnread} // NEW: pass unread map down
+              panelUnread={panelUnread} // pass unread map down
               onPanelViewed={(panelKey) => {
-                // NEW: when user opens a panel, mark that panel as read
+                // when user opens a panel, mark that panel as read
                 setPanelUnread(prev => ({ ...prev, [panelKey]: false }))
               }}
               onRequestClose={() => setSidebarOpen(false)} // sidebar controls the toggle
@@ -762,7 +755,7 @@ const [thinkingIndex, setThinkingIndex] = useState(0)
             }}
             aria-label='Show panels'
           >
-            {/* NEW: Badge shows total unread panels if sidebar is hidden */}
+            {/* Badge shows total unread panels if sidebar is hidden */}
             <Badge
               color="warning"
               overlap="circular"

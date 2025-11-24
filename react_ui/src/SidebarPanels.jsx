@@ -12,7 +12,7 @@ import {
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import CloseIcon from "@mui/icons-material/Close";
 
-// human-friendly titles if your backend uses machine keys
+// Titles for side-bar panels 
 const TITLE_MAP = {
   risk_posture: "Risk Posture",
   weather: "Weather",
@@ -26,19 +26,19 @@ const TITLE_MAP = {
 export default function SidebarPanels({
   grid,
   sections,
-  panelUnread,      // NEW: { panelKey: true/false }
-  onPanelViewed,    // NEW: callback(panelKey) when user expands that panel
-  onRequestClose,   // existing: close the sidebar
+  panelUnread,      
+  onPanelViewed,    
+  onRequestClose,   
 }) {
   // Filter to sections that actually have real data
   const entries = Object.entries(sections || {}).filter(
     ([, val]) => val && val.data != null
   );
 
-  // NEW: track which accordion is expanded
+  // track which accordion is expanded
   const [expandedKey, setExpandedKey] = React.useState(null);
 
-  // NEW: handle panel open/close.
+  // handle panel open/close.
   // if opening, notify parent so we can clear the "NEW" badge for that panel
   function handleToggle(key) {
     setExpandedKey(prev => {
@@ -138,7 +138,7 @@ export default function SidebarPanels({
                         {TITLE_MAP[key] || key}
                       </Typography>
 
-                      {/* NEW: show a "NEW" chip if this panel has unread updates */}
+                      {/* show a "NEW" chip if this panel has unread updates */}
                       {panelUnread?.[key] && (
                         <Chip
                           size="small"
@@ -171,7 +171,7 @@ export default function SidebarPanels({
 }
 
 function renderReal(data) {
-  // Only real data:
+
   if (data == null) return null;
   if (typeof data === "string") {
     return (
