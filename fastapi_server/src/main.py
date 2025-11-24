@@ -18,12 +18,11 @@ logging.basicConfig(
 from rmq_client import Rmq_Publisher, Rmq_Receiver
 
 logger = logging.getLogger("Fast_API")
+
 #RMQ publisher setup
 exchange_name = "events"
 rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
 
-# this object will be passed into your code.  allowing you to call publisher.publish(<routing_key>, dict[str, any]) 
-# that's it for the publisher!
 max_retries = 10
 retry_delay = 3
 
@@ -69,18 +68,8 @@ def on_result(msg):
             "updated_at": msg.get("timestamp") or dt.datetime.utcnow().isoformat() + "Z",
         }
                     
-def on_sections(msg):
-    grid = (msg.get("grid") or "").strip().upper()
-    sections = msg.get("sections") or {}
-    if grid and sections:
-        GRID_SECTIONS[grid] = {
-            "grid": grid,
-            "sections": sections,
-            "updated_at": msg.get("timestamp") or dt.datetime.utcnow().isoformat() + "Z",
-        }
 
 def on_sidebar(msg: dict):
-    logger.info(f"Got sidebar message: {msg}")
     grid = normalize_grid(msg.get("grid") or "")
     if not grid:
         return
@@ -93,8 +82,6 @@ def on_sidebar(msg: dict):
       "wind_speed_10m": msg.get("wind_speed_10m"),
       "wind_gusts_10m": msg.get("wind_gusts_10m"), 
     }
-
-    logger.info(f"Built clean front end object: {weather_data}")
 
     # Ignore totally empty payloads
     if all(v is None for v in weather_data.values()):
@@ -110,8 +97,6 @@ def on_sidebar(msg: dict):
         "updated_at":msg.get("timestamp") or dt.datetime.utcnow().isoformat() + "Z",
     }
 
-    print(f"Sidebar DEBUG for grid {grid}:", GRID_SECTIONS.get(grid))
-
     job_id = str(msg.get("job_id") or msg.get("request_id") or "")
     if job_id and job_id in RESULTS:
         RESULTS[job_id]["sections"] = existing_sections
@@ -125,7 +110,6 @@ GRID_SECTIONS_QUEUE = "grid_sections"
 # -------------------- In-memory stores -------------------
 RESULTS: dict[str, dict] = {}
 GRID_SECTIONS: dict[str, dict] = {}
-SIDEBAR_DATA: dict[str, dict] = {}
 
 # -------------------- Consumer (background thread) -------
 
@@ -134,14 +118,12 @@ SIDEBAR_DATA: dict[str, dict] = {}
     # handlers are any callable code (can be object, method, lambda etc)
 handlers = {
     "rag.response": on_result,
-    "static.data": on_sections,
     "ui.sidebar": on_sidebar,
 }
 
     # Dictionary of queue name : routing key
     # These are the queues you consume from, along with routing keys
 queue_bindings ={
-    "grid_sections": "static.data",
     "results": "rag.response",
     "ui_sidebar": "ui.sidebar",
 }
@@ -215,8 +197,7 @@ async def analyze(body: AnalyzeRequest):
     }
         
     try:
-        publisher.publish("user.input", msg)
-        #publisher.publish("rag.process", msg)      
+        publisher.publish("user.input", msg)      
     except:
         publisher.ensure_connection()
         time.sleep(3)
@@ -234,12 +215,6 @@ def get_results(job_id: str):
 
 @app.get("/grid/{grid}/sections")
 def get_grid_sections(grid: str):
-    grid_normalized = normalize_grid(grid)
-    print(f"API grid param: '{grid}' | Normalized: '{grid_normalized}'")
-    print(f"GRID_SECTIONS keys: {list(GRID_SECTIONS.keys())}")
-    item = GRID_SECTIONS.get(grid_normalized)
-    print(f"API lookup result: {item}")
-    if item and "sections" in item:
-        return item["sections"]
-    return {}
-
+    grid = normalize_grid(grid)
+    item = GRID_SECTIONS.get(grid)
+    return item["sections"] if item else {}
