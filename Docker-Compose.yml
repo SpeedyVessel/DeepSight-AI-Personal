@@ -264,6 +264,46 @@ services:
     restart: unless-stopped
 
 #======================================================================
+# RABBIT MQ TESTING CONTAINERS  
+#======================================================================
+
+  rabbitmq_receiver:
+    profiles: ["demo", "rmq", "db"] 
+    build:
+      context: .
+      dockerfile: rabbitmq_receiver/Dockerfile
+    container_name: rabbitmq_receiver
+    environment:
+      - RMQ_HOST=rmq_broker
+      - RMQ_PORT=5672
+      - RMQ_USER=${RABBITMQ_USER:-guest}
+      - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+    command: ["python", "-u", "src/receive.py"]
+    depends_on:
+      rmq_broker:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  rabbitmq_sender:
+    profiles: ["comms"]
+    build:
+      context: .
+      dockerfile: rabbitmq_sender/Dockerfile
+    container_name: rabbitmq_sender
+    environment:
+      - RMQ_HOST=rmq_broker
+      - RMQ_PORT=5672
+      - RMQ_USER=${RABBITMQ_USER:-guest}
+      - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+    command: ["python", "-u", "src/send.py"]
+    depends_on:
+      rmq_broker:
+        condition: service_healthy
+    networks:
+      - app-network
+
+#======================================================================
 # PERSISTENT STORAGE  
 #======================================================================
 
