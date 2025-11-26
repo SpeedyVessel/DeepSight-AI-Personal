@@ -195,6 +195,7 @@ class BaseScraper(ABC):
         self.thread = threading.Thread(target=self._run, daemon=False)
         self.thread.start()
     
+    # Put a webscrape request into a worker threads queue
     def handle_message(self, message):
         self.logger.info(f" [x] Received scraping request. Message:\n{message}")
         self.request_queue.put(message)

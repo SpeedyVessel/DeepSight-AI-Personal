@@ -11,7 +11,7 @@ logging.basicConfig(
         logging.StreamHandler(),
     ]
 )
-
+# Import this after setting logging.basicConfig so that the loggers inside rmq_client will use our configuration
 from rmq_client import Rmq_Receiver, Rmq_Publisher
 
 
@@ -30,11 +30,11 @@ def main():
     # handlers are any callable code (can be object, method, lambda etc)
     weather_scraper = Meteo_api_weather(weather_publisher)
     wave_scraper = Meteo_api_wave(wave_publisher)
+    
     scrapers = {
         "scrape.weather": weather_scraper,
         "scrape.wave": wave_scraper,
         #"scrape.oni": Scraper_ONI_WTS(publisher),
-        #"scrape.noaa": Noaa_api_wrapper(publisher),
     }
     
     # Dictionary of queue name : routing key
@@ -48,11 +48,14 @@ def main():
     }
 
     handlers = scrapers.copy()
+
+    # add class specific handlers to our handler dictionary
     handlers[weather_scraper.response_key] = weather_scraper.handle_hash_response
     handlers[wave_scraper.response_key] = wave_scraper.handle_hash_response
     receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, handlers)
     receiver.consume()
 
+    # Start webscrapers
     for scraper in scrapers.values():
         scraper.start()
     logger.info("All services running. Press CTRL+C to stop.")

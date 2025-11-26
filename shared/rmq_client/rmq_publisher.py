@@ -18,28 +18,31 @@ class Rmq_Publisher():
     # Do not modify!
     def connect(self):
         try:
+            # Establish an AMQP connection to self.host
             self.connection = pika.BlockingConnection(pika.ConnectionParameters(self.host))
+
+            # Set the channel we will publish on
             self.channel = self.connection.channel()
 
+            # Ensure stale keep_alive_threads finish their tasks and end
             if self.keep_alive_thread:
                 self.keep_alive_thread.join()
 
+            # unset the _stop_event flag so that our new keep_alive_thread will run
             self._stop_event.clear()
 
-
+            # Declare an exchange to publish to
             self.channel.exchange_declare(
                 exchange=self.exchange_name,
                 exchange_type=self.exchange_type,
                 durable=True
             )
 
+            # Keep alive daemon will ensure the connection stays open
             self.keep_alive_thread = threading.Thread(target=self.keep_alive, daemon = True)
             self.keep_alive_thread.start()
 
             self.logger.info(f"Connected to RabbitMQ, exchange: '{self.exchange_name}'")
-
-            #self.keep_alive_thread = threading.Thread(target=self.keep_alive, daemon=True)
-            #self.keep_alive_thread.start()
 
         except Exception as e:
             self.logger.error(f"Failed to connect: {e}")
@@ -55,15 +58,19 @@ class Rmq_Publisher():
     # Publish method to rmq_broker
     # Do not modify!
     def publish(self, routing_key: str, data: dict[str, Any]) -> bool:
+        '''Publish a message to the RMQ exchange'''
+        # Ensure a valid connection exists
         if self.connection is None or self.connection.is_closed:
             self.close()
             self.ensure_connection()
 
+        # The channel this publishes on is a shared resource, this synchronization lock ensures only a single publisher can communicate at a time
         with self.publish_lock:
             try:                
                 # Serialize message
                 message_body = json.dumps(data)            
-    
+
+                # Publishes a message to self.exchange with the provided routing key and message
                 self.channel.basic_publish(
                     exchange=self.exchange_name,
                     routing_key=routing_key,
@@ -85,8 +92,11 @@ class Rmq_Publisher():
         return True
     
     def keep_alive(self):
+        '''Sends a process_data_event so Rabbit MQ does not close the connection'''
+        # Ensure there is a valid connection and stop_event flag is not set
         while self.connection and not self.connection.is_closed and not self._stop_event.is_set():
             try:
+                # RabbitMQ will close the connection after 60s of inactivity, this ensures the connection stays open
                 self.connection.process_data_events()
                 time.sleep(15)
             except Exception as e:
@@ -96,10 +106,14 @@ class Rmq_Publisher():
     # Gracefully close the connection
     # Do not modify!
     def close(self):
+        '''Gracefully closes the RMQ connection'''
+        # set a stop event flag
         self._stop_event.set()
         if self.keep_alive_thread:
+            # thread.join() blocks the main thread until the thread join was called on finishes executing
             self.keep_alive_thread.join()
         if self.connection and not self.connection.is_closed:
+            # Closes the AMQP connection and resets instance variables to ensure a smooth reconnection
             try:
                 self.connection.close()
             except Exception as e:

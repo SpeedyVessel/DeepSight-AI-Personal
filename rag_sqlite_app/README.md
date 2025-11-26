@@ -22,9 +22,7 @@ Required Running Services
 The RAG service relies on several other containers defined in docker-compose.yml.
 Before starting rag-app, make sure these services are already up and healthy:
 
-- React Frontend — user interface
 - RabbitMQ (rmq_broker) — message broker used for all inter-service communication
-- PostgreSQL — relational database used by the data processor
 - Milvus (standalone) — vector database storing embeddings
 - Ollama — LLM + embedding model server (reachable via the OLLAMA_HOST URL)
 
