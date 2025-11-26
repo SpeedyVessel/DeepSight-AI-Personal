@@ -42,7 +42,9 @@ class DB_Access:
                 cur.close()
                 conn.close()
                 print("Database connection closed.")
+
  # ------------------------------------------------- DB CRUD Helper Methods ------------------------------------------ #
+
 # -- Insert / Upsert Helpers --
 
     def insert_data_source(self, url):
@@ -331,7 +333,26 @@ class DB_Access:
                 cur.close()
                 conn.close()
         return response_id
-
+    
+    def insert_pending_request(self, grid, prompt, request_id):
+        """Insert a pending request record"""
+        with self.db_connection_lock:
+            conn = self.get_db_connection()
+            cur = conn.cursor()
+            try: 
+                cur.execute("""
+                INSERT INTO request_tracker (request_id, grid, prompt, weather_done, wave_done, status, updated_at)
+                VALUES (%s, %s, %s, FALSE, FALSE, 'pending', NOW())
+                ON CONFLICT (request_id) DO NOTHING;
+                """, (request_id, grid, prompt))
+                conn.commit()
+            except Exception as e:
+                self.logger.warning(f'Database failed to insert {request_id}. \n{e}')
+                conn.rollback()
+                raise
+            finally:
+                cur.close()
+                conn.close()
 
     # -- Read Query Helpers --
     
@@ -408,7 +429,7 @@ class DB_Access:
         return wave_data
 
     def read_piracy_data(self) -> list:
-        #TODO implement piracy data sql
+        #Placeholder for futur piracy data support
         pass
 
     # -- Scrape Check Helper --
@@ -455,6 +476,7 @@ class DB_Access:
         return result 
 
     def get_location_id(self, grid):
+        """Look up location_id for a grid"""
         conn = self.get_db_connection()
         cur = conn.cursor()
         location_id = None
@@ -472,6 +494,7 @@ class DB_Access:
         return location_id
 
     def get_source_id(self, url):
+        """Get source_id for URL"""
         conn = self.get_db_connection()
         cur = conn.cursor()
         source_id = None
@@ -490,6 +513,7 @@ class DB_Access:
         return source_id
 
     def get_weather_data(self, location_id):
+        """Fetch all weather rows for a location"""
         conn = self.get_db_connection()
         cur = conn.cursor()
         results = None
@@ -516,6 +540,7 @@ class DB_Access:
         return results, columns
 
     def get_wave_data(self, location_id):
+        """Fetch all wave rows for a location"""
         conn = self.get_db_connection()
         cur = conn.cursor()
         results = None
@@ -550,27 +575,8 @@ class DB_Access:
 
         return results, columns
 
-    def insert_pending_request(self, grid, prompt, request_id):
-        """Insert a new pending request"""
-        with self.db_connection_lock:
-            conn = self.get_db_connection()
-            cur = conn.cursor()
-            try: 
-                cur.execute("""
-                INSERT INTO request_tracker (request_id, grid, prompt, weather_done, wave_done, status, updated_at)
-                VALUES (%s, %s, %s, FALSE, FALSE, 'pending', NOW())
-                ON CONFLICT (request_id) DO NOTHING;
-                """, (request_id, grid, prompt))
-                conn.commit()
-            except Exception as e:
-                self.logger.warning(f'Database failed to insert {request_id}. \n{e}')
-                conn.rollback()
-                raise
-            finally:
-                cur.close()
-                conn.close()
-
     def get_pending_request(self, request_id):
+        """Fetch pending request record"""
         conn = self.get_db_connection()
         cur = conn.cursor()
         row = None
@@ -634,7 +640,7 @@ class DB_Access:
                 conn.close()
 
     def delete_pending_request(self, request_id):
-        """Delete a pending request"""
+        """Delete completed pending request"""
         with self.db_connection_lock:
             conn = self.get_db_connection()
             cur = conn.cursor()

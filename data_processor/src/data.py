@@ -8,18 +8,19 @@ import time
 import logging, signal, sys, threading
 from src.db_access import DB_Access
 
+# ------------------------------------------------- Logging ------------------------------------------------------------ #
 logging.basicConfig(
     level=logging.INFO,
     format='%(name)s - %(asctime)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.StreamHandler(),
-    ]
+    handlers=[logging.StreamHandler(),]
 )
 from rmq_client import Rmq_Publisher, Rmq_Receiver
 
+# ------------------------------------------------- Database ------------------------------------------------------------ #
 logger = logging.getLogger("Data_Processor")
 db_access = DB_Access()
 db_access.init_database()
+
 # ------------------------------------------------- RMQ Publisher ------------------------------------------------------------ #
 # this object will be callable within the rest of your script.
 # You call publisher.publish(<routing_key>, dict[str, any])
@@ -253,7 +254,7 @@ def handle_rag_response(response):
 # -- Workflow helpers -- 
 
 def handle_existing_location(grid, prompt, request_id):
-    """Use existing data for grid"""
+    """Use existing/already-scraped data for grid"""
     search_results = build_rag_dataset(grid)
     if search_results:
         logger.info(f"Found {len(search_results)} records, sending to RAG")
@@ -264,7 +265,7 @@ def handle_existing_location(grid, prompt, request_id):
         handle_new_location(grid, prompt, request_id)
 
 def handle_new_location(grid, prompt, request_id):
-    """Trigger scrapers for missing data"""
+    """Trigger scrapers for grids with no stored data"""
     scrape_request = {"grid": grid,"request_id": request_id}
     try:
         publisher.ensure_connection()
@@ -278,6 +279,7 @@ def handle_new_location(grid, prompt, request_id):
     db_access.insert_pending_request(grid, prompt, request_id)
 
 def check_pending_requests(request_id):
+    """Check if both weather + wave have arrived for a pending request"""
     grid, prompt, weather_done, wave_done = db_access.get_pending_request(request_id)
     
     if wave_done and weather_done:
