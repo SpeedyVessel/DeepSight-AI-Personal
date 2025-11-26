@@ -25,6 +25,9 @@ It processes weather/sea-state data for MGRS grid locations, stores structured d
 - Docker Desktop installed and running
 - Navigate to project root: `cd path/to/deepsight_ai`
 
+## Pull the Mistral model
+docker exec ollama ollama pull mistral
+
 ## Launch everything
 docker compose --profile full up --build
 
