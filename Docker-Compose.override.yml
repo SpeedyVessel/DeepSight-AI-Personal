@@ -4,20 +4,11 @@ services:
 #======================================================================
   api_server:
     container_name: fastapi_server-dev
-    volumes:
-      - ./fastapi_server:/app
     environment:
       - ENVIRONMENT=development
 
   frontend:
     container_name: react_ui-dev
-    volumes:
-      - ./react_ui:/app    # ← Bind mount for live reloading
-      - /app/node_modules  # ← Prevent overwriting node_modules
-    depends_on:
-      api_server:
-        condition: service_started
-        required: false 
 
   webscraper:
     container_name: webscraper-dev
@@ -32,9 +23,6 @@ services:
     volumes:
       - ./data_collector/dev_output/webscraper_data:/app/webdata
       - ./data_collector/dev_output/webscraper_logs:/app/logs
-    depends_on:
-      rmq_broker:
-        condition: service_healthy
     develop:
       watch:
         - action: sync+restart
@@ -51,22 +39,15 @@ services:
 #======================================================================
   postgres:
     container_name: postgres_db-dev
-    ports:
-      - "5432:5432"
 
   rmq_broker:
     container_name: rabbit_mq-dev
-    ports: 
-      - "5672:5672"
-      - "15672:15672"
 
 #======================================================================
 # AI SERVICES  
 #======================================================================
   ollama:
     container_name: ollama-dev
-    ports:
-      - "11434:11434"
     environment:
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=compute,utility
@@ -89,21 +70,12 @@ services:
     container_name: rag_app-dev
     volumes:
     environment:
-      - DB_PATH=/app/data/maritime_data.db
       - PYTHONPATH=/app:/app/
-      - RMQ_HOST=rmq_broker
-      - RMQ_PORT=5672
-      - RMQ_USER=${RABBITMQ_USER:-guest}
-      - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
-      - OLLAMA_HOST=http://ollama:11434      # <<< ADDED (ensure app hits the Ollama container)
       - EMBED_MODEL=nomic-embed-text         # <<< ADDED (smaller, purpose-built embedding model)
       - LLM_MODEL=phi3:mini                  # <<< ADDED
       # - MILVUS_HOST=standalone             # <<< OPTIONAL (if you externalize these)
       # - MILVUS_PORT=19530                  # <<< OPTIONAL
       # - OLLAMA_NO_GPU=1                    # <<< OPTIONAL only if you must force CPU for embeds
-    depends_on:                              # <<< ADDED (ensure Ollama is up before RAG app starts)
-      ollama:
-        condition: service_started
     develop:
       watch:
         - action: sync+restart
@@ -113,16 +85,3 @@ services:
             - __pycache__/
             - "*.db"
 
-  llm-test:
-    build:
-      context: ./rag_sqlite_app
-      dockerfile: Dockerfile
-    container_name: llm-test
-    volumes:
-      - ./shared:/app/shared:ro
-    depends_on:
-      - ollama  
-    networks:
-      - app-network
-    profiles: ["llm-test"]
-    command: ["python", "/app/shared/llm_interaction_langchain.py"]
