@@ -1,0 +1,344 @@
+The DeepSight AI Web UI provides the primary analyst-facing interface for the DeepSight system. It allows a user to submit MGRS grid queries, receive AI-generated assessments, view continuously updating sidebar intelligence panels, and export structured JSON reports. The UI is built with React and Material-UI and communicates with the FastAPI backend, which manages queued analysis jobs through RabbitMQ.
+
+The UI relies on two conceptual API helpers defined in ./api:
+
+1. analyze({ grid, query })
+Wraps the following FastAPI endpoints:
+
+POST /analyze → queues the job and returns { job_id, status: "QUEUED" }
+
+GET /results/{job_id} → polled until the analysis result becomes available
+
+Expected final response structure:
+
+{
+  "summary": "text response",
+  "sections": {
+    "weather": { "data": {...} },
+    "piracy": { "data": {...} },
+    "risk_posture": { "data": {...} },
+    "vessel_risk": { "data": {...} }
+  }
+}
+
+2. getGridSections(grid)
+
+Wraps:
+
+GET /grid/{grid}/sections
+
+Returns the latest sidebar panel data that the backend has cached for that grid. This enables continuous panel updates without requiring a new analysis request.
+
+High-Level UI Architecture
+	- App.jsx (Main UI Shell)
+
+		The main component manages:
+
+		Formik/Yup form for grid + question
+
+		Chat history (messages)
+
+	- Sidebar sections (sections)
+
+		Unread panel tracking (panelUnread)
+
+		Polling loop for updated sidebar data
+
+		Export dialog for generating JSON reports
+
+		Sidebar open/close state and FAB with unread badge
+
+	- SidebarPanels.jsx (Right Sidebar)
+
+		Responsible for:
+
+		Rendering each intelligence panel as an expandable accordion
+
+		Showing “NEW” badges for panels with unseen updates
+
+		Calling onPanelViewed(panelKey) when a panel is opened
+
+		Displaying the current grid label
+
+		Formatting panel content (renderReal) as text or pretty JSON
+
+Complete User Flow (Aligned With Queue + Poll FastAPI Backend)
+
+	- Step 1 — User Enters Grid + Question
+
+		Grid input is normalized and validated using a custom MGRS validator.
+
+		Query text must be at least 3 characters.
+
+		Formik + Yup enforce validation.
+
+	- Step 2 — Submit → Backend Queue + Poll
+
+		When the user submits:
+
+		A user message is appended to messages.
+
+		A temporary AI message "Thinking…" is added.
+
+		UI calls analyze({ grid, query }), which:
+
+		Sends POST /analyze
+
+		Receives { job_id }
+
+		Polls GET /results/{job_id} until complete
+
+	- Step 3 — Display Final Analysis
+
+		When analyze resolves:
+
+		"Thinking…" is replaced with data.summary.
+
+		applyNewSections(data.sections) runs, updating the sidebar.
+
+	- Step 4 — Sidebar Behavior
+
+		Each key in data.sections becomes a panel.
+
+		If panel content changes, it is marked unread.
+
+		When a user opens a panel, the unread flag clears via onPanelViewed.
+
+	- Step 5 — Continuous Live Updates (Weather, Traffic, etc.)
+
+		The backend can update GRID_SECTIONS via RMQ messages such as ui.sidebar.
+		The UI polls for updates:
+
+		GET /grid/{grid}/sections
+
+		Every 4 seconds, if new data is detected, those panels are refreshed and flagged unread until viewed.
+
+	- Step 6 — Export Report
+
+		The user presses Export.
+
+		They select:
+
+		Whether to include AI chat responses
+
+		Which sidebar panels to include
+
+		The UI builds:
+		{
+ 		  "grid": "<grid>",
+  		  "exported_at": "ISO timestamp",
+  		  "panels": { ... },
+ 		  "ai_summaries": [...]
+		} 
+		Downloads deepsight_export_<timestamp>.json.
+
+Validation and MGRS Processing
+	normalizeGrid (UI side)
+
+	Collapses whitespace
+
+	Uppercases input
+
+	Used for validation and sending to backend
+
+Backend normalization
+
+	FastAPI uses:
+
+	"".join(grid.split()).upper()
+
+	Example:
+	"32 T KT 9876 5432" → "32TKT98765432"
+
+	isValidMGRS
+
+	Accepts both:
+
+	32TKT98765432
+
+	32T KT 9876 5432
+
+	Checks:
+
+	Zone 1–60
+
+	Valid latitude band
+
+	Two-letter 100km square
+
+	Easting/northing of equal length (1–5 digits each)
+
+	Even total length when concatenated (2–10 digits)
+
+Key State (App.jsx)
+
+	messages: full chat log
+
+	sections: sidebar intelligence panel data
+
+	panelUnread: { panelKey → true/false }
+
+	currentGrid: active grid used for polling
+
+	recentGrids: autocomplete history (max 5)
+
+	lastUpdatedTs: timestamp of last panel update
+
+	sidebarOpen: show/hide sidebar
+
+	exportOpen: export dialog visibility
+
+	exportSelection: which content to include in JSON export
+
+Running the UI (locally and by itself)
+
+	-Requirements
+
+		Node.js + package manager
+
+	- FastAPI backend running with:
+
+		/analyze
+
+		/results/{job_id}
+
+		/grid/{grid}/sections
+
+	- RabbitMQ + backend consumers running
+
+Configure Base URL
+
+In ./api, define the backend URL (local or deployed).
+
+Ensure analyze performs the job-queue + results-poll process.
+
+Install Dependencies
+
+npm install
+
+Run Development Server
+
+npm run dev
+
+Open the printed local URL in the browser.
+
+Test
+
+Enter an MGRS grid
+
+Enter a question
+
+Submit
+
+Expect:
+
+Pending → Thinking…
+
+Final AI response
+
+Sidebar panels
+
+Continuous updates from /grid/{grid}/sections
+
+Full System via Docker Compose (Recommended for Handoff)
+
+	The project provides a Docker Compose configuration with multiple services, including:
+
+	api_server (FastAPI + RabbitMQ integration)
+
+	frontend (React UI), rmq_broker (RabbitMQ), postgres, webscraper, data_processor, ollama, rag-app, Milvus, MinIO, etc. (for full RAG pipeline)
+
+The docker-compose.yml uses profiles to control which services start.
+
+UI-Focused Profiles
+
+For a minimal stack that includes just the UI and API plus core infrastructure, you can use the ui profile (and implicitly required ones):
+
+api_server – profiles: ["ui", "full", "uidb", "webdb"]
+
+frontend – profiles: ["ui", "full", "uidb", "webdb"]
+
+rmq_broker – profiles include ["comms", "demo", "full", "uidb", "rmq", "webdb", "ragdb", "rag", "db"]
+
+To bring up a stack focused on the UI and API (plus RabbitMQ and other dependencies as needed), one approach is to use the full profile (simplest for handoff) or combine profiles as required for your environment.
+
+Recommended: Full System Profile
+
+For a complete environment where the UI, FastAPI server, RabbitMQ, database, scrapers, and RAG components all run together, use the full profile:
+
+docker compose --profile full up --build
+
+This will:
+
+	Build and start api_server (FastAPI service on port 8000).
+
+	Build and start frontend (React UI on port 5173).
+
+	Start rmq_broker (RabbitMQ on 5672, management UI on 15672).
+
+	Start postgres, webscraper, data_processor, Milvus, MinIO, Ollama, rag-app, and related services.
+
+Once running:
+
+The UI is accessible at:
+http://localhost:5173
+
+The FastAPI API server is accessible at (inside Docker network):
+http://api_server:8000
+and mapped externally to:
+http://localhost:8000
+
+In this setup, the ./api module in the UI will typically target the internal FastAPI address from the browser’s perspective (localhost:8000, or via a configured reverse proxy), depending on how the frontend Dockerfile is configured.
+
+Stopping the System
+
+	To stop all containers started with the full profile:
+	docker compose --profile full down ( or replace full with the profile you used )
+
+Extending the UI
+
+Adding a New Sidebar Panel
+
+Backend changes:
+
+Add a new key in the sections object returned from GET /results/{job_id} and/or GET /grid/{grid}/sections, for example:
+
+"traffic": { "data": { ... } }
+
+UI changes:
+
+In SidebarPanels.jsx, add a human-readable label for the new key to TITLE_MAP, e.g.:
+
+const TITLE_MAP = {
+  ...,
+  traffic: "Traffic"
+};
+
+The new panel will:
+
+	Show up as a new accordion in the sidebar.
+
+	Participate in unread tracking and export selection.
+
+	Be included in polling updates via getGridSections.
+
+Custom Panel Rendering
+
+	Currently, renderReal:
+
+	Renders strings as text.
+
+	Renders objects as pretty-printed JSON.
+
+To add custom layouts (e.g., a card for weather, tables for ports), extend renderReal to detect particular data shapes and render specialized components.
+
+Polling Behavior
+
+	The 4-second polling interval for getGridSections is defined in a useEffect in App. You can:
+
+	Change the interval duration.
+
+	Add exponential backoff or error handling.
+
+	Disable polling when the user navigates away from the page.
+
