@@ -13,12 +13,24 @@ It processes weather/sea-state data for MGRS grid locations, stores structured d
 - Idempotent indexing with safe-updates
 - Fully isolated via Docker Compose
 
-## Run Locally:
-### Prerequisites:
-- Python 3.12+ installed
-- VS Code with Python extension
-- Git 
-- Navigate to module root: `cd path\to\deepsight_ai\rag_sqlite_app`
+## Prerequisites / Dependencies
+
+The RAG processor is not a standalone service—it runs inside a larger, multi-container Docker environment.
+Before launching the RAG app, ensure the following tools and services are installed and running.
+Required Running Services
+
+The RAG service relies on several other containers defined in docker-compose.yml.
+Before starting rag-app, make sure these services are already up and healthy:
+
+- React Frontend — user interface
+- RabbitMQ (rmq_broker) — message broker used for all inter-service communication
+- PostgreSQL — relational database used by the data processor
+- Milvus (standalone) — vector database storing embeddings
+- Ollama — LLM + embedding model server (reachable via the OLLAMA_HOST URL)
+
+
+The RAG processor assumes these services are already running in Docker and reachable via the hostnames and ports defined in `docker-compose.yml` (for example, `RMQ_HOST=rmq_broker`, `host=standalone` for Milvus, and the correct `OLLAMA_HOST` URL).
+
 
 ## Run in Docker
 ## Prerequisites:
