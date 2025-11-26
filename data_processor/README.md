@@ -60,8 +60,10 @@
   - `wave_readings`  -> Stores wave data returned by Wave API for specific grid
   - `cyclone_fix`  -> Stores cyclone data, for when cyclone data is available
   - `llm_responses`  -> Stores the final LLM summary sent back to the UI for that request
-  - `request_tracker` -> Tracks each UI request until both scrapers (weather + wave) complete
+  - `request_tracker` -> Tracks each UI request until both scrapers (weather + wave) complete.
+
   The full schema is stored in `src/sql/Tables.sql`.
+
 ## Setting Up the .env file (Required)
   - The Data Processor requires a `.env` file for connecting to the PostgreSQL database. This file is not tracked by Git, so it will not be present when the repo is cloned.
   - The `.env` file in the workflow must include the following
@@ -73,7 +75,7 @@
     ### Note: 
       - The service will not start without these values
       - Each developer must create their own `.env` file manually after cloning the repo.
-      - The `.env` file sits ar the project root. The data processor loads it automatically at runtime
+      - The `.env` file sits at the project root. The data processor loads it automatically at runtime.
     
 ## Docker Commands
   ### 1. To build only the data_processor container
@@ -95,11 +97,11 @@
     - Starts everything: UI, API server, scrapers, data processor, RAG, Milvus, etc.
     - Useful for integration testing or full-pipeline testing
   
-  ### 5. To run Data Processor with Webscraper 
+  ### 5. To build Data Processor with Webscraper and UI 
   - run `docker-compose --profile webdb build`
     - Used to build Data Processor together with UI, API, Webscraper, DB, and RMQ
   
-  ### 6. bring the webscraper profile up
+  ### 6. To bring the webscraper profile up
   - run `docker-compose --profile webdb up`
     - Used to bring up the full scraper + UI + API + database setup along with the Data Processor.
   
@@ -107,7 +109,6 @@
   - run `docker system prune`
     - When working with many containers (UI, scrapers, DB, RAG, etc.), Docker can accumulate unused resources that may cause conflicts  or stale behaviors. The prune commands help keep your environment clean.
 
-    
 ## File Locations
   - data_processor/src/data.py → Main service logic and message handlers  
   - data_processor/src/db_access.py → All database operations  
