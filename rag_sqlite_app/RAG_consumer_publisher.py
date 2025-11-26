@@ -1,68 +1,36 @@
 import os
-
 import sys
-
 import time
-
 import json
-
 import pika
-
 import pandas as pd # Kept for future flexibility, though not used for primary data loading here
-
 import uuid
-
 import logging, signal, threading
 
-
-
 from typing import Optional
-
 from pydantic import BaseModel, Field
-
 from pymilvus import connections, utility, Collection
-
-
-
-
 
 # LangChain and Vector Store Imports
 
 from langchain_community.llms import Ollama
-
 from langchain.docstore.document import Document
-
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-
 from langchain_community.embeddings import OllamaEmbeddings
-
 from langchain_community.vectorstores import Milvus
-
 from langchain_core.prompts import ChatPromptTemplate
-
 from langchain_core.output_parsers import PydanticOutputParser
 
-
-
 logging.basicConfig(
-
     level=logging.INFO,
-
     format='%(asctime)s - %(levelname)s - %(message)s',
-
     handlers=[
-
         logging.StreamHandler(),
-
     ]
 
 )
 
 from rmq_client import Rmq_Receiver, Rmq_Publisher
-
-
-
-vector_store_lock = threading.Lock()
 
 # --- GLOBAL VECTOR STORE AND WARM START ---
 
@@ -71,8 +39,6 @@ MILVUS_CONNECTION_ARGS = {"alias": "default", "host": "standalone", "port": "195
 VECTOR_STORE = None # Initialize as None, will be set by warm start and/or first indexing
 
 EXCHANGE_NAME = "events"
-
-
 
 #RMQ publisher setup
 
@@ -83,16 +49,11 @@ RMQ_HOST = os.getenv('RMQ_HOST', 'rmq_broker')
 PUBLISHER = Rmq_Publisher(RMQ_HOST, EXCHANGE_NAME)
 
 
-
 OLLAMA_HOST = os.getenv('OLLAMA_HOST', 'http://localhost:11434')
 
 EMBEDDER = OllamaEmbeddings(model="mistral", base_url=OLLAMA_HOST)
 
-
-
 INDEXING = False
-
-
 
 def shut_down(sig, frame):
 
@@ -103,14 +64,12 @@ def shut_down(sig, frame):
      sys.exit(0)
 
 
-
 signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
 
 signal.signal(signal.SIGTERM, shut_down)  # Docker stop
 
 
-
-# --- EMBEDDING MODEL SELECTION (smaller, purpose-built) ---
+# --- EMBEDDING MODEL SELECTION (smaller, purpose-built, keeping here in case needed in the future) ---
 
 # This allows to choose a lightweight embedding model like nomic-embed-text
 
@@ -134,16 +93,9 @@ except Exception as e:
 
     logging.error(f"RAG Processor: Failed to connect to the Ollama model. Error: {e}")
 
-    # In a real service, you might want to retry or handle this gracefully.
-
-    # For now, we will allow it to continue to allow the file to be generated,
-
-    # but the subsequent code will likely fail without the connection.
-
     LLM = None
 
     # sys.exit(1) # Commented out to allow file generation
-
 
 
 #added to handle time series report coming from webscraper
@@ -157,8 +109,7 @@ def preprocess_timeseries_data(report_data: dict) -> list[dict]:
     dictionaries, one for each timestamp.
 
     """
-
-   
+  
 
     # 1. Identify scalar metadata (data that applies to all records)
 
@@ -167,7 +118,6 @@ def preprocess_timeseries_data(report_data: dict) -> list[dict]:
     array_data_str = {}
 
     array_keys = []
-
    
 
     for key, value in report_data.items():
@@ -183,7 +133,6 @@ def preprocess_timeseries_data(report_data: dict) -> list[dict]:
         else:
 
             scalar_data[key] = value
-
            
 
     # 2. Check for the essential 'date' array which we will loop over
@@ -197,42 +146,30 @@ def preprocess_timeseries_data(report_data: dict) -> list[dict]:
         return [report_data]
 
 
-
     # 3. Parse all array strings into Python lists
 
     parsed_arrays = {}
 
     try:
-
         for key in array_keys:
-
             parsed_arrays[key] = json.loads(array_data_str[key])
 
     except json.JSONDecodeError as e:
-
         logging.error(f"Failed to parse JSON array in report: {e}. Data: {array_data_str}")
-
         return [] # Failed to process
 
        
 
     # 4. Get the number of records (based on the 'date' array length)
-
     try:
-
         num_records = len(parsed_arrays['date'])
-
     except TypeError:
-
          logging.error(f"Failed to get length of 'date' array. Data: {parsed_arrays.get('date')}")
-
          return []
 
    
 
-    logging.info(f"Preprocessing 1 report into {num_records} time-step records.")
-
-   
+    logging.info(f"Preprocessing 1 report into {num_records} time-step records.")   
 
     # 5. "Unzip" the arrays into individual records
 
@@ -240,9 +177,7 @@ def preprocess_timeseries_data(report_data: dict) -> list[dict]:
 
     for i in range(num_records):
 
-        new_record = scalar_data.copy() # Start with all scalar data (like grid, url)
-
-       
+        new_record = scalar_data.copy() # Start with all scalar data (like grid, url)       
 
         # Add the specific value from each array for this index 'i'
 
@@ -265,12 +200,9 @@ def preprocess_timeseries_data(report_data: dict) -> list[dict]:
                 logging.warning(f"Array '{key}' was shorter than 'date' array or not an array.")
 
                 new_record[key] = None
+     
 
-       
-
-        flattened_records.append(new_record)
-
-       
+        flattened_records.append(new_record)       
 
     return flattened_records
 
@@ -278,11 +210,7 @@ def preprocess_timeseries_data(report_data: dict) -> list[dict]:
 
 # --- RAG PIPELINE COMPONENTS (Moved to global scope for reuse) ---
 
-
-
 # --- 1. LLM SETUP ---
-
-
 
 rag_prompt_template_string = """
 
@@ -290,25 +218,28 @@ You are an advisor to the command officers of a sailing vessel.   You must follo
 
 1. Use ONLY the information in the <context> block. Do NOT use outside knowledge.
 
-3. If there is not enough information in context to answer safely, say that you cannot answer
+2. Answer only about weather, sea state, wave and operational risk for the given grid/location and time. 
+
+3. If the question is not about weather/sailing/sea conditions, or the context does not contain relevant data, 
+clearly say you CANNOT answer from the available database.
+
+4. If there is not enough information in context to answer safely, say that you cannot answer
 
 based on the provided data.
 
-4. Do not answer general questions, about people, history,music, etc. Just say that the database ONLY
+5. Do not answer general questions, about people, history,music, etc. Just say that the database ONLY
 
 contains weather and wave metrics and cannot answer that type of question.
 
-5. Base your advice on the information given but if more information is needed state that as well.
+6. Base your advice on the information given but if more information is needed state that as well.
 
 Unless otherwise noted the temp is in degrees fahrenheit, wind speed is in knots, and
 
 precipitation is in inches.  
 
-6. At the very end of your answer, always include a section titled "Source" and list the source URLs, one per each line, and only repeat
+7. At the very end of your answer, always include a section titled "Source" and list the source URLs, one per each line, and only repeat
 
 exactly what appears after 'Source URL:' in the context.
-
-
 
 
 <context>
@@ -318,27 +249,21 @@ exactly what appears after 'Source URL:' in the context.
 </context>
 
 
-
 Question: {input}
 
 """
 
-
-
 # ------------------------------------------ index settings
 
-# IVF_FLAT (trainable, good baseline,large dataset,slower)
+# IVF_FLAT (trainable, good baseline,large dataset,slower. keeping it here for future use)
 
 # HNSW (non-trainable, very fast, great recall,fast,small to mid dataset).
-
-
 
 #tell Milvus what indexing algorithm to use internally for fast similarity search
 
 INDEX_PARAMS = {"index_type": "HNSW", "metric_type": "L2", "params": {"M": 16, "efConstruction": 200}}
 
 #INDEX_PARAMS = {"index_type": "IVF_FLAT", "metric_type": "COSINE", "params": {"nlist": 1024}}
-
 
 
 #tell Milvus how the search should behave — how many clusters or graph edges to scan when looking for the most similar vectors.
@@ -348,10 +273,7 @@ SEARCH_PARAMS = {"metric_type": "L2", "params": {"ef": 64}}
 #SEARCH_PARAMS = {"metric_type": "COSINE", "params": {"nprobe": 16}}
 
 
-
 # --------------------- DATA INGEST + VECTOR STORE BUILD -----------------------
-
-
 
 def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
 
@@ -361,15 +283,11 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
 
     Fix: Explicitly cast metadata values to string to satisfy Milvus schema requirements.
 
-    """
-
-   
+    """  
 
     # --- DEFINE THE EXPECTED COLUMN MAPPING (MANDATORY FOR FILTERING) ---
 
-    mandatory_col_names = ["grid"]
-
-   
+    mandatory_col_names = ["grid"]   
 
      # Helper function to guarantee a clean, non-empty string
 
@@ -382,13 +300,11 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
         Avoids complex Pandas reliance for robustness.
 
         """
-
-       
+      
 
         if value is None:
 
             return default_prefix
-
 
 
         # Convert to string and strip whitespace
@@ -407,25 +323,16 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
 
         if not s or s_lower == 'nan' or s_lower == 'none' or s_lower == '<na>':
 
-            return default_prefix
-
-       
+            return default_prefix       
 
         return s  
-
    
 
-   
-
-    documents = []
-
-       
+    documents = []       
 
     # Iterate directly over the list of dictionaries
 
     for index, record in enumerate(data_records):
-
-
 
         # --- 2. Build Dynamic Content from All Other Keys ---
 
@@ -439,9 +346,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
 
                 value_str = _safe_str_cast(value, default_prefix="N/A")
 
-                weather_details.append(f" - {key_name}: {value_str}")
-
-       
+                weather_details.append(f" - {key_name}: {value_str}")       
 
         # --- 3. Construct Final Document Content ---
 
@@ -454,8 +359,6 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
             f"Weather metrics:\n{chr(10).join(weather_details)}"
 
         )
-
-
 
         doc = Document(
 
@@ -478,18 +381,14 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
         documents.append(doc)
 
 
-
     logging.info(f"Data Loader: Created {len(documents)} documents from {len(data_records)} records")
-
 
 
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
 
     docs = text_splitter.split_documents(documents)
 
-    logging.info(f"Data Loader: Processed data into {len(docs)} chunks.")
-
-   
+    logging.info(f"Data Loader: Processed data into {len(docs)} chunks.")  
 
 
 
@@ -497,13 +396,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
 
     collection_name = "weather_mgrs_data"
 
-
-
-    collection = Collection(collection_name)
-
-
-
-   
+    collection = Collection(collection_name)   
 
     results = collection.query(f'mgrs=="{mgrs_coord}"')
 
@@ -519,25 +412,9 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
 
         logging.info(f"Deleted {len(ids_to_delete)} records for grid: {mgrs_coord}.")
 
-
-
-
-
     try:
 
-        VECTOR_STORE.add_documents(docs)
-
-        try:
-
-            Collection(collection_name).load()   # attaches to existing collection and loads segments to memory
-
-            logging.info(f"Milvus Setup: '{collection_name}' loaded to memory.")
-
-        except Exception as e:
-
-            logging.warning(f"Milvus Setup: collection load failed (non-fatal): {e}")
-
-
+        VECTOR_STORE.add_documents(docs)        
 
         logging.info(f"Milvus Setup: Vector store '{collection_name}' updated successfully.")
 
@@ -614,7 +491,6 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
                 logging.warning(f"Warmup: llm failed (non-fatal): {e}")
 
 
-
         # 4) If the collection exists, load it into memory now
 
         if utility.has_collection(collection_name):
@@ -628,7 +504,6 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
             except Exception as e:
 
                 logging.warning(f"Milvus Setup: collection load failed (non-fatal): {e}")
-
 
 
             # Create vector store handle pointing to existing collection
@@ -679,8 +554,6 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
 
             )
 
-
-
         # Optional tiny retrieval to warm search path
 
         #This warmup retrieval doesn’t affect data or indexes
@@ -699,15 +572,11 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
 
             logging.warning(f"Warmup: retriever failed (non-fatal): {e}")
 
-
-
     except Exception as e:
 
         logging.error(f"Milvus Warm Start: failed with error: {e}")
 
-        return None
-
-   
+        return None   
 
 def handle_indexing_request(message):
 
@@ -784,22 +653,17 @@ def handle_indexing_request(message):
                      logging.warning(f"Skipping 'No Data' report for grid {grid}. No data to index.")
 
                      return # Stop processing, don't index this.
-
              
 
                 logging.info("Report is flat, processing as single record.")
 
-                all_flattened_records.append(item_dict)
-
-     
+                all_flattened_records.append(item_dict)     
 
         else:
 
             logging.error(f"Indexing Error: Received message of unexpected type: {type(message)}")
 
-            return
-
-         
+            return         
 
         if not all_flattened_records:
 
@@ -815,11 +679,7 @@ def handle_indexing_request(message):
 
         load_data_and_setup_vector_store(all_flattened_records)
 
-
-
-        logging.info("--- Indexing Complete. RAG Processor is ready for queries. ---")
-
-     
+        logging.info("--- Indexing Complete. RAG Processor is ready for queries. ---")     
 
     except json.JSONDecodeError:
 
@@ -836,7 +696,6 @@ def handle_indexing_request(message):
     INDEXING = False
 
 
-
 def process_rag_query(message):
 
     """Executes the RAG pipeline for a given question and publishes the answer."""
@@ -845,15 +704,9 @@ def process_rag_query(message):
 
         time.sleep(.5)
 
-
-
     question = message.get("prompt", "")
 
     logging.info(f"\n--- RAG Processing Started for: '{question}' ---")
-
-
-
-
 
     # Check if the vector store is initialized and LLM is ready
 
@@ -879,9 +732,7 @@ def process_rag_query(message):
 
             PUBLISHER.publish("rag.response", response_payload)
 
-        return
-
-       
+        return       
 
     try:
 
@@ -890,7 +741,6 @@ def process_rag_query(message):
         mgrs_query = message.get('grid')  # ← Get from message!
 
         logging.info(f"RAG Step 1 (Extraction): MGRS identified: {mgrs_query}")
-
 
 
         # Step 2: Retrieve relevant documents with Milvus filter
@@ -906,7 +756,6 @@ def process_rag_query(message):
             logging.info(f"RAG Step 2 (Retrieval): Using filter: {filter_expr}")
 
 
-
         retriever = VECTOR_STORE.as_retriever(search_kwargs=search_kwargs)
 
         retrieved_docs = retriever.invoke(question)
@@ -914,7 +763,6 @@ def process_rag_query(message):
         logging.info(f"RAG Step 2 (Retrieval): Retrieved {len(retrieved_docs)} documents.")
 
         logging.info(f"Document retrieved for prompt: \n{retrieved_docs}")
-
 
 
         # Step 3: Format prompt
@@ -929,15 +777,11 @@ def process_rag_query(message):
 
                 f"{doc.page_content}\nSource URL:{doc.metadata.get('url','unknown')}"
 
-                for doc in retrieved_docs
-
-                                 
+                for doc in retrieved_docs                                
 
             ])
 
         )
-
-
 
         # Step 4: Invoke LLM
 
@@ -945,9 +789,7 @@ def process_rag_query(message):
 
         llm_response_text = LLM.invoke(formatted_prompt)
 
-        logging.info("RAG Step 4 (LLM): Response generated successfully.")
-
-       
+        logging.info("RAG Step 4 (LLM): Response generated successfully.")       
 
         # Assemble final JSON payload
 
@@ -965,9 +807,7 @@ def process_rag_query(message):
 
             "timestamp": time.time()
 
-        }
-
-       
+        }       
 
     except Exception as e:
 
@@ -985,9 +825,7 @@ def process_rag_query(message):
 
             "timestamp": time.time()
 
-        }
-
-       
+        }       
 
     # --- RabbitMQ Producer Action (Send the answer back) ---
 
@@ -1010,8 +848,6 @@ def process_rag_query(message):
 
 
 if __name__ == '__main__':
-
-
 
     # Dictionaries of routing keys : handlers
 
@@ -1061,8 +897,6 @@ if __name__ == '__main__':
 
         logging.error(f"Warm Start: unexpected error: {e}")
 
-
-
     # This builds receiver object, and will spawn a thread for each entry in queue_bindings dictionary
 
     # Everytime you get a message it will be routed to the appropriate handler in handlers dictionary
@@ -1070,8 +904,6 @@ if __name__ == '__main__':
     receiver = Rmq_Receiver(RMQ_HOST, EXCHANGE_NAME, queue_bindings, handlers)
 
     receiver.consume()
-
-
 
     logging.info("RAG processor is running and waiting for messages...")
 
