@@ -70,10 +70,10 @@
     - DB_PASSWORD=547
     - DB_HOST=postgres
     - DB_PORT=5432
-  ### Note: 
-    - The service will not start without these values
-    - Each developer must create their own `.env` file manually after cloning the repo.
-    - The `.env` file sits ar the project root. The data processor loads it automatically at runtime
+    ### Note: 
+      - The service will not start without these values
+      - Each developer must create their own `.env` file manually after cloning the repo.
+      - The `.env` file sits ar the project root. The data processor loads it automatically at runtime
     
 ## Docker Commands
   ### 1. To build only the data_processor container
