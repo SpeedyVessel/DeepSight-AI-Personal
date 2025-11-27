@@ -46,4 +46,5 @@ DeepSight-AI monitors various datasources for ocean-specific risks to ships host
 - RabbitMQ
     - facilitates publisher/subscriber pattern communication between modules.  
 
-
+## Overall Data Flow
+ - ![System Architecture](./sys_architecture.png)
