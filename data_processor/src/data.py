@@ -318,7 +318,7 @@ def publish_ui_sidebar(grid, request_id):
         if not results:
             logger.warning(f"No weather data available yet for sildebar: {grid}")
             return
-        latest_row = results[0]
+        latest_row = results[-1]
         data_dict = dict(zip(columns, convert_decimals(latest_row)))
 
         sidebar_payload = {
