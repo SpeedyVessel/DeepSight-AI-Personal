@@ -57,4 +57,4 @@ declare global {
     var Endpoint: IEndpoint;
 }
 
-import 'APIImpl'; // side-effect import to set global.Endpoint
+import 'APIImpl'; // side-effect import to set global.Endpoint, can be used in any file without explicit import
