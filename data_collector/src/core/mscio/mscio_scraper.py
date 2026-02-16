@@ -26,9 +26,10 @@ class MSCIOScraper(BaseScraper):
         #so that we are not checking reports we checked already just due
         #to them not being near the current geos
         #I might be able to get something working off of a last
-        #seen report date and only storing that, and just drop all dates when new routes/geos
-        #are added, otherwise, check everything on null, stop at last pulled report date otherwise.
-        #logic might need to vary site to site
+        #seen report date and only storing the date, and drop the date when new routes/geos
+        #are added setting back to null, otherwise, check everything on null, 
+        # or stop at last pulled report date.
+        # the "crawl" logic might need to vary site to site
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
         }
