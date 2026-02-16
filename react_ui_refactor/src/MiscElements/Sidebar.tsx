@@ -33,7 +33,10 @@ class SidebarManager {
     public static assignZIndex(sidebarId: number, zIndexSetter: (zIndex: number) => void) {
         // check if the sidebar is already in the active sidebars list
         const existingSidebarIndex = this.#activeSidebars.findIndex(s => s.id === sidebarId);
-        if (existingSidebarIndex !== -1) return; // sidebar is already active, no need to assign a new zIndex
+        if (existingSidebarIndex !== -1) {
+            this.#activeSidebars[existingSidebarIndex].zIndexSetter = zIndexSetter; // update the zIndexSetter reference in case it's changed
+            return;
+        }
 
         this.#activeSidebars.push({id: sidebarId, zIndexSetter});
         zIndexSetter(BASE_ZINDEX + this.#activeSidebars.length - 1);
@@ -45,7 +48,7 @@ class SidebarManager {
         this.#activeSidebars.splice(index, 1);
 
         // shift zindices down as needed
-        for(let i = 0; i < this.#activeSidebars.length; i++) {
+        for(let i = index; i < this.#activeSidebars.length; i++) {
             this.#activeSidebars[i].zIndexSetter(BASE_ZINDEX + i);
         }
     }
@@ -143,7 +146,7 @@ export default function Sidebar({ children, onCloseRequested, sx, title, open, f
         return (
             <Box sx={resolveStyles(theme, from, currentZIndex, true, sx, open)}>
                 <Box id="title-container" sx={{display: 'flex', flexDirection: 'row', flex: '0 0 auto', padding: 1, paddingBottom: 0,alignItems: 'center'}}>
-                    <Typography gutterBottom variant="h5" component="div" sx={{flexGrow: 1, marginBottom: 0}}>{title}</Typography>
+                    <Typography variant="h5" component="div" sx={{flexGrow: 1}}>{title}</Typography>
                     <IconButton onClick={() => onCloseRequested?.()} sx={{flexGrow: 0, flexShrink: 0}}>
                         <CloseIcon />
                     </IconButton>
