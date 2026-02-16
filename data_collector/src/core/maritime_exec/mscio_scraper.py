@@ -19,6 +19,7 @@ class MSCIOScraper(BaseScraper):
         self.base_url = "https://www.mscio.eu"
     
     def scrape_website(self) -> dict[str, Any]:
+        """Scrape webite for PDFs."""
         # Currently just pulls the latest. Logic needs added to
         # look historically and pull based on Geo. It is going to be
         #a balacing act of only keeping what is needed, but keeping enough
