@@ -15,7 +15,7 @@ export interface SidebarProps {
     from?: SidebarDirection;
     open?: boolean;
     onCloseRequested?: () => void;
-    sx?: SxProps; // only pass in objects, no functions, TODO need to make a proper type for this
+    sx?: SxProps;
 }
 
 let sidebarCounter = 1; // used for assigning a numerical ID to each Sidebar, incremented on each new sidebar. Used for zIndex/depth calculation
