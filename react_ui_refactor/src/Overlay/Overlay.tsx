@@ -17,16 +17,21 @@ const OverlayContainerStyle: SxProps = {
     justifyItems: 'center',
 };
 
-export default function Overlay() {
+export interface OverlayProps {
+    onOpenNavRequested?: () => void;
+    onOpenChatRequested?: () => void;
+}
+
+export default function Overlay({ onOpenNavRequested, onOpenChatRequested }: OverlayProps) {
     return (
         <Box id="overlay-container" sx={OverlayContainerStyle}>
-            <IconButton id="overlay-open-nav-button" sx={{padding: '16px'}}>
+            <IconButton id="overlay-open-nav-button" sx={{padding: '16px'}} onClick={onOpenNavRequested}>
                 <MenuIcon />
             </IconButton>
             <Box sx={{ justifySelf: 'stretch' }}> {/* needed as a workaround to make the grid not vertically stretch buttons */}
                 <OverlayInputFields />  
             </Box>
-            <IconButton id="overlay-open-chat-button" sx={{padding: '16px'}}>
+            <IconButton id="overlay-open-chat-button" sx={{padding: '16px'}} onClick={onOpenChatRequested}>
                 <ChatIcon />
             </IconButton>
         </Box>

@@ -1,5 +1,6 @@
-import { Box, SxProps } from "@mui/material";
-import { ReactNode, useRef, useState } from "react";
+import { Box, Divider, IconButton, SxProps, Theme, Typography, useTheme } from "@mui/material";
+import CloseIcon from '@mui/icons-material/Close';
+import { ReactNode, useEffect, useRef, useState } from "react";
 
 export enum SidebarDirection {
     Left,
@@ -10,9 +11,11 @@ export enum SidebarDirection {
 
 export interface SidebarProps {
     children: ReactNode;
-    title: string;
+    title?: string;
     from?: SidebarDirection;
     open?: boolean;
+    onCloseRequested?: () => void;
+    sx?: SxProps; // only pass in objects, no functions, TODO need to make a proper type for this
 }
 
 let sidebarCounter = 1; // used for assigning a numerical ID to each Sidebar, incremented on each new sidebar. Used for zIndex/depth calculation
@@ -20,7 +23,7 @@ const BASE_ZINDEX = 1000; // base zIndex for the first sidebar, each subsequent 
 
 // used to dynamically update the zindices of active sidebars as they are opened and closed, 
 // ensuring the most recently opened sidebar is always on top and zindex values stay consistent.
-// there may be better ways to approach/optimize this, but this is a simple solution that works for now.
+// there may be better ways to approach/optimize this (maybe with useContext?), but this is a simple solution that works for now.
 // if you're wondering 'why bother shifting down zindices at all, why not just keep incrementing for each new sidebar 
 // and never reuse old zindices?' - this is to prevent zIndex values from growing indefinitely as sidebars are opened and closed over time, 
 // which could potentially lead to issues if the zIndex values become too large, and there's the issue that we don't want zIndexSetters to
@@ -51,7 +54,7 @@ class SidebarManager {
 }
 
 // declare all styles that could be used
-const COMMON_STYLE: SxProps = { position: 'absolute', transition: 'transform 0.3s ease-out', padding: 1 }
+const COMMON_STYLE: SxProps = { position: 'absolute', transition: 'transform 0.3s ease-out' } // absolute may not be the best here
 const VERTICAL_COMMON: SxProps = { height: '100vh', ...COMMON_STYLE }
 const FROM_LEFT_OPEN_STYLE: SxProps = { transform: 'translateX(0)', ...VERTICAL_COMMON }
 const FROM_LEFT_CLOSED_STYLE: SxProps = { transform: 'translateX(-100%)', ...VERTICAL_COMMON }
@@ -63,28 +66,97 @@ const FROM_TOP_CLOSED_STYLE: SxProps = { transform: 'translateY(-100%)', ...HORI
 const FROM_BOTTOM_OPEN_STYLE: SxProps = { transform: 'translateY(0)', ...HORIZONTAL_COMMON, bottom: 0 }
 const FROM_BOTTOM_CLOSED_STYLE: SxProps = { transform: 'translateY(100%)', ...HORIZONTAL_COMMON, bottom: 0 }
 
-function resolveStyles(from: SidebarDirection, zIndex: number, open?: boolean): SxProps {
-    switch(from) {
-        case SidebarDirection.Left: return open ? {...FROM_LEFT_OPEN_STYLE, zIndex: zIndex} : {...FROM_LEFT_CLOSED_STYLE, zIndex:zIndex};
-        case SidebarDirection.Right: return open ? {...FROM_RIGHT_OPEN_STYLE, zIndex: zIndex} : {...FROM_RIGHT_CLOSED_STYLE, zIndex: zIndex};
-        case SidebarDirection.Top: return open ? {...FROM_TOP_OPEN_STYLE, zIndex: zIndex} : {...FROM_TOP_CLOSED_STYLE, zIndex: zIndex};
-        case SidebarDirection.Bottom: return open ? {...FROM_BOTTOM_OPEN_STYLE, zIndex: zIndex} : {...FROM_BOTTOM_CLOSED_STYLE, zIndex: zIndex};
+// helper function to resolve the correct styles based on the sidebar's direction and open/closed state
+// room for improvement with useMemo or something similar
+function resolveStyles(theme: Theme, from: SidebarDirection, zIndex: number, hasTitle: boolean, sx?: SxProps, open?: boolean): SxProps {
+    let resolvedSx: SxProps = {};
+    if(typeof sx === 'function') {
+        resolvedSx = sx(theme);
     }
+    else if (Array.isArray(sx)) {
+        resolvedSx = sx.reduce((acc, item) => ({...acc, ...(typeof item === 'function' ? item(theme) : item)}), {});
+    }
+    else resolvedSx = sx || {};
+
+    let style: object = {};
+    switch(from) {
+        case SidebarDirection.Left: {
+            style = open ? {...FROM_LEFT_OPEN_STYLE, zIndex: zIndex} : {...FROM_LEFT_CLOSED_STYLE, zIndex: zIndex};
+            break;
+        }
+        case SidebarDirection.Right: { 
+            style = open ? {...FROM_RIGHT_OPEN_STYLE, zIndex: zIndex} : {...FROM_RIGHT_CLOSED_STYLE, zIndex: zIndex}; 
+            break;
+        }
+        case SidebarDirection.Top: {
+            style = open ? {...FROM_TOP_OPEN_STYLE, zIndex: zIndex} : {...FROM_TOP_CLOSED_STYLE, zIndex: zIndex};
+            break;
+        }
+        case SidebarDirection.Bottom: {
+            style = open ? {...FROM_BOTTOM_OPEN_STYLE, zIndex: zIndex} : {...FROM_BOTTOM_CLOSED_STYLE, zIndex: zIndex};
+            break;
+        }
+    }
+
+    // title implies from = left or right, so add vertical flex
+    if(hasTitle) style = {...style, display: 'flex', flexDirection: 'column', gap: 1};
+
+    // let passed in sx override any of the default styles if there are conflicts
+    return {...style, ...resolvedSx};
 }
+    
 
-export default function Sidebar({ children, title, open, from = SidebarDirection.Left }: SidebarProps) {
-    if(!children) throw new Error("Sidebar component requires children to render");
-    if(!title) throw new Error("Sidebar component requires a title to render");
+export default function Sidebar({ children, onCloseRequested, sx, title, open, from = SidebarDirection.Left }: SidebarProps) {
+    if(children === undefined || children === null) 
+        throw new Error("Sidebar component requires children to render");
 
-    const [currentZIndex, setCurrentZIndex] = useState(BASE_ZINDEX); 
+    if(title && (from === SidebarDirection.Top || from === SidebarDirection.Bottom)) 
+        throw new Error("Sidebar title is not supported for sidebars from top or bottom");
 
-    const uuid = useRef(sidebarCounter++); // used for depth tracking
+    if(onCloseRequested && (from === SidebarDirection.Top || from === SidebarDirection.Bottom))
+        throw new Error("onCloseRequested callback is not supported for sidebars from top or bottom");
 
-    // when going from open to closed, we might need to delay this call until after the closing animation completes, but for simplicity we'll just call it immediately for now.
-    open ? SidebarManager.assignZIndex(uuid.current, setCurrentZIndex) : SidebarManager.popSidebar(uuid.current);
+    const [currentZIndex, setCurrentZIndex] = useState(BASE_ZINDEX);
+
+    const uuid = useRef(sidebarCounter++); // used for depth tracking, not using useId since it needs to be stable between renders
+
+    // keep active sidebar stack in sync with open/closed state.
+    useEffect(() => {
+        if (open) {
+            SidebarManager.assignZIndex(uuid.current, setCurrentZIndex);
+            return;
+        }
+
+        SidebarManager.popSidebar(uuid.current);
+    }, [open]);
+
+    // ensure stale setter references are removed on unmount.
+    useEffect(() => {
+        return () => {
+            SidebarManager.popSidebar(uuid.current);
+        };
+    }, []);
+
+    const theme = useTheme();
+    // TODO maybe if the sidebar gains focus, we should move it to the top of the stack? slippery slope with nested sidebars though
+    if(title)
+        return (
+            <Box sx={resolveStyles(theme, from, currentZIndex, true, sx, open)}>
+                <Box id="title-container" sx={{display: 'flex', flexDirection: 'row', flex: '0 0 auto', padding: 1, paddingBottom: 0,alignItems: 'center'}}>
+                    <Typography gutterBottom variant="h5" component="div" sx={{flexGrow: 1, marginBottom: 0}}>{title}</Typography>
+                    <IconButton onClick={() => onCloseRequested?.()} sx={{flexGrow: 0, flexShrink: 0}}>
+                        <CloseIcon />
+                    </IconButton>
+                </Box>
+                <Divider flexItem  sx={{ flex: '0 0 auto' }} />
+                <Box id="content-container" sx={{flex: '1 1 auto'}}>
+                    {children}
+                </Box>
+            </Box>
+        )
 
     return (
-        <Box sx={resolveStyles(from, currentZIndex, open)}>
+        <Box sx={resolveStyles(theme, from, currentZIndex, false, sx, open)}>
             {children}
         </Box>
     );
