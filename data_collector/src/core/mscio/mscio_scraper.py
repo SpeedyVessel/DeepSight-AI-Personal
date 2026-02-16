@@ -88,7 +88,7 @@ class MSCIOScraper(BaseScraper):
         }
     
     def parse_content(self, data: dict) -> str:
-        """Download PDF and extract text."""
+        """Download PDF and extract/prime for parsing text."""
         
         latest_report = data.get('latest_report')
         
