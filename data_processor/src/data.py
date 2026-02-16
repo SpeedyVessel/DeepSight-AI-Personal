@@ -160,6 +160,57 @@ def handle_wave_data(message_data):
         db_access.update_pending_request(request_id, False, True)
         check_pending_requests(request_id)
 
+def handle_piracy_data(message_data):
+     """Handle raw piracy data from scraper, saves raw text? then forwards to RAG consumer for Mistral parsing"""
+     logger.info(f" [x] Receiving raw piracy data")
+
+     grid = message_data.get('grid')
+     request_id = message_data.get('request_id')
+     raw_text = message_data.get('raw_text', '')
+
+     if not raw_text:
+         logger.warning(f"Piracy report for {grid} has no raw_text, skipping.")
+         return
+
+     # TODO: Store raw piracy text in SQL (if we are doing it this way..) (needs piracy_reports table in db_access)
+     # db_access.insert_raw_piracy_report(grid, raw_text, message_data)
+
+     # Forward to RAG consumer for llm to parse into structured fields
+     parse_request = {
+         'grid': grid,
+         'raw_text': raw_text,
+         'url': message_data.get('url', 'unknown'),
+         'timestamp': message_data.get('timestamp'),
+     }
+     if request_id:
+         parse_request['request_id'] = request_id
+
+     publisher.publish("rag.parse", parse_request)
+     logger.info(f" [x] Raw piracy data for {grid} sent to RAG for parsing")
+
+def handle_piracy_parsed(message_data):
+     """Handle structured piracy data back from RAG consumer after Mistral parsing"""
+     logger.info(f" [x] Receiving parsed piracy data from RAG")
+
+     grid = message_data.get('grid')
+     request_id = message_data.get('request_id')
+     parsed_data = message_data.get('parsed_data', {})
+
+     # TODO: Store structured piracy data in SQL (needs piracy_incidents table in db_access)
+     # db_access.insert_piracy_data(grid, parsed_data)
+     logger.info(f" [x] Parsed piracy data for {grid}: {parsed_data}")
+
+     # Send structured piracy data to RAG for vectorization/indexing into Milvus
+     rag_data = build_rag_dataset(grid)
+     publisher.publish('rag.index', rag_data)
+     logger.info(f" [x] Piracy data for {grid} sent to RAG for indexing")
+
+     # Update the request tracker
+     if request_id:
+         db_access.update_pending_request(request_id, False, False, piracy_done=True)
+         check_pending_requests(request_id)
+
+
 def handle_store_hash(message_data):
     """handle hash storage message"""
     logger.info(f" [x] Received hashes from Webscraper: \n Message type: {type(message_data)}")
@@ -272,6 +323,7 @@ def handle_new_location(grid, prompt, request_id):
         time.sleep(3)
         publisher.publish("scrape.weather", scrape_request)
         publisher.publish("scrape.wave", scrape_request)
+        publisher.publish("scrape.piracy", scrape_request)
     except Exception as e:
         logger.error(f"Failed to trigger scrapers: {e}")
         send_error_response("Failed to start data collection", request_id)
@@ -280,9 +332,9 @@ def handle_new_location(grid, prompt, request_id):
 
 def check_pending_requests(request_id):
     """Check if both weather + wave have arrived for a pending request"""
-    grid, prompt, weather_done, wave_done = db_access.get_pending_request(request_id)
-    
-    if wave_done and weather_done:
+    grid, prompt, weather_done, wave_done, piracy_done = db_access.get_pending_request(request_id)
+
+    if wave_done and weather_done and piracy_done:
         
         handle_existing_location(grid, prompt, request_id)
         db_access.delete_pending_request(request_id)
@@ -401,6 +453,8 @@ def main():
         "rag.response": handle_rag_response,
         "newdata.weather": handle_weather_data,
         "newdata.wave": handle_wave_data,
+        "newdata.piracy": handle_piracy_data,
+        "piracy.parsed": handle_piracy_parsed,
         "hash.store": handle_store_hash,
         "hash.request": handle_get_hash
     }
@@ -411,7 +465,9 @@ def main():
         "ui_jobs": "user.input",
         "rag_responses": "rag.response",
         "weather_data": "newdata.weather",
-        "wave_data": "newdata.wave", 
+        "wave_data": "newdata.wave",
+        "piracy_data": "newdata.piracy",
+        "piracy_parsed": "piracy.parsed",
         "new_hashes": "hash.store",
         "hash_request": "hash.request"
     }

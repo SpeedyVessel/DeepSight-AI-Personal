@@ -54,6 +54,7 @@ OLLAMA_HOST = os.getenv('OLLAMA_HOST', 'http://localhost:11434')
 EMBEDDER = OllamaEmbeddings(model="mistral", base_url=OLLAMA_HOST)
 
 INDEXING = False
+QUERYING = False
 
 def shut_down(sig, frame):
 
@@ -252,6 +253,9 @@ exactly what appears after 'Source URL:' in the context.
 Question: {input}
 
 """
+
+# TODO We need a new piracy_parse_template_string similar to the prompt string above for the pirate parsing
+piracy_parse_template_string = ""
 
 # ------------------------------------------ index settings
 
@@ -595,10 +599,11 @@ def handle_indexing_request(message):
     """
 
     global INDEXING
-
     INDEXING = True
 
- 
+    while QUERYING:
+        time.sleep(.5)
+
 
     all_flattened_records = []
 
@@ -695,10 +700,66 @@ def handle_indexing_request(message):
 
     INDEXING = False
 
+def handle_parse_request(message):
+    """Uses Mistral to parse raw piracy text into structured fields, publishes result back."""
+
+    global QUERYING
+
+    # Priority: wait if a user query is being processed
+    while QUERYING:
+        time.sleep(.5)
+
+    if LLM is None:
+        logging.error("Parse Error: LLM is not initialized.")
+        return
+
+    grid = message.get('grid')
+    raw_text = message.get('raw_text', '')
+    request_id = message.get('request_id')
+    url = message.get('url', 'unknown')
+
+    logging.info(f"\n--- Parse Request Received for grid: {grid} ---")
+
+    try:
+        #TODO we'll need this template and maybe some formatting, this is very bare bones
+        formatted_prompt = piracy_parse_template_string.format(raw_text=raw_text)
+
+        logging.info("Parse: Invoking LLM for structured extraction...")
+        llm_response = LLM.invoke(formatted_prompt)
+        logging.info(f"Parse: LLM response received.")
+
+        # Try to parse the JSON response from Mistral
+        try:
+            parsed_data = json.loads(llm_response.strip())
+        except json.JSONDecodeError:
+            logging.warning(f"Parse: LLM did not return valid JSON. Raw response: {llm_response}")
+            parsed_data = {"raw_llm_response": llm_response.strip(), "parse_error": True}
+
+        # Publish structured data back to data_processor
+        response_payload = {
+            'grid': grid,
+            'url': url,
+            'parsed_data': parsed_data,
+            'timestamp': time.time(),
+        }
+        if request_id:
+            response_payload['request_id'] = request_id
+
+        PUBLISHER.publish("piracy.parsed", response_payload)
+        logging.info(f"--- Parse Complete for grid: {grid} ---")
+
+    except Exception as e:
+        logging.error(f"Parse Error: Failed during LLM extraction: {e}")
+        import traceback
+        traceback.print_exc()
+
 
 def process_rag_query(message):
 
     """Executes the RAG pipeline for a given question and publishes the answer."""
+
+    global QUERYING
+    QUERYING = True
 
     while INDEXING:
 
@@ -732,6 +793,7 @@ def process_rag_query(message):
 
             PUBLISHER.publish("rag.response", response_payload)
 
+        QUERYING = False
         return       
 
     try:
@@ -843,6 +905,7 @@ def process_rag_query(message):
 
         PUBLISHER.publish("rag.response", response_payload)
 
+    QUERYING = False
     logging.info(f"--- RAG Processing Finished ---")
 
 
@@ -859,7 +922,9 @@ if __name__ == '__main__':
 
         "rag.process": process_rag_query,
 
-        "rag.index": handle_indexing_request
+        "rag.index": handle_indexing_request,
+
+        "rag.parse": handle_parse_request
 
     }
 
@@ -873,7 +938,9 @@ if __name__ == '__main__':
 
         "rag_requests": "rag.process",
 
-        "rag_data": "rag.index"
+        "rag_data": "rag.index",
+
+        "rag_parse": "rag.parse"
 
     }
 
