@@ -876,6 +876,7 @@ def process_rag_query(message):
 
         PUBLISHER.publish("rag.response", response_payload)
 
+    QUERYING = False
     logging.info(f"--- RAG Processing Finished ---")
 
 
