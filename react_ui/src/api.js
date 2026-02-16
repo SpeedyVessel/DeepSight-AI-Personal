@@ -19,7 +19,8 @@ export async function analyze({ grid, query }, init = {}) {
       throw new Error(msg)
     }
     
-    const { job_id } = await submitRes.json()
+    const o = await submitRes.json() // returns { job_id: string, status: 'QUEUED' }
+    const job_id = o.job_id
     
     // 2. Poll for result
     const maxAttempts = 240 // 60 seconds at 500ms intervals
