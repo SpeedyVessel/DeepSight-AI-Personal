@@ -2,6 +2,7 @@ import time, sys, logging, signal
 from src.config import Config
 from .core.metoc import Scraper_jtwc
 from .core.meteo import Meteo_api_weather, Meteo_api_wave
+from .core.piracy_testing_rabbitMQ import Scraper_piracy
 
 logging.basicConfig(
     level=logging.INFO,
@@ -24,16 +25,19 @@ def main():
     # that's it for the publisher!
     weather_publisher = Rmq_Publisher(rmq_host, exchange_name)
     wave_publisher = Rmq_Publisher(rmq_host, exchange_name)
+    piracy_publisher = Rmq_Publisher(rmq_host, exchange_name)
 
     # Dictionaries of routing keys : handlers
     # Routing keys are messages you would like to receive.
     # handlers are any callable code (can be object, method, lambda etc)
     weather_scraper = Meteo_api_weather(weather_publisher)
     wave_scraper = Meteo_api_wave(wave_publisher)
+    piracy_scraper = Scraper_piracy(piracy_publisher)
     
     scrapers = {
         "scrape.weather": weather_scraper,
         "scrape.wave": wave_scraper,
+        "scrape.piracy": piracy_scraper
         #"scrape.oni": Scraper_ONI_WTS(publisher),
     }
     
@@ -43,7 +47,9 @@ def main():
         "weather_queue": "scrape.weather",
         "hash_response_weather": weather_scraper.response_key,
         "wave_queue": "scrape.wave",
-        "hash_response_wave": wave_scraper.response_key
+        "hash_response_wave": wave_scraper.response_key,
+        "piracy_queue": "scrape.piracy",
+        "hash_response_piracy": piracy_scraper.response_key
         # "oni_queue": "site.oni",
     }
 
@@ -52,6 +58,7 @@ def main():
     # add class specific handlers to our handler dictionary
     handlers[weather_scraper.response_key] = weather_scraper.handle_hash_response
     handlers[wave_scraper.response_key] = wave_scraper.handle_hash_response
+    handlers[piracy_scraper.response_key] = piracy_scraper.handle_hash_response
     receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, handlers)
     receiver.consume()
 
@@ -63,6 +70,8 @@ def main():
     def shut_down(sig, frame):
          logger.info(f"Shutting down...")
          weather_publisher.close()
+         wave_publisher.close()
+         piracy_publisher.close()
          sys.exit(0)
 
     signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
