@@ -11,7 +11,7 @@ import type { OLInfo, GoToRequest, MapEvent } from "./types";
 import { useMapData } from "./MapDataContext";
 
 // Props are mostly pass-through toggles/handlers for the underlying OpenLayers component.
-interface MapViewProps {
+export interface MapViewProps {
     // Layer visibility
     showZones?: boolean;
     showMarkers?: boolean;
