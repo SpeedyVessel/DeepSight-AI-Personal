@@ -5,6 +5,8 @@ import { EventBus } from "../Helpers";
 const AppContext = createContext<IAppContext | null>(null);
 const AppEventBus = new EventBus<AppEvents>();
 
+// Returns the app context, which includes command handlers for various app-level actions (e.g. opening/closing sidebars) 
+// and an event bus for emitting/listening to app-wide events.
 export const useAppContext = () => {
     const context = useContext(AppContext);
     if (!context) {
@@ -13,6 +15,7 @@ export const useAppContext = () => {
     return context;
 }
 
+// Provider for AppContext, should wrap the entire app. Manages the implementations of app-level commands and provides the event bus.
 export function AppContextProvider({ children }: { children: React.ReactNode }) {
     const navSidebarImplRef = useRef<NavigationSidebarCommands | null>(null);
     const chatSidebarImplRef = useRef<ChatSidebarCommands | null>(null);
@@ -55,6 +58,8 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
     )
 }
 
+// Custom hook for subscribing to app events. Automatically handles unsubscribing when the component unmounts or the event type changes.
+// Equivalent to calling useAppContext().on(...) in a useEffect, but more convenient and less error prone.
 export function useAppEvent<K extends keyof AppEvents>(eventType: K, callback: (event: AppEvents[K]) => void) {
     const ctx = useAppContext();
     const callbackRef = useRef(callback);

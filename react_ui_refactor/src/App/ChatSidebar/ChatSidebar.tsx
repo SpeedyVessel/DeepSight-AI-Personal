@@ -8,10 +8,12 @@ export default function ChatSidebar() {
     const [chatSidebarOpen, setChatSidebarOpen] = useState(false);
     const AppContext = useAppContext();
 
+    // Emits a visibility change event whenever the chatSidebarOpen state changes
     useEffect(() => 
         AppContext.emit({type: 'appSidebarVisibilityChanged', sidebar: AppSidebar.Chat, visible: chatSidebarOpen}), 
     [chatSidebarOpen, AppContext]);
 
+    // Registers the command handlers
     useEffect(() => {
         return AppContext.ChatSidebar.register({
             open: () => {

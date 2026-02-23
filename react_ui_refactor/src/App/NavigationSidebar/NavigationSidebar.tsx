@@ -10,10 +10,12 @@ export default function NavigationSidebar() {
     const [navSidebarOpen, setNavSidebarOpen] = useState(false);
     const AppContext = useAppContext();
 
+    // Emits a visibility change event whenever the navSidebarOpen state changes
     useEffect(() => 
         AppContext.emit({type: 'appSidebarVisibilityChanged', sidebar: AppSidebar.Navigation, visible: navSidebarOpen}), 
     [navSidebarOpen, AppContext]);
 
+    // Registers the command handlers
     useEffect(() => {
         return AppContext.NavigationSidebar.register({
             open: () => {
