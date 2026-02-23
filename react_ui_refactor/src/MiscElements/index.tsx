@@ -1,1 +1,1 @@
-export {default as Sidebar, SidebarDirection, SidebarProps} from './Sidebar';
+export {default as Sidebar, SidebarDirection} from './Sidebar';

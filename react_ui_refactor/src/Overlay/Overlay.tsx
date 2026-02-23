@@ -2,6 +2,7 @@ import { Box, IconButton, SxProps } from "@mui/material";
 import MenuIcon from '@mui/icons-material/Menu';
 import ChatIcon from "@mui/icons-material/Chat";
 import OverlayInputFields from "./OverlayInputFields";
+import { useAppContext } from "../App/AppContext";
 
 const OverlayContainerStyle: SxProps = {
     width: '100vw',
@@ -17,21 +18,17 @@ const OverlayContainerStyle: SxProps = {
     justifyItems: 'center',
 };
 
-export interface OverlayProps {
-    onOpenNavRequested?: () => void;
-    onOpenChatRequested?: () => void;
-}
-
-export default function Overlay({ onOpenNavRequested, onOpenChatRequested }: OverlayProps) {
+export default function Overlay() {
+    const ctx = useAppContext();
     return (
         <Box id="overlay-container" sx={OverlayContainerStyle}>
-            <IconButton id="overlay-open-nav-button" sx={{padding: '16px'}} onClick={onOpenNavRequested}>
+            <IconButton id="overlay-open-nav-button" sx={{padding: '16px'}} onClick={() => ctx.NavigationSidebar.open()}>
                 <MenuIcon />
             </IconButton>
             <Box sx={{ justifySelf: 'stretch' }}> {/* needed as a workaround to make the grid not vertically stretch buttons */}
                 <OverlayInputFields />  
             </Box>
-            <IconButton id="overlay-open-chat-button" sx={{padding: '16px'}} onClick={onOpenChatRequested}>
+            <IconButton id="overlay-open-chat-button" sx={{padding: '16px'}} onClick={() => ctx.ChatSidebar.open()}>
                 <ChatIcon />
             </IconButton>
         </Box>

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { IAppContext, ChatSidebarCommands, NavigationSidebarCommands, AppEvents } from "./types";
-import { EventBus } from "../Helpers/EventBus";
+import { EventBus } from "../Helpers";
 
 const AppContext = createContext<IAppContext | null>(null);
 const AppEventBus = new EventBus<AppEvents>();

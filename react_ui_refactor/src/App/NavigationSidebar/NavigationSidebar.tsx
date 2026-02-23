@@ -1,0 +1,62 @@
+import { useEffect, useState } from "react";
+import { Sidebar, SidebarDirection } from "../../MiscElements";
+import { Accordion, AccordionDetails, AccordionSummary, Box, Checkbox, FormControlLabel, FormGroup, Typography } from "@mui/material";
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { Check } from "@mui/icons-material";
+import { useAppContext } from "../AppContext";
+import { AppSidebar } from "../types";
+
+export default function NavigationSidebar() {
+    const [navSidebarOpen, setNavSidebarOpen] = useState(false);
+    const AppContext = useAppContext();
+
+    useEffect(() => 
+        AppContext.emit({type: 'appSidebarVisibilityChanged', sidebar: AppSidebar.Navigation, visible: navSidebarOpen}), 
+    [navSidebarOpen, AppContext]);
+
+    useEffect(() => {
+        return AppContext.NavigationSidebar.register({
+            open: () => {
+                setNavSidebarOpen(true);
+                return true;
+            },
+            close: () => {
+                setNavSidebarOpen(false);
+                return true;
+            }
+        });
+    }, [AppContext]);
+
+    return (
+        <Sidebar open={navSidebarOpen} onCloseRequested={() => setNavSidebarOpen(false)} title="Navigation" from={SidebarDirection.Left} sx={{backgroundColor: 'tomato'}}>
+            <Box sx={{minWidth: '400px'}}>
+                <Accordion disableGutters>
+                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                    <Typography component="span">Overlays</Typography>
+                    </AccordionSummary>
+                    <AccordionDetails>
+                    <FormGroup>
+                        <FormControlLabel control={<Checkbox />} label="Grid" />
+                        <FormControlLabel control={<Checkbox />} label="Weather" />
+                        <FormControlLabel control={<Checkbox />} label="Risk" />
+                    </FormGroup>
+                    </AccordionDetails>
+                </Accordion>
+                <Accordion disableGutters>
+                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                    <Typography component="span">Route Planning</Typography>
+                    </AccordionSummary>
+                    <AccordionDetails>
+                    </AccordionDetails>
+                </Accordion>
+                <Accordion disableGutters>
+                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                    <Typography component="span">Account</Typography>
+                    </AccordionSummary>
+                    <AccordionDetails>
+                    </AccordionDetails>
+                </Accordion>
+            </Box>
+        </Sidebar>
+    )
+}
