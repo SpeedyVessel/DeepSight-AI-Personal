@@ -1,11 +1,14 @@
+export type UnsubscribeFunction = () => void;
+
 export class EventBus<TypeMap> {
-    on<EventType extends keyof TypeMap>(eventType: EventType, callback: (event: TypeMap[EventType]) => void): void {
+    on<EventType extends keyof TypeMap>(eventType: EventType, callback: (event: TypeMap[EventType]) => void): UnsubscribeFunction {
         let callbacks = this.#callbackMap.get(eventType);
         if (!callbacks) {
             callbacks = new Set();
             this.#callbackMap.set(eventType, callbacks);
         }
         callbacks.add(callback);
+        return () => this.off(eventType, callback);
     }
 
     off<EventType extends keyof TypeMap>(eventType: EventType, callback: (event: TypeMap[EventType]) => void): void {

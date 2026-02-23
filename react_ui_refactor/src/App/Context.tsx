@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useRef } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { IAppContext, ChatSidebarCommands, NavigationSidebarCommands, AppEvents } from "./types";
 import { EventBus } from "../Helpers/EventBus";
 
@@ -45,7 +45,7 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
         // strong typing is somewhat lost here due to TS constraints, but it works on the public facing context
         on: (eventType, callback: (event: any) => void) => { return AppEventBus.on(eventType, callback) }, 
         off: (eventType, callback: (event: any) => void) => { return AppEventBus.off(eventType, callback) },
-        emit: (event: any) => { return AppEventBus.emit(event) },
+        emit: (event) => { return AppEventBus.emit(event) },
     }), []);
 
     return (
@@ -53,4 +53,14 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
             {children}
         </AppContext.Provider>
     )
+}
+
+export function useAppEvent<K extends keyof AppEvents>(eventType: K, callback: (event: AppEvents[K]) => void) {
+    const ctx = useAppContext();
+    const callbackRef = useRef(callback);
+    callbackRef.current = callback;
+
+    useEffect(() => {
+        return ctx.on(eventType, (event) => callbackRef.current(event));
+    }, [eventType, ctx])
 }

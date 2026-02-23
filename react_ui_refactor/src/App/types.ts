@@ -1,3 +1,4 @@
+import { UnsubscribeFunction } from "../Helpers";
 import { FeatureClickedEvent, MarkerAddedEvent, MarkerRemovedEvent, ZoneClickedEvent } from "../Map";
 
 export enum AppSidebar {
@@ -32,10 +33,10 @@ export interface ChatSidebarCommands extends AppSidebarCommandsBase {}
 export type CommandHandler<T> = T & { register(implementation: T): void };
 
 export interface IAppContext {
-    NavigationSidebar: CommandHandler<NavigationSidebarCommands>;
-    ChatSidebar: CommandHandler<ChatSidebarCommands>;
+    readonly NavigationSidebar: CommandHandler<NavigationSidebarCommands>;
+    readonly ChatSidebar: CommandHandler<ChatSidebarCommands>;
 
-    on<EventType extends keyof AppEvents>(eventType: EventType, callback: (event: AppEvents[EventType]) => void): void;
+    on<EventType extends keyof AppEvents>(eventType: EventType, callback: (event: AppEvents[EventType]) => void): UnsubscribeFunction;
     off<EventType extends keyof AppEvents>(eventType: EventType, callback: (event: AppEvents[EventType]) => void): void;
     emit<EventType extends keyof AppEvents>(event: AppEvents[EventType]): void;
 }
