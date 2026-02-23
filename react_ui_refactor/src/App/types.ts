@@ -6,13 +6,13 @@ export enum AppSidebar {
 }
 
 export interface AppSidebarVisibilityChangedEvent {
-    type: 'sidebarVisibilityChanged';
+    type: 'appSidebarVisibilityChanged';
     sidebar: AppSidebar;
     visible: boolean;
 }
 
 export interface AppEvents {
-    'sidebarVisibilityChanged': AppSidebarVisibilityChangedEvent;
+    'appSidebarVisibilityChanged': AppSidebarVisibilityChangedEvent;
     'markerAdded': MarkerAddedEvent;
     'markerRemoved': MarkerRemovedEvent;
     'zoneClicked': ZoneClickedEvent;
@@ -21,17 +21,17 @@ export interface AppEvents {
 
 export type CommandResult = boolean;
 
-export interface SidebarCommandsBase {
+export interface AppSidebarCommandsBase {
     open(): CommandResult;
     close(): CommandResult;
 }
 
-export interface NavigationSidebarCommands extends SidebarCommandsBase {}
-export interface ChatSidebarCommands extends SidebarCommandsBase {}
+export interface NavigationSidebarCommands extends AppSidebarCommandsBase {}
+export interface ChatSidebarCommands extends AppSidebarCommandsBase {}
 
 export type CommandHandler<T> = T & { register(implementation: T): void };
 
-export interface AppApi {
+export interface IAppContext {
     NavigationSidebar: CommandHandler<NavigationSidebarCommands>;
     ChatSidebar: CommandHandler<ChatSidebarCommands>;
 
