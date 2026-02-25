@@ -69,6 +69,7 @@ signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
 
 signal.signal(signal.SIGTERM, shut_down)  # Docker stop
 
+#TODO enable nomic embedding model so that mistral doesnt have to do everything
 
 # --- EMBEDDING MODEL SELECTION (smaller, purpose-built, keeping here in case needed in the future) ---
 
@@ -219,9 +220,9 @@ You are an advisor to the command officers of a sailing vessel.   You must follo
 
 1. Use ONLY the information in the <context> block. Do NOT use outside knowledge.
 
-2. Answer only about weather, sea state, wave and operational risk for the given grid/location and time. 
+2. Answer only about weather, sea state, wave, piracy and operational risk for the given grid/location and time. 
 
-3. If the question is not about weather/sailing/sea conditions, or the context does not contain relevant data, 
+3. If the question is not about weather/sailing/sea conditions/pirate activity, or the context does not contain relevant data, 
 clearly say you CANNOT answer from the available database.
 
 4. If there is not enough information in context to answer safely, say that you cannot answer
@@ -230,7 +231,7 @@ based on the provided data.
 
 5. Do not answer general questions, about people, history,music, etc. Just say that the database ONLY
 
-contains weather and wave metrics and cannot answer that type of question.
+contains weather, wave, and piracy metrics and cannot answer that type of question.
 
 6. Base your advice on the information given but if more information is needed state that as well.
 

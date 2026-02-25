@@ -220,6 +220,8 @@ services:
 # AI SERVICES  
 #======================================================================
 
+  #TODO rebuild one shot pullers for Mistral and Nomic, take out Phi3 totally
+
   ollama:
     profiles: ["rag", "full", "ragdb"]
     image: ollama/ollama:latest
