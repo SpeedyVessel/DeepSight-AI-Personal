@@ -1,0 +1,1 @@
+from .scraper_piracy_testing import Scraper_piracy

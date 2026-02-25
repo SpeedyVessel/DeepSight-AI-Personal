@@ -97,6 +97,10 @@ CREATE TABLE IF NOT EXISTS wave_readings (
     created_at TIMESTAMP DEFAULT NOW()
 );
 
+-- Need to add new piracy_reports table for raw piracy data
+
+-- Need to add new piracy_incidents table for parsed piracy data
+
 CREATE TABLE IF NOT EXISTS llm_responses(
     id SERIAL PRIMARY KEY,
     mgrs_filter VARCHAR(50),
@@ -111,7 +115,8 @@ CREATE TABLE IF NOT EXISTS request_tracker (
     grid VARCHAR(50) REFERENCES locations(grid) ON DELETE CASCADE,                               
     prompt TEXT,
     weather_done BOOLEAN DEFAULT FALSE,
-    wave_done BOOLEAN DEFAULT FALSE,                                     
+    wave_done BOOLEAN DEFAULT FALSE,
+    piracy_done BOOLEAN DEFAULT FALSE,
     --source_type VARCHAR(50),                              
     status VARCHAR(50) DEFAULT 'pending',                 
     created_at TIMESTAMPTZ DEFAULT NOW(),                 
