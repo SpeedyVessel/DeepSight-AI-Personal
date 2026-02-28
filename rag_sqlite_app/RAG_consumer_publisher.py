@@ -68,7 +68,7 @@ signal.signal(signal.SIGTERM, shut_down)  # Docker stop
 
 #TODO enable nomic embedding model so that mistral doesnt have to do everything
 
-# --- EMBEDDING MODEL SELECTION (smaller, purpose-built, keeping here in case needed in the future) ---
+# --- EMBEDDING MODEL SELECTION  ---
 
 # This allows to choose a lightweight embedding model like nomic-embed-text
 
@@ -76,7 +76,7 @@ signal.signal(signal.SIGTERM, shut_down)  # Docker stop
 
 # It defaults to nomic-embed-text if not set.
 
-#EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
+EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
 
 try:
 

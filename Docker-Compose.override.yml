@@ -1,7 +1,7 @@
 services:
-#======================================================================
-# APPLICATION CORE SERVICES  
-#======================================================================
+  #======================================================================
+  # APPLICATION CORE SERVICES  
+  #======================================================================
   api_server:
     container_name: fastapi_server-dev
     environment:
@@ -30,20 +30,76 @@ services:
   data_processor:
     container_name: data_processor-dev
 
-#======================================================================
-# INFRASTRUCTURE SERVICES  
-#======================================================================
+  #======================================================================
+  # INFRASTRUCTURE SERVICES  
+  #======================================================================
   postgres:
     container_name: postgres_db-dev
 
   rmq_broker:
     container_name: rabbit_mq-dev
 
-#======================================================================
-# AI SERVICES  
-#======================================================================
+  #======================================================================
+  # AI SERVICES  
+  #======================================================================
+  #====================================================================
+  # OLLAMA MODEL BOOTSTRAP (ONE-SHOT PULLERS)
+  # This group of services ensures that the required AI models are downloaded
+  # when the 'full' profile is activated. They are one-shot services that run,
+  # pull a model, and then exit. The main rag-app waits for them to complete.
+  #====================================================================
+
+  # This service pulls the 'mistral' model.
+  ollama-pull-mistral:
+    profiles: ["rag", "full", "ragdb"]
+    image: ollama/ollama:latest
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - app-network
+    depends_on:
+      ollama:
+        condition: service_healthy
+    command: ["pull", "mistral"]
+
+  # This service pulls the 'nomic-embed-text' model for embeddings.
+  ollama-pull-nomic:
+    profiles: ["rag", "full", "ragdb"]
+    image: ollama/ollama:latest
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - app-network
+    depends_on:
+      ollama:
+        condition: service_healthy
+    command: ["pull", "nomic-embed-text"]
+
+  # This service pulls the 'phi3:mini' model for the main LLM. (Currently disabled)
+  # ollama-pull-phi3:
+  #   profiles: ["rag", "full", "ragdb"]
+  #   image: ollama/ollama:latest
+  #   environment:
+  #     - OLLAMA_HOST=http://ollama:11434
+  #   volumes:
+  #     - ollama_data:/root/.ollama
+  #   networks:
+  #     - app-network
+  #   depends_on:
+  #     ollama:
+  #       condition: service_healthy
+  #   command: ["pull", "phi3:mini"]
+
   ollama:
     container_name: ollama-dev
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - app-network
     environment:
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=compute,utility
@@ -64,14 +120,15 @@ services:
         
   rag-app:
     container_name: rag_app-dev
-    volumes:
-    environment:
-      - PYTHONPATH=/app:/app/
-      - EMBED_MODEL=nomic-embed-text         # <<< ADDED (smaller, purpose-built embedding model)
-      - LLM_MODEL=phi3:mini                  # <<< ADDED
-      # - MILVUS_HOST=standalone             # <<< OPTIONAL (if you externalize these)
-      # - MILVUS_PORT=19530                  # <<< OPTIONAL
-      # - OLLAMA_NO_GPU=1                    # <<< OPTIONAL only if you must force CPU for embeds
+    depends_on:
+      ollama:
+        condition: service_healthy
+      ollama-pull-mistral:
+        condition: service_completed_successfully
+      ollama-pull-nomic:
+        condition: service_completed_successfully
+      # ollama-pull-phi3:
+      #   condition: service_completed_successfully
     develop:
       watch:
         - action: sync+restart
@@ -80,4 +137,3 @@ services:
           ignore:
             - __pycache__/
             - "*.db"
-
