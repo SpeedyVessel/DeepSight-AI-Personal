@@ -48,12 +48,9 @@ class Scraper_piracy(BaseScraper):
             data['url'] = self.url
             data['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
 
-            request_id = self.curr_request
-            if request_id:
-                data['request_id'] = request_id
 
             # Publish raw piracy data to data_processor
-            self.publisher.publish("newdata.piracy", data)
+            self.publisher.publish("rag.parse", data)
             self.save_scraped_data(data, "piracy_report")
 
         return json_data
