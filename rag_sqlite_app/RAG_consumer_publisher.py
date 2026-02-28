@@ -49,9 +49,17 @@ RMQ_HOST = os.getenv('RMQ_HOST', 'rmq_broker')
 PUBLISHER = Rmq_Publisher(RMQ_HOST, EXCHANGE_NAME)
 
 
-OLLAMA_HOST = os.getenv('OLLAMA_HOST', 'http://localhost:11434')
+OLLAMA_HOST = os.getenv('OLLAMA_HOST', 'http://ollama:11434')
 
-EMBEDDER = OllamaEmbeddings(model="mistral", base_url=OLLAMA_HOST)
+# --- EMBEDDING MODEL SELECTION  ---
+
+# This allows to choose a lightweight embedding model like nomic-embed-text
+# via Docker env: EMBED_MODEL=nomic-embed-text
+# It defaults to nomic-embed-text if not set.
+
+EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
+
+EMBEDDER = OllamaEmbeddings(model=EMBED_MODEL, base_url=OLLAMA_HOST)
 
 INDEXING = False
 QUERYING = False
@@ -69,17 +77,6 @@ signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
 
 signal.signal(signal.SIGTERM, shut_down)  # Docker stop
 
-#TODO enable nomic embedding model so that mistral doesnt have to do everything
-
-# --- EMBEDDING MODEL SELECTION  ---
-
-# This allows to choose a lightweight embedding model like nomic-embed-text
-
-# via Docker env: EMBED_MODEL=nomic-embed-text
-
-# It defaults to nomic-embed-text if not set.
-
-EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
 
 try:
 
@@ -89,7 +86,7 @@ try:
 
     #llm = Ollama(model=os.getenv("LLM_MODEL", "phi3:mini"), base_url=ollama_host)  
 
-    logging.info("RAG Processor: Successfully connected to the Mistral model.")
+    logging.info(f"RAG Processor: Successfully connected to the Mistral model.")
 
 except Exception as e:
 
@@ -341,28 +338,28 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
 
         # --- 2. Build Dynamic Content from All Other Keys ---
 
-        weather_details = []
+        details = []
+        is_piracy = False
 
         for key, value in record.items():
-
             if key not in mandatory_col_names:
+                # Detection logic: if common piracy keys are present, we treat as piracy
+                # These are likely to come from the Mistral structured output
+                if key.lower() in ["incident", "threat", "vessel", "description", "severity"]:
+                    is_piracy = True
 
                 key_name = key.replace('_', ' ').strip()
-
                 value_str = _safe_str_cast(value, default_prefix="N/A")
-
-                weather_details.append(f" - {key_name}: {value_str}")       
+                details.append(f" - {key_name}: {value_str}")       
 
         # --- 3. Construct Final Document Content ---
 
         mgrs_coord = _safe_str_cast(record.get("grid"), "UNKNOWN_GRID")
+        label = "Security/Piracy details" if is_piracy else "Weather/Environmental metrics"
 
         content = (
-
             f"Record for MGRS grid coordinate {mgrs_coord}. "
-
-            f"Weather metrics:\n{chr(10).join(weather_details)}"
-
+            f"{label}:\n{chr(10).join(details)}"
         )
 
         doc = Document(
@@ -397,31 +394,30 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> Milvus:
 
 
 
-    logging.info("Milvus Setup: Creating embeddings and building the vector store...")
+    logging.info(f"Milvus Setup: Creating embeddings using '{EMBED_MODEL}' and building the vector store...")
 
     collection_name = "weather_mgrs_data"
 
     collection = Collection(collection_name)   
 
-    results = collection.query(f'mgrs=="{mgrs_coord}"')
+    # --- 4. Handle cleanup (Upsert Logic) ---
+    # We collect all grids in this batch and delete existing records to ensure a clean "upsert"
+    unique_grids = list(set([doc.metadata['mgrs'] for doc in docs]))
 
-    ids_to_delete = [r['pk'] for r in results]
-
-    if ids_to_delete:
-
-        id_strs = ",".join([str(_id) for _id in ids_to_delete])
-
-        expr = f"pk in [{id_strs}]"
-
-        collection.delete(expr)
-
-        logging.info(f"Deleted {len(ids_to_delete)} records for grid: {mgrs_coord}.")
+    for g in unique_grids:
+        results = collection.query(f'mgrs=="{g}"')
+        ids_to_delete = [r['pk'] for r in results]
+        if ids_to_delete:
+            id_strs = ",".join([str(_id) for _id in ids_to_delete])
+            expr = f"pk in [{id_strs}]"
+            collection.delete(expr)
+            logging.info(f"Upsert: Deleted {len(ids_to_delete)} old records for grid: {g}.")
 
     try:
 
         VECTOR_STORE.add_documents(docs)        
 
-        logging.info(f"Milvus Setup: Vector store '{collection_name}' updated successfully.")
+        logging.info(f"Milvus Setup: Vector store '{collection_name}' updated successfully with {len(docs)} new chunks.")
 
     except Exception as e:
 
@@ -470,13 +466,9 @@ def warm_start_vector_store(collection_name: str = "weather_mgrs_data") -> Optio
        
 
         try:
-
-            _ = EMBEDDER.embed_query("warmup")
-
-            logging.info("Warm Start: Embeddings model is warm.")
-
+            warmup_vector = EMBEDDER.embed_query("warmup")
+            logging.info(f"Warm Start: Embeddings model ({EMBED_MODEL}) is warm. Vector dimension: {len(warmup_vector)}")
         except Exception as e:
-
             logging.warning(f"Warmup: embeddings failed (non-fatal): {e}")
 
 
