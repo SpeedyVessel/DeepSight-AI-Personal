@@ -43,6 +43,8 @@ class Scraper_piracy(BaseScraper):
 
         self.publish_updated_hash()
 
+        self.save_hash_data()
+
         if self.is_new_hash():
             data['grid'] = self.grid
             data['url'] = self.url
@@ -50,7 +52,7 @@ class Scraper_piracy(BaseScraper):
 
 
             # Publish raw piracy data to data_processor
-            self.publisher.publish("rag.parse", data)
+            self.publish_site_data(data)
             self.save_scraped_data(data, "piracy_report")
 
         return json_data
