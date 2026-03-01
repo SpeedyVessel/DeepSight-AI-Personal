@@ -57,7 +57,7 @@ class Rmq_Publisher():
     
     # Publish method to rmq_broker
     # Do not modify!
-    def publish(self, routing_key: str, data: dict[str, Any]) -> bool:
+    def publish(self, routing_key: str, data: dict[str, Any], priority:int =0) -> bool:
         '''Publish a message to the RMQ exchange'''
         # Ensure a valid connection exists
         if self.connection is None or self.connection.is_closed:
@@ -77,7 +77,8 @@ class Rmq_Publisher():
                     body=message_body,
                     properties=pika.BasicProperties(
                         content_type='application.json',
-                        delivery_mode=2
+                        delivery_mode=2,
+                        priority=priority
                     )
                 )
                 self.logger.info(f"Published to '{routing_key}' on exchange '{self.exchange_name}'")

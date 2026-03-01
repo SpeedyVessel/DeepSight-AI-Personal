@@ -53,9 +53,6 @@ OLLAMA_HOST = os.getenv('OLLAMA_HOST', 'http://localhost:11434')
 
 EMBEDDER = OllamaEmbeddings(model="mistral", base_url=OLLAMA_HOST)
 
-INDEXING = False
-QUERYING = False
-
 def shut_down(sig, frame):
 
      logging.info(f"Shutting down")
@@ -598,13 +595,6 @@ def handle_indexing_request(message):
 
     """
 
-    global INDEXING
-
-    INDEXING = True
-
-    while QUERYING:
-        time.sleep(.5)
-
     all_flattened_records = []
 
  
@@ -698,19 +688,56 @@ def handle_indexing_request(message):
 
         traceback.print_exc()
 
-    INDEXING = False
+def handle_parse_request(message):
+    """Uses Mistral to parse raw piracy text into structured fields, publishes result back."""
+
+    if LLM is None:
+        logging.error("Parse Error: LLM is not initialized.")
+        return
+
+    grid = message.get('grid')
+    raw_text = message.get('raw_text', '')
+    request_id = message.get('request_id')
+    url = message.get('url', 'unknown')
+
+    logging.info(f"\n--- Parse Request Received for grid: {grid} ---")
+
+    try:
+        #TODO we'll need this template and maybe some formatting, this is very bare bones
+        formatted_prompt = piracy_parse_template_string.format(raw_text=raw_text)
+
+        logging.info("Parse: Invoking LLM for structured extraction...")
+        llm_response = LLM.invoke(formatted_prompt)
+        logging.info(f"Parse: LLM response received.")
+
+        # Try to parse the JSON response from Mistral
+        try:
+            parsed_data = json.loads(llm_response.strip())
+        except json.JSONDecodeError:
+            logging.warning(f"Parse: LLM did not return valid JSON. Raw response: {llm_response}")
+            parsed_data = {"raw_llm_response": llm_response.strip(), "parse_error": True}
+
+        # Publish structured data back to data_processor
+        response_payload = {
+            'grid': grid,
+            'url': url,
+            'parsed_data': parsed_data,
+            'timestamp': time.time(),
+        }
+        if request_id:
+            response_payload['request_id'] = request_id
+
+        PUBLISHER.publish("piracy.parsed", response_payload)
+        logging.info(f"--- Parse Complete for grid: {grid} ---")
+
+    except Exception as e:
+        logging.error(f"Parse Error: Failed during LLM extraction: {e}")
+        import traceback
+        traceback.print_exc()
 
 def process_rag_query(message):
 
     """Executes the RAG pipeline for a given question and publishes the answer."""
-
-    global QUERYING
-    QUERYING = True
-
-    while INDEXING:
-
-        time.sleep(.5)
-
     question = message.get("prompt", "")
 
     logging.info(f"\n--- RAG Processing Started for: '{question}' ---")
@@ -738,8 +765,6 @@ def process_rag_query(message):
             time.sleep(3)
 
             PUBLISHER.publish("rag.response", response_payload)
-
-        QUERYING = False
         return       
 
     try:
@@ -851,8 +876,6 @@ def process_rag_query(message):
 
         PUBLISHER.publish("rag.response", response_payload)
 
-    QUERYING = False
-
     logging.info(f"--- RAG Processing Finished ---")
 
 
@@ -868,13 +891,9 @@ if __name__ == '__main__':
     # handlers are any callable code (can be object, method, lambda etc)
 
     handlers = {
-
         "rag.process": process_rag_query,
-
         "rag.index": handle_indexing_request,
-        
         "rag.parse": lambda msg: handle_parse_request(msg, LLM, PUBLISHER),
-
         "piracy.geo_estimate": lambda msg: handle_geo_estimate_request(msg, LLM, PUBLISHER),
 
     }
@@ -885,19 +904,22 @@ if __name__ == '__main__':
 
     # These are the queues you consume from, along with routing keys
 
-    queue_bindings ={
-
-        "rag_requests": "rag.process",
-
-        "rag_data": "rag.index",
-
+    queue_bindings = {
+        "rag_priority_queue": {
+            "routing_keys": ["rag.process", "rag.parse"],
+            "prefetch_count": 1,
+            "max_priority": 10
+        },
+        "rag_data": {
+            "routing_keys": ["rag.index"]
+        },
         "rag_parse": "rag.parse",
         
         "piracy_geo": "piracy.geo_estimate",
 
     }
 
-    # ---- Pre-initialize Milvus + models to avoid first-hit latency ----
+# ---- Pre-initialize Milvus + models to avoid first-hit latency ----
 
     try:
 
