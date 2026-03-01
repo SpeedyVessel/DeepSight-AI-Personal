@@ -12,7 +12,7 @@ class Rmq_Receiver:
         mapping of routing keys to queue names
     handlers: dict[str, Any]
         mapping of routing keys to handler callable code'''
-    def __init__(self, host, exchange: str, queue_bindings: dict[str, str], handlers: dict[str, Any]):
+    def __init__(self, host, exchange: str, queue_bindings: dict[str, Any], handlers: dict[str, Any]):
         self.host = host
         self.exchange = exchange
         self.queue_bindings = queue_bindings
@@ -50,7 +50,7 @@ class Rmq_Receiver:
             ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
 
     # Each thread starts listening to it's respective channel  
-    def start_receiving(self, q_name: str, routing_key: str):
+    def start_receiving(self, q_name: str, routing_keys: list[str], prefetch_count: int = 20, max_priority: int = None):
         '''Establishes a pika AMQP connection to the RMQ service for the provided queue and routing key'''
 
         #It is difficult to control docker startup timeing.  This for loop will try to connect max_retries times every retry_delay seconds
@@ -71,15 +71,17 @@ class Rmq_Receiver:
                 )
 
                 # Declare a queue and bind it to the channel
-                channel.queue_declare(queue=q_name, durable=True)
-                channel.queue_bind(
-                    queue=q_name,
-                    exchange=self.exchange,
-                    routing_key=routing_key
+                queue_args = {"x-max-priority": max_priority} if max_priority is not None else {}
+                channel.queue_declare(queue=q_name, durable=True, arguments=queue_args)
+                for rk in routing_keys:
+                    channel.queue_bind(
+                        queue=q_name,
+                        exchange=self.exchange,
+                        routing_key=rk
                 )
 
                 # prefetch count is the number of unacknowledged messages RMQ will send to this subscriber 
-                channel.basic_qos(prefetch_count=20)
+                channel.basic_qos(prefetch_count=prefetch_count)
 
                 # self.callback will execute the acknowledgement of the message and call the method provided by your handlers
                 channel.basic_consume(
@@ -87,7 +89,7 @@ class Rmq_Receiver:
                     on_message_callback=self.callback,
                     auto_ack=False
                 )
-                self.logger.info(f" [*] Listening: '{q_name}' -> '{routing_key}'")
+                self.logger.info(f" [*] Listening: '{q_name}' -> '{routing_keys}'")
 
                 # This is a blocking thread, it will remain blocked until a message is consumed
                 channel.start_consuming()
@@ -97,7 +99,7 @@ class Rmq_Receiver:
             except:
                 # update counters and retry connection
                 if attempt < max_retries - 1:
-                    print(f"Connection to '{q_name}' -> '{routing_key}' failed, retrying in {retry_delay}s... {attempt+1}")
+                    print(f"Connection to '{q_name}' -> '{routing_keys}' failed, retrying in {retry_delay}s... {attempt+1}")
                     time.sleep(retry_delay)
                 else:
                     # raise the exception if unable to connect
@@ -107,10 +109,16 @@ class Rmq_Receiver:
     def consume(self):
         '''Initialize consumer threads listed in self.queue_bindings'''
         # binds each queue name to a routing key and starts the thread that consumes messages from listed queue:routing_key pairs
-        for q_name, routing_key in self.queue_bindings.items():
-            t = threading.Thread(
-                target=self.start_receiving,
-                args=(q_name, routing_key),
-                daemon=False
-            )
+        for q_name, binding in self.queue_bindings.items():
+            if isinstance(binding, str):
+                routing_keys = [binding]
+                prefetch_count = 20
+                max_priority = None
+            else:
+                routing_keys = binding["routing_keys"]
+                prefetch_count = binding.get("prefetch_count",20)
+                max_priority = binding.get("max_priority", None)
+            t = threading.Thread(target=self.start_receiving,
+                                 args=(q_name, routing_keys),
+                                 kwargs={"prefetch_count": prefetch_count, "max_priority": max_priority})
             t.start()
