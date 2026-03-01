@@ -116,7 +116,6 @@ CREATE TABLE IF NOT EXISTS request_tracker (
     prompt TEXT,
     weather_done BOOLEAN DEFAULT FALSE,
     wave_done BOOLEAN DEFAULT FALSE,
-    piracy_done BOOLEAN DEFAULT FALSE,
     --source_type VARCHAR(50),                              
     status VARCHAR(50) DEFAULT 'pending',                 
     created_at TIMESTAMPTZ DEFAULT NOW(),                 
