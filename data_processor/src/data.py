@@ -265,7 +265,7 @@ def handle_rag_response(response):
 
     logger.info(f"LLM Response: {llm_answer}")
     
-    db_access.insert_llm_respose(mgrs_filter, user_prompt, llm_answer, request_id)
+    db_access.insert_llm_response(mgrs_filter, user_prompt, llm_answer, request_id)
     print(f" Stored LLM response for grid '{mgrs_filter}' in llm_responses table.")
 
 # -- Workflow helpers -- 
