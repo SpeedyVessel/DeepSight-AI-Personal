@@ -7,7 +7,6 @@ import RPMarker from "./RPMarker";
 interface Route {
     routeName: string;
     markers: MarkerFeature[];
-    open: boolean;
 }
 
 export default function RoutePlanner() {
@@ -24,7 +23,6 @@ export default function RoutePlanner() {
         const newIndex = routes.length;
         const testRoute: Route = {
             routeName: routeName,
-            open: true,
             markers: [
                 {id: "anid", lonLat: [0,0], mgrs: 'asdf', name: 'Marker 0', type: 'marker'},
                 {id: "anid2", lonLat: [0,0], mgrs: 'asdf', name: 'Marker 1', type: 'marker'},
