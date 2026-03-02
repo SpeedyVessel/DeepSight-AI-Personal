@@ -100,19 +100,23 @@ CREATE TABLE IF NOT EXISTS wave_readings (
 -- piracy data source URLs and hashes will saved in SOURCES and SOURCE_HASHES tables
 -- this table just stores specifics about each piracy incident
 -- should we store metadata here or in the SOURCES table?
--- do we want to include the vulnerability score here or what?
+-- do we want to include the vulnerability score here or in a separate table?
+--      i.e. do we want the AI to determine a vulnerability score while parsing and save it here or have it
+--           determine the score after parsing and store it in a separate table?
 CREATE TABLE IF NOT EXISTS piracy_incidents(
     incident_id SERIAL PRIMARY KEY,
-    hash_id REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
-    location_id INT REFERENCES locations(location_id) ON DELETE CASCADE,
-    incident_date TIMESTAMPTZ, -- used TIMESTAMPTZ since we'll deal with incidents in many time zones
-    lat DECIMAL(7, 4),
-    long DECIMAL(7,4),
+    hash_id INT NOT NULL REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
+    source_id INT NOT NULL REFERENCES sources(source_id) ON DELETE CASCADE,
+    location_id INT NOT NULL REFERENCES locations(location_id) ON DELETE CASCADE,
+    incident_date TIMESTAMPTZ NOT NULL,
+    latitude DECIMAL(7, 4) CHECK (latitude BETWEEN -90 AND 90),
+    longitude DECIMAL(7,4) CHECK (longitude BETWEEN -180 AND 180),
+    nav_area TEXT, -- lat/long might be null, so included nav_area as a precaution
     attack_type TEXT,
     target_type TEXT,
     target_name TEXT,
-    deaths INT,
-    injuries INT,
+    deaths INT DEFAULT 0,
+    injuries INT DEFAULT 0,
     incident_description TEXT
 );
 
