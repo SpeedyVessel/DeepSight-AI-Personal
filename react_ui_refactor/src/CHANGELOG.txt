@@ -1,0 +1,28 @@
+CHANGELOG
+----------------------------------------------------------------------------
+
+AppContext.tsx
+
+Added map-state ownership into app context:
+markers / zones state
+map actions: addMarker, removeMarker, getMarker, getAllMarkers, clearMarkers, getZone, getAllZones
+Added mgrs import and generateId(...) helper for marker creation.
+Added MapData object to the value returned by AppContext.Provider.
+Expanded useMemo deps to include map state/actions.
+
+----------------------------------------------------------------------------
+types.ts
+
+Added map data types:
+MarkerData
+ZoneData
+MapDataContextType
+Extended IAppContext with:
+readonly MapData: MapDataContextType
+
+----------------------------------------------------------------------------
+MapDataContext.tsx
+
+Replaced full standalone context/provider with a compatibility shim (adapter layer that keeps old code working while internals change):
+useMapData() now returns useAppContext().MapData
+Re-exported map types from App/types.

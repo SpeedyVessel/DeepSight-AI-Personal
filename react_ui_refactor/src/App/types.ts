@@ -6,22 +6,28 @@ export enum AppSidebar {
     Chat
 }
 
+export interface AppEventBase<TType extends string = string> {
+    type: TType;
+}
+
 // Sidebar visibility change event
-export interface AppSidebarVisibilityChangedEvent {
-    type: 'appSidebarVisibilityChanged';
+export interface AppSidebarVisibilityChangedEvent extends AppEventBase<'appSidebarVisibilityChanged'> {
     sidebar: AppSidebar;
     visible: boolean;
 }
 
 // App event map, update as needed. Note that any event type needs to have a 'type' field for the EventBus to work properly
-// TODO make all events extend a base interface that includes the 'type' field, to enforce this at the type level
-export interface AppEvents {
+type AppEventsMap = {
     'appSidebarVisibilityChanged': AppSidebarVisibilityChangedEvent;
     'markerAdded': MarkerAddedEvent;
     'markerRemoved': MarkerRemovedEvent;
     'zoneClicked': ZoneClickedEvent;
     'featureClicked': FeatureClickedEvent;
-}
+};
+
+export type AppEvents = {
+    [K in keyof AppEventsMap]: AppEventsMap[K] extends AppEventBase<K> ? AppEventsMap[K] : never;
+};
 
 // Always true when a component handles the command. False means that there isn't a component that's set to handle the command.
 export type CommandResult = boolean;
@@ -35,11 +41,41 @@ export interface AppSidebarCommandsBase {
 export interface NavigationSidebarCommands extends AppSidebarCommandsBase {}
 export interface ChatSidebarCommands extends AppSidebarCommandsBase {}
 
-export type CommandHandler<T> = T & { register(implementation: T): void }; // TODO maybe change each function in T to return CommandResult so T's methods can just return void
+export type CommandHandler<T> = T & { register(implementation: T): void }; // maybe change each function in T to return CommandResult so T's methods can just return void?
+
+export interface MarkerData {
+    id: string;
+    lat: number;
+    lon: number;
+    mgrs: string;
+    timestamp: number;
+}
+
+export interface ZoneData {
+    id: string;
+    name: string;
+    coordinates: Array<[number, number]>;
+    riskScore: number;
+    reason?: string;
+    owner?: string;
+}
+
+export interface MapDataContextType {
+    markers: Map<string, MarkerData>;
+    addMarker: (lat: number, lon: number, mgrsText?: string) => string;
+    removeMarker: (id: string) => void;
+    getMarker: (id: string) => MarkerData | undefined;
+    getAllMarkers: () => MarkerData[];
+    clearMarkers: () => void;
+    zones: Map<string, ZoneData>;
+    getZone: (id: string) => ZoneData | undefined;
+    getAllZones: () => ZoneData[];
+}
 
 export interface IAppContext {
     readonly NavigationSidebar: CommandHandler<NavigationSidebarCommands>;
     readonly ChatSidebar: CommandHandler<ChatSidebarCommands>;
+    readonly MapData: MapDataContextType;
 
     // Add an event listener for the specified event type. Returns an unsubscribe function to remove the listener (use with useEffect or similar hook).
     on<EventType extends keyof AppEvents>(eventType: EventType, callback: (event: AppEvents[EventType]) => void): UnsubscribeFunction;
