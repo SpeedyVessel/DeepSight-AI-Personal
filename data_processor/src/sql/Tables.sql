@@ -4,6 +4,7 @@ DROP TABLE IF EXISTS cyclone_fix CASCADE;
 DROP TABLE IF EXISTS source_hashes CASCADE;
 DROP TABLE IF EXISTS locations CASCADE;
 DROP TABLE IF EXISTS sources CASCADE;
+DROP TABLE IF EXISTS piracy_incidents CASCADE;
 DROP TABLE IF EXISTS llm_responses CASCADE;
 DROP TABLE IF EXISTS request_tracker CASCADE;
 
@@ -95,6 +96,24 @@ CREATE TABLE IF NOT EXISTS wave_readings (
     sea_level_height_msl DECIMAL(6,2),
     raw_json_data JSONB,
     created_at TIMESTAMP DEFAULT NOW()
+);
+-- piracy data source URLs and hashes will saved in SOURCES and SOURCE_HASHES tables
+-- this table just stores specifics about each piracy incident
+-- should we store metadata here or in the SOURCES table?
+-- do we want to include the vulnerability score here or what?
+CREATE TABLE IF NOT EXISTS piracy_incidents(
+    incident_id SERIAL PRIMARY KEY,
+    hash_id REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
+    location_id INT REFERENCES locations(location_id) ON DELETE CASCADE,
+    incident_date TIMESTAMPTZ, -- used TIMESTAMPTZ since we'll deal with incidents in many time zones
+    lat DECIMAL(7, 4),
+    long DECIMAL(7,4),
+    attack_type TEXT,
+    target_type TEXT,
+    target_name TEXT,
+    deaths INT,
+    injuries INT,
+    incident_description TEXT
 );
 
 CREATE TABLE IF NOT EXISTS llm_responses(
