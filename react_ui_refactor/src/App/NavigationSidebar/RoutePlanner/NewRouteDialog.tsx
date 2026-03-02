@@ -9,10 +9,10 @@ export enum NewRouteDialogEventSource {
 export type NewRouteDialogErrorMessage = string;
 
 export interface NewRouteDialogProps {
-    // If event and routeName exist, then the user clicked OK and you should validate the input,
-    // call event.PreventDefault() to stop the modal from closing, and return a string to override the
-    // error text. If event and routeName don't exist, then the user clicked cancel and the modal
-    // will close regardless.
+    // If source is 'Ok', routeName will be whatever the last input was, return a string to output an error message,
+    // otherwise the dialog closes.
+    // If source is 'Cancel', routeName is always undefined and will always close, regardless of whether you return
+    // an error message.
     onAction: (source: NewRouteDialogEventSource, routeName?: string) => NewRouteDialogErrorMessage | void;
 }
 
