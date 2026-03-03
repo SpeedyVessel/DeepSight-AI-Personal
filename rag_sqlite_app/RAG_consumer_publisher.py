@@ -61,9 +61,6 @@ EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
 
 EMBEDDER = OllamaEmbeddings(model=EMBED_MODEL, base_url=OLLAMA_HOST)
 
-INDEXING = False
-QUERYING = False
-
 def shut_down(sig, frame):
 
      logging.info(f"Shutting down")
@@ -591,12 +588,6 @@ def handle_indexing_request(message):
 
     """
 
-    global INDEXING
-    INDEXING = True
-
-    while QUERYING:
-        time.sleep(.5)
-
     all_flattened_records = []
 
  
@@ -690,16 +681,8 @@ def handle_indexing_request(message):
 
         traceback.print_exc()
 
-    INDEXING = False
-
 def handle_parse_request(message):
     """Uses Mistral to parse raw piracy text into structured fields, publishes result back."""
-
-    global QUERYING
-
-    # Priority: wait if a user query is being processed
-    while QUERYING:
-        time.sleep(.5)
 
     if LLM is None:
         logging.error("Parse Error: LLM is not initialized.")
@@ -748,14 +731,6 @@ def handle_parse_request(message):
 def process_rag_query(message):
 
     """Executes the RAG pipeline for a given question and publishes the answer."""
-
-    global QUERYING
-    QUERYING = True
-
-    while INDEXING:
-
-        time.sleep(.5)
-
     question = message.get("prompt", "")
 
     logging.info(f"\n--- RAG Processing Started for: '{question}' ---")
@@ -783,8 +758,6 @@ def process_rag_query(message):
             time.sleep(3)
 
             PUBLISHER.publish("rag.response", response_payload)
-
-        QUERYING = False
         return       
 
     try:
@@ -896,8 +869,6 @@ def process_rag_query(message):
 
         PUBLISHER.publish("rag.response", response_payload)
 
-    QUERYING = False
-
     logging.info(f"--- RAG Processing Finished ---")
 
 
@@ -911,11 +882,8 @@ if __name__ == '__main__':
     # handlers are any callable code (can be object, method, lambda etc)
 
     handlers = {
-
         "rag.process": process_rag_query,
-
         "rag.index": handle_indexing_request,
-
         "rag.parse": handle_parse_request
     }
 
@@ -925,17 +893,19 @@ if __name__ == '__main__':
 
     # These are the queues you consume from, along with routing keys
 
-    queue_bindings ={
-
-        "rag_requests": "rag.process",
-
-        "rag_data": "rag.index",
-
-        "rag_parse": "rag.parse"
-
+    queue_bindings = {
+        "rag_priority_queue": {
+            "routing_keys": ["rag.process", "rag.parse"],
+            "prefetch_count": 1,
+            "max_priority": 10
+        },
+        "rag_data": {
+            "routing_keys": ["rag.index"]
+        }
     }
 
-    # ---- Pre-initialize Milvus + models to avoid first-hit latency ----
+
+# ---- Pre-initialize Milvus + models to avoid first-hit latency ----
 
     try:
 
