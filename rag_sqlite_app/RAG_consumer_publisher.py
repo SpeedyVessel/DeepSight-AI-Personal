@@ -597,7 +597,6 @@ def handle_indexing_request(message):
     while QUERYING:
         time.sleep(.5)
 
-
     all_flattened_records = []
 
  
@@ -745,7 +744,6 @@ def handle_parse_request(message):
         logging.error(f"Parse Error: Failed during LLM extraction: {e}")
         import traceback
         traceback.print_exc()
-
 
 def process_rag_query(message):
 
@@ -899,6 +897,7 @@ def process_rag_query(message):
         PUBLISHER.publish("rag.response", response_payload)
 
     QUERYING = False
+
     logging.info(f"--- RAG Processing Finished ---")
 
 
@@ -918,7 +917,6 @@ if __name__ == '__main__':
         "rag.index": handle_indexing_request,
 
         "rag.parse": handle_parse_request
-
     }
 
 

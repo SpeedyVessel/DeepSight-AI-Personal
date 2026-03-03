@@ -2,7 +2,7 @@ import time, sys, logging, signal
 from src.config import Config
 from .core.metoc import Scraper_jtwc
 from .core.meteo import Meteo_api_weather, Meteo_api_wave
-from .core.piracy_testing import Scraper_piracy
+from .core.piracy_testing_rabbitMQ import Scraper_piracy
 
 logging.basicConfig(
     level=logging.INFO,
@@ -37,7 +37,8 @@ def main():
     scrapers = {
         "scrape.weather": weather_scraper,
         "scrape.wave": wave_scraper,
-        "scrape.piracy": piracy_scraper,
+        # TODO: This scrape piracy key and queue(line 52,53 are unnecessary with periodic scraping.
+        "scrape.piracy": piracy_scraper
         #"scrape.oni": Scraper_ONI_WTS(publisher),
     }
     
@@ -49,7 +50,7 @@ def main():
         "wave_queue": "scrape.wave",
         "hash_response_wave": wave_scraper.response_key,
         "piracy_queue": "scrape.piracy",
-        "hash_response_piracy": piracy_scraper.response_key,
+        "hash_response_piracy": piracy_scraper.response_key
         # "oni_queue": "site.oni",
     }
 

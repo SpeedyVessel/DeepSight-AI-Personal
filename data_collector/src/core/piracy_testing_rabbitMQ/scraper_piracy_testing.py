@@ -1,0 +1,58 @@
+import json
+from datetime import datetime, timezone
+from ..base_scraper import BaseScraper
+
+# Deeply AI generated:
+class Scraper_piracy(BaseScraper):
+    def __init__(self, publisher):
+        # TODO: Replace with actual piracy data source URL
+        super().__init__("https://example.com/piracy-placeholder", publisher)
+
+    def scrape_website(self) -> dict:
+        """Retrieves raw piracy report text from the source.
+        TODO: Scraper team — replace this with actual scraping logic.
+        This method should return a dict containing at minimum:
+            - 'raw_text': the full text of the piracy report
+            - any other metadata available from the source (date, region, etc.)
+        """
+
+        #fake data
+        fake_report = {
+            "raw_text": (
+                "On 14 Feb 2026, a bulk carrier was approached by two skiffs "
+                "approximately 150 NM SE of Mogadishu. Armed individuals attempted "
+                "to board. Ship increased speed and crew activated fire hoses. "
+                "Skiffs aborted after 20 minutes. No injuries reported."
+            ),
+            "source_url": self.url,
+            "report_date": "2026-02-14",
+        }
+        return fake_report
+
+    def parse_content(self, data: dict) -> str:
+        """Processes scraped piracy data: hashes, checks for changes, publishes.
+
+        TODO: Scraper team — add any pre-processing of raw scraped data here.
+        The raw_text field is what Mistral will later parse into structured fields.
+        Keep raw_text intact, adding metadata as needed.
+        """
+
+        # Hash the raw content for change detection (same as weather/wave)
+        json_data = json.dumps(data)
+        self.hash_scraped_data(json_data)
+
+        self.publish_updated_hash()
+
+        self.save_hash_data()
+
+        if self.is_new_hash():
+            data['grid'] = self.grid
+            data['url'] = self.url
+            data['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+
+
+            # Publish raw piracy data to data_processor
+            self.publish_site_data(data)
+            self.save_scraped_data(data, "piracy_report")
+
+        return json_data
