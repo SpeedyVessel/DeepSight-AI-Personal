@@ -220,6 +220,8 @@ services:
 # AI SERVICES  
 #======================================================================
 
+
+
   ollama:
     profiles: ["rag", "full", "ragdb"]
     image: ollama/ollama:latest
@@ -261,6 +263,7 @@ services:
     environment:
       - DB_PATH=/app/data/maritime_data.db
       - OLLAMA_HOST=http://ollama:11434
+      - EMBED_MODEL=nomic-embed-text
       - RMQ_HOST=rmq_broker
       - RMQ_PORT=5672
       - RMQ_USER=${RABBITMQ_USER:-guest}

@@ -1,0 +1,8 @@
+// AI-Generated boilerplate babel configuration for a React + TypeScript project
+{
+  "presets": [
+    ["@babel/preset-env", { "targets": "defaults" }],
+    ["@babel/preset-react", { "runtime": "automatic" }],
+    "@babel/preset-typescript"
+  ]
+}
