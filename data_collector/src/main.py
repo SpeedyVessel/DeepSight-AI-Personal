@@ -37,6 +37,7 @@ def main():
     scrapers = {
         "scrape.weather": weather_scraper,
         "scrape.wave": wave_scraper,
+        # TODO: This scrape piracy key and queue(line 52,53 are unnecessary with periodic scraping.
         "scrape.piracy": piracy_scraper
         #"scrape.oni": Scraper_ONI_WTS(publisher),
     }

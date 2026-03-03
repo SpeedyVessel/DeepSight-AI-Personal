@@ -13,7 +13,7 @@ class DB_Access:
         self.logger = logging.getLogger("Data_Processor")
         # --------------- Thread Locks ------------------
         # Used to protect critical DB operations from running at the same 
-        # time accross multiple threads. Prevents race conditions under heavy load. 
+        # time across multiple threads. Prevents race conditions under heavy load. 
         self.db_connection_lock = threading.Lock()
         self.pending_request_lock = threading.Lock()
     
@@ -310,8 +310,56 @@ class DB_Access:
             finally:
                 cur.close()
                 conn.close()
+                
+    def insert_piracy_incident(self, source_id, location_id, hash_id, parsed_data):
+        """
+                Insert piracy incident data parsed by AI from raw text.
+                Most likely needs some changes before it will work correctly.
+                Right now, the argument "parsed_data" is just a filler for whatever the AI parses.
+                """
+        with ((((self.db_connection_lock)))):
+            conn = self.get_db_connection()
+            cur = conn.cursor()
+            try:
 
-    def insert_llm_respose(self, grid, prompt, answer, request_id):
+                # probably need to change this later to make it work with the data parsed by the AI
+                incident_date = self.get_value_safely("incident_date", parsed_data)
+                latitude = self.get_value_safely("latitude", parsed_data)
+                longitude = self.get_value_safely("longitude", parsed_data)
+                nav_area = self.get_value_safely("nav_area", parsed_data)
+                attack_type = self.get_value_safely("attack_type", parsed_data)
+                target_type = self.get_value_safely("target_type", parsed_data)
+                target_name = self.get_value_safely("target_name", parsed_data)
+                deaths = self.get_value_safely("deaths", parsed_data)
+                injuries = self.get_value_safely("injuries", parsed_data)
+                incident_description = self.get_value_safely("incident_description", parsed_data)
+
+                cur.execute("""
+                    INSERT INTO piracy_incidents (
+                        source_id, hash_id, location_id,
+                        incident_date, latitude, longitude, nav_area,
+                        attack_type, target_type, target_name,
+                        deaths, injuries, incident_description
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT DO NOTHING;
+                """, (
+                    source_id, hash_id, location_id,
+                    incident_date, latitude, longitude, nav_area,
+                    attack_type, target_type, target_name,
+                    deaths, injuries, incident_description
+                ))
+                conn.commit()
+                self.logger.info(f"Successfully inserted piracy incidents")
+            except Exception as e:
+                self.logger.error(f"Failed to insert new piracy incident: {e}")
+                import traceback
+                traceback.print_exc()
+                raise
+            finally:
+                cur.close()
+                conn.close()
+
+    def insert_llm_response(self, grid, prompt, answer, request_id):
         """Insert a new llm response"""
         with self.db_connection_lock:
             conn = self.get_db_connection()
@@ -341,8 +389,8 @@ class DB_Access:
             cur = conn.cursor()
             try: 
                 cur.execute("""
-                INSERT INTO request_tracker (request_id, grid, prompt, weather_done, piracy_done, wave_done, status, updated_at)
-                VALUES (%s, %s, %s, FALSE,FALSE, FALSE, 'pending', NOW())
+                INSERT INTO request_tracker (request_id, grid, prompt, weather_done, wave_done, piracy_done, status, updated_at)
+                VALUES (%s, %s, %s, FALSE, FALSE, FALSE, 'pending', NOW())
                 ON CONFLICT (request_id) DO NOTHING;
                 """, (request_id, grid, prompt))
                 conn.commit()
@@ -429,7 +477,7 @@ class DB_Access:
         return wave_data
 
     def read_piracy_data(self) -> list:
-        #Placeholder for futur piracy data support
+        #Placeholder for future piracy data support
         pass
 
     # -- Scrape Check Helper --
@@ -600,7 +648,7 @@ class DB_Access:
         self.logger.info(f"Request Pending: {request_id}")
         return row
 
-    def update_pending_request(self, request_id, weather_done: bool, wave_done: bool, piracy_done:bool):
+    def update_pending_request(self, request_id, weather_done: bool, wave_done: bool, piracy_done: bool):
         """Update a pending request"""
         with self.db_connection_lock:
             conn = self.get_db_connection()
@@ -628,6 +676,7 @@ class DB_Access:
                             updated_at = NOW()
                         WHERE request_id = %s;
                         """, (request_id,))
+
                 conn.commit()
 
                 grid, prompt, weather, wave, piracy = self.get_pending_request(request_id)

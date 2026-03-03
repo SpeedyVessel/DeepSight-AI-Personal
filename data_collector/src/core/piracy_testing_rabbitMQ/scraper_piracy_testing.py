@@ -43,17 +43,16 @@ class Scraper_piracy(BaseScraper):
 
         self.publish_updated_hash()
 
+        self.save_hash_data()
+
         if self.is_new_hash():
             data['grid'] = self.grid
             data['url'] = self.url
             data['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
 
-            request_id = self.curr_request
-            if request_id:
-                data['request_id'] = request_id
 
             # Publish raw piracy data to data_processor
-            self.publisher.publish("newdata.piracy", data)
+            self.publish_site_data(data)
             self.save_scraped_data(data, "piracy_report")
 
         return json_data
