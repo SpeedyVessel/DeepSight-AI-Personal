@@ -41,7 +41,7 @@ export interface AppSidebarCommandsBase {
 export interface NavigationSidebarCommands extends AppSidebarCommandsBase {}
 export interface ChatSidebarCommands extends AppSidebarCommandsBase {}
 
-export type CommandHandler<T> = T & { register(implementation: T): void }; // maybe change each function in T to return CommandResult so T's methods can just return void?
+export type CommandHandler<T> = T & { register(implementation: T): UnsubscribeFunction }; // maybe change each function in T to return CommandResult so T's methods can just return void?
 
 export interface MarkerData {
     id: string;
@@ -61,13 +61,13 @@ export interface ZoneData {
 }
 
 export interface MapDataContextType {
-    markers: Map<string, MarkerData>;
+    readonly markers: ReadonlyMap<string, MarkerData>;
     addMarker: (lat: number, lon: number, mgrsText?: string) => string;
     removeMarker: (id: string) => void;
     getMarker: (id: string) => MarkerData | undefined;
     getAllMarkers: () => MarkerData[];
     clearMarkers: () => void;
-    zones: Map<string, ZoneData>;
+    readonly zones: ReadonlyMap<string, ZoneData>;
     getZone: (id: string) => ZoneData | undefined;
     getAllZones: () => ZoneData[];
 }
@@ -75,7 +75,7 @@ export interface MapDataContextType {
 export interface IAppContext {
     readonly NavigationSidebar: CommandHandler<NavigationSidebarCommands>;
     readonly ChatSidebar: CommandHandler<ChatSidebarCommands>;
-    readonly MapData: MapDataContextType;
+    readonly MapData: CommandHandler<MapDataContextType>;
 
     // Add an event listener for the specified event type. Returns an unsubscribe function to remove the listener (use with useEffect or similar hook).
     on<EventType extends keyof AppEvents>(eventType: EventType, callback: (event: AppEvents[EventType]) => void): UnsubscribeFunction;
