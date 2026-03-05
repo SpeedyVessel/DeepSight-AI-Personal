@@ -311,13 +311,13 @@ class DB_Access:
                 cur.close()
                 conn.close()
                 
-    def insert_piracy_incident(self, source_id, location_id, hash_id, parsed_data):
+    def insert_piracy_data(self, source_id, location_id, hash_id, parsed_data):
         """
                 Insert piracy incident data parsed by AI from raw text.
                 Most likely needs some changes before it will work correctly.
                 Right now, the argument "parsed_data" is just a filler for whatever the AI parses.
                 """
-        with ((((self.db_connection_lock)))):
+        with self.db_connection_lock:
             conn = self.get_db_connection()
             cur = conn.cursor()
             try:
@@ -477,8 +477,29 @@ class DB_Access:
         return wave_data
 
     def read_piracy_data(self) -> list:
-        #Placeholder for future piracy data support
-        pass
+        conn = self.get_db_connection()
+        cur = conn.cursor()
+        piracy_data = None
+        try:
+            cur.execute("""
+                SELECT s.url, l.grid, pi.incident_date,
+                    pi.latitude, pi.longitude, pi.nav_area,
+                    pi.attack_type, pi.target_type, pi.target_name,
+                    pi.deaths, pi.injuries, pi.incident_description
+                FROM piracy_incidents pi
+                JOIN sources s ON pi.source_id = s.source_id
+                JOIN locations l ON pi.location_id = l.location_id
+                ORDER BY pi.incident_date DESC;
+            """)
+            piracy_data = cur.fetchall()
+            self.logger.info(f'Found {len(piracy_data)} rows in Piracy Incidents')
+        except Exception as e:
+            print("Error can't read piracy incident data query {e}")
+        finally:
+            cur.close()
+            conn.close()
+
+        return piracy_data
 
     # -- Scrape Check Helper --
 
@@ -495,10 +516,15 @@ class DB_Access:
                 SELECT COUNT(*) FROM wave_readings WHERE location_id = %s
             """, (location_id,))
             wave_count = cur.fetchone()[0]
+            cur.execute("""
+                SELECT COUNT(*) FROM piracy_incidents WHERE location_id = %s
+            """, (location_id,))
+            piracy_count = cur.fetchone()[0]
             self.logger.info(f'Weather count: {weather_count}')
-            self.logger.info(f'Wave Count: {wave_count}')
+            self.logger.info(f'Wave count: {wave_count}')
+            self.logger.info(f'Piracy incident count: {piracy_count}')
 
-            reading_count = weather_count + wave_count
+            reading_count = weather_count + wave_count + piracy_count
         except Exception as e:
             print(f"Error reading scraped data {e}")
         finally:
@@ -621,6 +647,38 @@ class DB_Access:
             cur.close()
             conn.close()
 
+        return results, columns
+
+    def get_piracy_data(self, location_id):
+        """Fetch all piracy rows for a location"""
+        conn = self.get_db_connection()
+        cur = conn.cursor()
+        results = None
+        columns = None
+
+        self.logger.info(f"Getting piracy incident data for: {location_id}.")
+        try:
+            cur.execute("""
+                SELECT s.url, l.grid,
+                    wr.incident_date, wr.latitude, wr.longitude, wr.nav_area,
+                    wr.attack_type, wr.target_type, wr.target_name,
+                    wr.deaths, wr.injuries, wr.incident_description
+                FROM piracy_incidents pi
+                JOIN locations l ON pi.location_id = l.location_id
+                JOIN sources s ON pi.source_id = s.source_id
+                
+                WHERE pi.location_id = %s;
+            """, (location_id,))
+            results = cur.fetchall()
+            columns = [desc[0] for desc in cur.description]
+
+            self.logger.info(f"Found piracy incident data: \nData Type:{type(results)}\nData: {results}.")
+            self.logger.info(f"Found piracy incident data: \nData Type:{type(columns)}\nData: {columns}.")
+        except Exception as e:
+            self.logger.warning(f"Error reading piracy incident data \n {e}")
+        finally:
+            cur.close()
+            conn.close()
         return results, columns
 
     def get_pending_request(self, request_id):

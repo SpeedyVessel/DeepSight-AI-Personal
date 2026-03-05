@@ -97,13 +97,14 @@ CREATE TABLE IF NOT EXISTS wave_readings (
     raw_json_data JSONB,
     created_at TIMESTAMP DEFAULT NOW()
 );
+
 -- piracy data source URLs and hashes will saved in SOURCES and SOURCE_HASHES tables
 -- this table just stores specifics about each piracy incident
 -- should we store metadata here or in the SOURCES table?
 -- do we want to include the vulnerability score here or in a separate table?
 --      i.e. do we want the AI to determine a vulnerability score while parsing and save it here or have it
 --           determine the score after parsing and store it in a separate table?
-CREATE TABLE IF NOT EXISTS piracy_incidents(
+CREATE TABLE IF NOT EXISTS piracy_incidents (
     incident_id SERIAL PRIMARY KEY,
     hash_id INT NOT NULL REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
     source_id INT NOT NULL REFERENCES sources(source_id) ON DELETE CASCADE,
@@ -121,8 +122,7 @@ CREATE TABLE IF NOT EXISTS piracy_incidents(
 );
 
 -- Need to add new piracy_reports table for raw piracy data
-
--- Need to add new piracy_incidents table for parsed piracy data
+--      We're not saving raw data anymore, so we don't need this.
 
 CREATE TABLE IF NOT EXISTS llm_responses(
     id SERIAL PRIMARY KEY,
