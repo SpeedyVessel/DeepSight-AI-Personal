@@ -389,8 +389,8 @@ class DB_Access:
             cur = conn.cursor()
             try: 
                 cur.execute("""
-                INSERT INTO request_tracker (request_id, grid, prompt, weather_done, wave_done, piracy_done, status, updated_at)
-                VALUES (%s, %s, %s, FALSE, FALSE, FALSE, 'pending', NOW())
+                INSERT INTO request_tracker (request_id, grid, prompt, weather_done, wave_done,  status, updated_at)
+                VALUES (%s, %s, %s, FALSE, FALSE, 'pending', NOW())
                 ON CONFLICT (request_id) DO NOTHING;
                 """, (request_id, grid, prompt))
                 conn.commit()
@@ -689,7 +689,7 @@ class DB_Access:
         self.logger.info(f"Checking pending request {request_id}.")
         try:
             cur.execute("""
-                SELECT grid, prompt, weather_done, wave_done, piracy_done
+                SELECT grid, prompt, weather_done, wave_done
                 FROM request_tracker
                 WHERE request_id = %s;
             """, (request_id,))
@@ -706,12 +706,12 @@ class DB_Access:
         self.logger.info(f"Request Pending: {request_id}")
         return row
 
-    def update_pending_request(self, request_id, weather_done: bool, wave_done: bool, piracy_done: bool):
+    def update_pending_request(self, request_id, weather_done: bool, wave_done: bool):
         """Update a pending request"""
         with self.db_connection_lock:
             conn = self.get_db_connection()
             cur = conn.cursor()
-            self.logger.info(f"Updating pending request {request_id}.\nWeather: {weather_done}\nWave: {wave_done}\nPiracy: {piracy_done}")
+            self.logger.info(f"Updating pending request {request_id}.\nWeather: {weather_done}\nWave: {wave_done}")
             try: 
                 if weather_done:
                     cur.execute("""
@@ -727,18 +727,11 @@ class DB_Access:
                             updated_at = NOW()
                         WHERE request_id = %s;
                     """, (request_id,))
-                if piracy_done:
-                    cur.execute("""
-                        UPDATE request_tracker
-                        SET piracy_done = True,
-                            updated_at = NOW()
-                        WHERE request_id = %s;
-                        """, (request_id,))
 
                 conn.commit()
 
-                grid, prompt, weather, wave, piracy = self.get_pending_request(request_id)
-                if weather and wave and piracy:
+                grid, prompt, weather, wave= self.get_pending_request(request_id)
+                if weather and wave:
                     cur.execute("""
                         UPDATE request_tracker
                         SET completed_at = NOW()

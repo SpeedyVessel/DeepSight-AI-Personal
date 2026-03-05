@@ -297,9 +297,9 @@ def handle_new_location(grid, prompt, request_id):
 
 def check_pending_requests(request_id):
     """Check if both weather + wave have arrived for a pending request"""
-    grid, prompt, weather_done, wave_done, piracy_done = db_access.get_pending_request(request_id)
+    grid, prompt, weather_done, wave_done = db_access.get_pending_request(request_id)
 
-    if wave_done and weather_done and piracy_done:
+    if wave_done and weather_done:
         
         handle_existing_location(grid, prompt, request_id)
         db_access.delete_pending_request(request_id)
