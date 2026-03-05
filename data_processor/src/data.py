@@ -289,7 +289,6 @@ def handle_new_location(grid, prompt, request_id):
         time.sleep(3)
         publisher.publish("scrape.weather", scrape_request)
         publisher.publish("scrape.wave", scrape_request)
-        publisher.publish("scrape.piracy", scrape_request)
     except Exception as e:
         logger.error(f"Failed to trigger scrapers: {e}")
         send_error_response("Failed to start data collection", request_id)
