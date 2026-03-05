@@ -5,6 +5,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { Check } from "@mui/icons-material";
 import { useAppContext } from "../AppContext";
 import { AppSidebar } from "../types";
+import { RoutePlanner } from "./RoutePlanner";
 
 export default function NavigationSidebar() {
     const [navSidebarOpen, setNavSidebarOpen] = useState(false);
@@ -37,11 +38,11 @@ export default function NavigationSidebar() {
                     <Typography component="span">Overlays</Typography>
                     </AccordionSummary>
                     <AccordionDetails>
-                    <FormGroup>
-                        <FormControlLabel control={<Checkbox />} label="Grid" />
-                        <FormControlLabel control={<Checkbox />} label="Weather" />
-                        <FormControlLabel control={<Checkbox />} label="Risk" />
-                    </FormGroup>
+                        <FormGroup>
+                            <FormControlLabel control={<Checkbox />} label="Grid" />
+                            <FormControlLabel control={<Checkbox />} label="Weather" />
+                            <FormControlLabel control={<Checkbox />} label="Risk" />
+                        </FormGroup>
                     </AccordionDetails>
                 </Accordion>
                 <Accordion disableGutters>
@@ -49,6 +50,7 @@ export default function NavigationSidebar() {
                     <Typography component="span">Route Planning</Typography>
                     </AccordionSummary>
                     <AccordionDetails>
+                        <RoutePlanner />
                     </AccordionDetails>
                 </Accordion>
                 <Accordion disableGutters>
