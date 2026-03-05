@@ -2,12 +2,12 @@
  * OpenLayersTest
  *
  * This component owns the OpenLayers map instance and wires it up to React.
- * Data (markers) is stored in MapDataContext, while OL sources/layers handle rendering.
+ * Map marker/zone state is owned here and registered into AppContext.MapData.
  *
  * Important: OpenLayers generally uses [lon, lat] coordinate order.
  */
 
-import React, { useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as mgrs from "mgrs";
 
 import Map from "ol/Map.js";
@@ -43,8 +43,9 @@ import type {
 } from "./types";
 import { isMarkerFeature, isZoneFeature } from "./types";
 
-// Import centralized data store
-import { useMapData } from "./MapDataContext";
+// Register map data implementation with app context
+import { useAppContext } from "../App/AppContext";
+import type { MarkerData, ZoneData } from "../App/types";
 
 //  Map / UI constants 
 // Keep these together so it is easy to tweak defaults without hunting through the file.
@@ -91,6 +92,10 @@ const PIN_SVG = `
 // Utility Functions
 function svgDataUri(svg: string): string {
     return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg.trim())}`;
+}
+
+function generateId(): string {
+    return crypto.randomUUID();
 }
 
 //  Styling helpers 
@@ -188,8 +193,72 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         seedHeatPoints,
     } = props;
 
-    // Get centralized data store
-    const { markers, addMarker, removeMarker, getMarker, clearMarkers } = useMapData();
+    const AppContext = useAppContext();
+    const [markers, setMarkers] = useState(new Map<string, MarkerData>());
+    const [zones] = useState(new Map<string, ZoneData>());
+
+    const markersRef = useRef(markers);
+    const zonesRef = useRef(zones);
+    markersRef.current = markers;
+    zonesRef.current = zones;
+
+    const addMarker = useCallback((lat: number, lon: number, mgrsText?: string) => {
+        const id = generateId();
+        const markerMgrs = mgrsText ?? (mgrs.forward([lon, lat], 5) as string);
+
+        const markerData: MarkerData = {
+            id,
+            lat,
+            lon,
+            mgrs: markerMgrs,
+            timestamp: Date.now(),
+        };
+
+        setMarkers((prev) => new Map(prev).set(id, markerData));
+        return id;
+    }, []);
+
+    const removeMarker = useCallback((id: string) => {
+        setMarkers((prev) => {
+            const next = new Map(prev);
+            next.delete(id);
+            return next;
+        });
+    }, []);
+
+    const getMarker = useCallback((id: string) => {
+        return markersRef.current.get(id);
+    }, []);
+
+    const getAllMarkers = useCallback(() => {
+        return Array.from(markersRef.current.values());
+    }, []);
+
+    const clearMarkers = useCallback(() => {
+        setMarkers(new Map());
+    }, []);
+
+    const getZone = useCallback((id: string) => {
+        return zonesRef.current.get(id);
+    }, []);
+
+    const getAllZones = useCallback(() => {
+        return Array.from(zonesRef.current.values());
+    }, []);
+
+    useEffect(() => {
+        return AppContext.MapData.register({
+            markers,
+            addMarker,
+            removeMarker,
+            getMarker,
+            getAllMarkers,
+            clearMarkers,
+            zones,
+            getZone,
+            getAllZones,
+        });
+    }, [AppContext, markers, addMarker, removeMarker, getMarker, getAllMarkers, clearMarkers, zones, getZone, getAllZones]);
 
     const mapDivRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<Map | null>(null);
@@ -428,7 +497,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             const lonLat = props.lonLat;
             const latLon: LatLon = [lonLat[1], lonLat[0]];
 
-            // Remove from centralized store
+            // Remove from local marker store
             removeMarker(markerId);
 
             // Remove from map
@@ -461,8 +530,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         };
     }, [seedZones, seedHeatPoints]);
 
-    // Keep marker count in sync with the store. Rendering is handled separately.
-    // Sync marker count with centralized store
+    // Keep marker count in sync with local marker state.
     useEffect(() => {
         onMarkersCount?.(markers.size);
     }, [markers.size, onMarkersCount]);
@@ -492,7 +560,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     useEffect(() => {
         if (requestClearMarkers == null) return;
 
-        // Clear from centralized store
+        // Clear from local marker state
         clearMarkers();
 
         // Clear from map
@@ -517,7 +585,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             // Compute or use provided MGRS
             const markerMgrs = mgrsText ?? (mgrs.forward(lonLat, 5) as string);
 
-            // Add to centralized store
+            // Add to local marker store
             const markerId = addMarker(lat, lon, markerMgrs);
 
             // Render on map (we already have the data)
