@@ -35,6 +35,21 @@ EMBEDDER = OllamaEmbeddings(model=EMBED_MODEL, base_url=OLLAMA_HOST)
 
 VECTOR_STORE = None
 
+### Utilities ###
+
+def safe_str_cast(value, default_prefix="UNKNOWN") -> str:
+    """
+    Ensures the value is a stripped, non-empty string suitable for Milvus scalar fields.
+    Also removes spaces to ensure consistency (e.g., for MGRS grids).
+    """
+    if value is None:
+        return default_prefix
+    s = str(value).strip().replace(' ', '')
+    s_lower = s.lower()
+    if not s or s_lower in ('nan', 'none', '<na>'):
+        return default_prefix
+    return s
+
 ### Preprocessing ###
 
 def preprocess_timeseries_data(report_data: dict) -> list[dict]:
@@ -102,20 +117,13 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
     """
     global VECTOR_STORE
 
+    #Adding a fail-fast check incase something went wrong with warm_start_vector_store
+    if VECTOR_STORE is None:
+        error_msg = "Milvus Error: VECTOR_STORE is not initialized. Cannot index documents."
+        logging.error(error_msg)
+        raise RuntimeError(error_msg)
+
     mandatory_col_names = ["grid"]
-
-    def _safe_str_cast(value, default_prefix="UNKNOWN") -> str:
-        """
-        Ensures the value is a stripped, non-empty string suitable for Milvus scalar fields.
-        """
-        if value is None:
-            return default_prefix
-        s = str(value).strip().replace(' ', '')
-        s_lower = s.lower()
-        if not s or s_lower in ('nan', 'none', '<na>'):
-            return default_prefix
-        return s
-
     documents = []
 
     for index, record in enumerate(data_records):
@@ -127,11 +135,12 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
                 if key.lower() in ["incident", "threat", "vessel", "description", "severity"]:
                     is_piracy = True
                 key_name = key.replace('_', ' ').strip()
-                value_str = _safe_str_cast(value, default_prefix="N/A")
+                value_str = safe_str_cast(value, default_prefix="N/A")
                 details.append(f" - {key_name}: {value_str}")
 
-        mgrs_coord = _safe_str_cast(record.get("grid"), "UNKNOWN_GRID")
+        mgrs_coord = safe_str_cast(record.get("grid"), "UNKNOWN_GRID")
         label = "Security/Piracy details" if is_piracy else "Weather/Environmental metrics"
+        data_type = "piracy" if is_piracy else "weather"
 
         content = (
             f"Record for MGRS grid coordinate {mgrs_coord}. "
@@ -142,7 +151,8 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
             page_content=content,
             metadata={
                 'mgrs': mgrs_coord,
-                'url': record.get('url', 'unknown')
+                'url': record.get('url', 'unknown'),
+                'data_type': data_type
             }
         )
 
@@ -158,17 +168,25 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
     logging.info(f"Milvus Setup: Creating embeddings using '{EMBED_MODEL}' and building the vector store...")
 
     collection_name = "weather_mgrs_data"
-    collection = Collection(collection_name)
+    
+    # Ensure collection is loaded before querying
+    if utility.has_collection(collection_name):
+        collection = Collection(collection_name)
+        collection.load()
 
-    # Upsert logic — delete existing records for each grid before reinserting
-    unique_grids = list(set([doc.metadata['mgrs'] for doc in docs]))
-    for g in unique_grids:
-        results = collection.query(f'mgrs=="{g}"')
-        ids_to_delete = [r['pk'] for r in results]
-        if ids_to_delete:
-            id_strs = ",".join([str(_id) for _id in ids_to_delete])
-            collection.delete(f"pk in [{id_strs}]")
-            logging.info(f"Upsert: Deleted {len(ids_to_delete)} old records for grid: {g}.")
+        #TODO Can we improve this in the optimization step?
+        # Upsert logic — delete existing records for each (grid, type) pair before reinserting
+        # This prevents weather data from overwriting piracy data and vice versa.
+        upsert_targets = list(set([(doc.metadata['mgrs'], doc.metadata['data_type']) for doc in docs]))
+        for g, t in upsert_targets:
+            results = collection.query(f'mgrs=="{g}" and data_type=="{t}"')
+            ids_to_delete = [r['pk'] for r in results]
+            if ids_to_delete:
+                id_strs = ",".join([str(_id) for _id in ids_to_delete])
+                collection.delete(f"pk in [{id_strs}]")
+                logging.info(f"Upsert: Deleted {len(ids_to_delete)} old {t} records for grid: {g}.")
+    else:
+        logging.info(f"Milvus Setup: Collection '{collection_name}' does not exist yet. It will be created during insertion.")
 
     try:
         VECTOR_STORE.add_documents(docs)
@@ -223,6 +241,7 @@ def warm_start_vector_store(llm, collection_name: str = "weather_mgrs_data") -> 
             VECTOR_STORE = Milvus(
                 EMBEDDER,
                 connection_args=MILVUS_CONNECTION_ARGS,
+                collection_name=collection_name,  #added for args consistency
                 auto_id=True,
                 index_params=INDEX_PARAMS,
                 search_params=SEARCH_PARAMS,
@@ -230,7 +249,7 @@ def warm_start_vector_store(llm, collection_name: str = "weather_mgrs_data") -> 
         else:
             init_doc = Document(
                 page_content="Schema inference content",
-                metadata={'mgrs': 'example', 'url': 'https://example.com'}
+                metadata={'mgrs': 'example', 'url': 'https://example.com', 'data_type': 'example'}
             )
             VECTOR_STORE = Milvus.from_documents(
                 [init_doc],

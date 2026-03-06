@@ -68,7 +68,7 @@ if __name__ == '__main__':
     # Routing keys are messages you would like to receive.
     # handlers are any callable code (can be object, method, lambda etc)
     handlers = {
-        "rag.process": process_rag_query,
+        "rag.process": lambda msg: process_rag_query (msg, LLM, PUBLISHER),
         "rag.index": handle_indexing_request,
         "rag.parse": lambda msg: handle_parse_request(msg, LLM, PUBLISHER),
         "rag.geo_estimate": lambda msg: handle_geo_estimate_request(msg, LLM, PUBLISHER),
@@ -92,7 +92,7 @@ if __name__ == '__main__':
 # ---- Pre-initialize Milvus + models to avoid first-hit latency ----
 
     try:
-        warm_start_vector_store("weather_mgrs_data")
+        warm_start_vector_store(LLM,"weather_mgrs_data")
 
     except Exception as e:
         logging.error(f"Warm Start: unexpected error: {e}")
