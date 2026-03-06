@@ -6,6 +6,7 @@ from vector_store import (
     get_vector_store,
     load_data_and_setup_vector_store,
     preprocess_timeseries_data,
+    safe_str_cast  # Import the normalization function
 )
 
 ### Prompt template ###
@@ -68,13 +69,14 @@ def process_rag_query(message: dict, llm, publisher) -> None:
 
     try:
         request_id = message.get('request_id')
-        mgrs_query = message.get('grid')
+        # Normalize the incoming grid query to match the database format (no spaces)
+        mgrs_query = safe_str_cast(message.get('grid')) 
 
-        logging.info(f"RAG Step 1 (Extraction): MGRS identified: {mgrs_query}")
+        logging.info(f"RAG Step 1 (Extraction): MGRS identified and normalized: {mgrs_query}")
 
         # Step 2: Retrieve relevant documents with Milvus filter
         search_kwargs = {"k": 11}
-        if mgrs_query:
+        if mgrs_query and mgrs_query != "UNKNOWN":
             filter_expr = f'mgrs == "{mgrs_query}"'
             search_kwargs['expr'] = filter_expr
             logging.info(f"RAG Step 2 (Retrieval): Using filter: {filter_expr}")
