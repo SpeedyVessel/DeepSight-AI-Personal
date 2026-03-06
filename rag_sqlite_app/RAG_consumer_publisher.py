@@ -68,7 +68,7 @@ if __name__ == '__main__':
     # Routing keys are messages you would like to receive.
     # handlers are any callable code (can be object, method, lambda etc)
     handlers = {
-        "rag.process": process_rag_query,
+        "rag.process": lambda msg: process_rag_query (msg, LLM, PUBLISHER),
         "rag.index": handle_indexing_request,
         "rag.parse": lambda msg: handle_parse_request(msg, LLM, PUBLISHER),
         "rag.geo_estimate": lambda msg: handle_geo_estimate_request(msg, LLM, PUBLISHER),
