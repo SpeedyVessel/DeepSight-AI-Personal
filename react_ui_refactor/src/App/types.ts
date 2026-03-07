@@ -62,14 +62,14 @@ export interface ZoneData {
 
 export interface MapDataContextType {
     readonly markers: ReadonlyMap<string, MarkerData>;
-    addMarker: (lat: number, lon: number, mgrsText?: string) => string;
-    removeMarker: (id: string) => void;
-    getMarker: (id: string) => MarkerData | undefined;
-    getAllMarkers: () => MarkerData[];
-    clearMarkers: () => void;
+    addMarker: (lat: number, lon: number, mgrsText?: string) => CommandResult;
+    removeMarker: (id: string) => CommandResult;
+    getMarker: (id: string) => Readonly<MarkerData> | undefined;
+    getAllMarkers: () => readonly Readonly<MarkerData>[];
+    clearMarkers: () => CommandResult;
     readonly zones: ReadonlyMap<string, ZoneData>;
-    getZone: (id: string) => ZoneData | undefined;
-    getAllZones: () => ZoneData[];
+    getZone: (id: string) => Readonly<ZoneData> | undefined;
+    getAllZones: () => readonly Readonly<ZoneData>[];
 }
 
 export interface IAppContext {
