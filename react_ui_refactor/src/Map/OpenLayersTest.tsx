@@ -202,29 +202,49 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     markersRef.current = markers;
     zonesRef.current = zones;
 
-    const addMarker = useCallback((lat: number, lon: number, mgrsText?: string) => {
-        const id = generateId();
-        const markerMgrs = mgrsText ?? (mgrs.forward([lon, lat], 5) as string);
+    const addMarkerData = useCallback((markerData: MarkerData, emitEvent: boolean) => {
+        setMarkers((prev) => new Map(prev).set(markerData.id, markerData));
+        if (emitEvent) {
+            AppContext.emit({
+                type: "markerAdded",
+                markerId: markerData.id,
+                coordinates: [markerData.lat, markerData.lon],
+            });
+        }
+        return true;
+    }, [AppContext]);
 
+    const addMarker = useCallback((lat: number, lon: number, mgrsText?: string) => {
+        const markerMgrs = mgrsText ?? (mgrs.forward([lon, lat], 5) as string);
         const markerData: MarkerData = {
-            id,
+            id: generateId(),
             lat,
             lon,
             mgrs: markerMgrs,
             timestamp: Date.now(),
         };
-
-        setMarkers((prev) => new Map(prev).set(id, markerData));
-        return id;
-    }, []);
+        return addMarkerData(markerData, true);
+    }, [addMarkerData]);
 
     const removeMarker = useCallback((id: string) => {
+        const marker = markersRef.current.get(id);
+        if (!marker) {
+            return false;
+        }
+
         setMarkers((prev) => {
             const next = new Map(prev);
             next.delete(id);
             return next;
         });
-    }, []);
+
+        AppContext.emit({
+            type: "markerRemoved",
+            markerId: id,
+            coordinates: [marker.lat, marker.lon],
+        });
+        return true;
+    }, [AppContext]);
 
     const getMarker = useCallback((id: string) => {
         return markersRef.current.get(id);
@@ -235,8 +255,17 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     }, []);
 
     const clearMarkers = useCallback(() => {
+        const markersToClear = Array.from(markersRef.current.values());
         setMarkers(new Map());
-    }, []);
+        markersToClear.forEach((marker) => {
+            AppContext.emit({
+                type: "markerRemoved",
+                markerId: marker.id,
+                coordinates: [marker.lat, marker.lon],
+            });
+        });
+        return true;
+    }, [AppContext]);
 
     const getZone = useCallback((id: string) => {
         return zonesRef.current.get(id);
@@ -454,7 +483,17 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
             // Compute MGRS before adding to store
             const markerMgrs = mgrs.forward([lonLat[0], lonLat[1]], 5) as string;
-            const markerId = addMarker(latLon[0], latLon[1], markerMgrs);
+            const markerId = generateId();
+            const markerAdded = addMarkerData({
+                id: markerId,
+                lat: latLon[0],
+                lon: latLon[1],
+                mgrs: markerMgrs,
+                timestamp: Date.now(),
+            }, true);
+            if (!markerAdded) {
+                return;
+            }
 
             // Render on map (we already have the data, no need to query)
             const marker = new Feature({ geometry: new Point(fromLonLat(lonLat)) });
@@ -498,7 +537,9 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             const latLon: LatLon = [lonLat[1], lonLat[0]];
 
             // Remove from local marker store
-            removeMarker(markerId);
+            if (!removeMarker(markerId)) {
+                return;
+            }
 
             // Remove from map
             markersSourceRef.current.removeFeature(clickedFeature);
@@ -586,7 +627,17 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             const markerMgrs = mgrsText ?? (mgrs.forward(lonLat, 5) as string);
 
             // Add to local marker store
-            const markerId = addMarker(lat, lon, markerMgrs);
+            const markerId = generateId();
+            const markerAdded = addMarkerData({
+                id: markerId,
+                lat,
+                lon,
+                mgrs: markerMgrs,
+                timestamp: Date.now(),
+            }, true);
+            if (!markerAdded) {
+                return;
+            }
 
             // Render on map (we already have the data)
             const marker = new Feature({ geometry: new Point(coord) });
