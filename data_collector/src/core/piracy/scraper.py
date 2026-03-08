@@ -20,6 +20,8 @@ def start_browser(p, home_url):
 
 
 # get data from ARCGIS Shapefile
+# not using this anymore
+# --------CAN DELETE--------
 def extract_and_load_shapefile(zip_path: str) -> gpd.GeoDataFrame:
     with tempfile.TemporaryDirectory() as tmpdir:
         with zipfile.ZipFile(zip_path, 'r') as zip_ref:
@@ -69,19 +71,9 @@ def normalize_gdf(gdf: gpd.GeoDataFrame):
     return features
 
 
-# downloads ARCGIS and GDB files then converts to JSON
+# downloads GDB files then converts to JSON
 def nga_piracy_scrape(p: Playwright):
     browser, context, page = start_browser(p, "https://msi.nga.mil/Piracy")
-
-    # download ARCGIS files
-    with page.expect_download() as download_info:
-        page.click("a.btn-asam:nth-child(2)")
-    download = download_info.value
-    # full destination path
-    arcgis_path = downloads_dir / download.suggested_filename
-    # save file
-    download.save_as(arcgis_path)
-    print(f"ARCGIS shapefile (gdf) saved to: {arcgis_path}")
 
     # download GeoDatabase files
     with page.expect_download() as download_info:
@@ -94,15 +86,6 @@ def nga_piracy_scrape(p: Playwright):
     print(f"GeoDatabase (gdb) saved to: {geo_path}")
 
     browser.close()
-
-    # Load, normalize, save shapefile JSON
-    shp_gdf = extract_and_load_shapefile(arcgis_path)
-    shp_features = normalize_gdf(shp_gdf)
-
-    shp_json_path = downloads_dir / "shapefile.json"
-    with open(shp_json_path, "w") as f:
-        json.dump(shp_features, f, indent=2)
-    print(f"Shapefile JSON saved to: {shp_json_path}")
 
     # Load, normalize, save GDB JSON
     gdb_gdf = load_gdb(geo_path)
@@ -193,7 +176,12 @@ def imo_scrape(p: Playwright):
     # Start browser (only if needed for other interactions)
     browser, context, page = start_browser(p, "https://www.imo.org/en/ourwork/security/pages/piracy-reports-default.aspx")
 
-    pdf_url = "https://wwwcdn.imo.org/localresources/en/OurWork/Security/Documents/Piracy%20monthly%20report%20for%20December%202025.pdf"
+    links = page.query_selector_all(".table > tbody:nth-child(2) > tr:nth-child(1) > td:nth-child(1) > strong:nth-child(1) > a:nth-child(1)")
+    pdf_url = ""
+    for el in links:
+        pdf_url = el.get_attribute("href")
+
+    print(f"Link to most recent IMO report: {pdf_url}")
     headers = {
         "Referer": "https://www.imo.org/",
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:147.0) Gecko/20100101 Firefox/147.0"
@@ -374,9 +362,9 @@ def main():
     with sync_playwright() as p:
         nga_piracy_scrape(p)
         #oni_scrape(p)
-        nga_nav_warnings_scrape(p)
-        imo_scrape(p)
-        msci_scrape(p)
+        #nga_nav_warnings_scrape(p)
+        #imo_scrape(p)
+        #msci_scrape(p)
         #pass
 
 

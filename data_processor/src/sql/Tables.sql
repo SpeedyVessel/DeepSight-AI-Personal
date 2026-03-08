@@ -110,15 +110,20 @@ CREATE TABLE IF NOT EXISTS piracy_incidents (
     source_id INT NOT NULL REFERENCES sources(source_id) ON DELETE CASCADE,
     location_id INT NOT NULL REFERENCES locations(location_id) ON DELETE CASCADE,
     incident_date TIMESTAMPTZ NOT NULL,
+    report_date TIMESTAMPTZ NOT NULL,
     latitude DECIMAL(7, 4) CHECK (latitude BETWEEN -90 AND 90),
     longitude DECIMAL(7,4) CHECK (longitude BETWEEN -180 AND 180),
     nav_area TEXT, -- lat/long might be null, so included nav_area as a precaution
     attack_type TEXT,
-    target_type TEXT,
-    target_name TEXT,
+    vessel_type TEXT,
+    vessel_name TEXT,
+    threat_level TEXT,
+    violence_level TEXT,
     deaths INT DEFAULT 0,
     injuries INT DEFAULT 0,
-    incident_description TEXT
+    description TEXT,
+    parser_confidence float 0.0,
+    parsed_at TIMESTAMPTZ
 );
 
 -- Need to add new piracy_reports table for raw piracy data

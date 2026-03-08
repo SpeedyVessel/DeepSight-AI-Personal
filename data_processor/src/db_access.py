@@ -322,31 +322,40 @@ class DB_Access:
             cur = conn.cursor()
             try:
 
-                # probably need to change this later to make it work with the data parsed by the AI
+                # TODO: compare this with schemas.py to check everything is there
                 incident_date = self.get_value_safely("incident_date", parsed_data)
+                report_date = self.get_value_safely("report_date", parsed_data)
                 latitude = self.get_value_safely("latitude", parsed_data)
                 longitude = self.get_value_safely("longitude", parsed_data)
                 nav_area = self.get_value_safely("nav_area", parsed_data)
                 attack_type = self.get_value_safely("attack_type", parsed_data)
-                target_type = self.get_value_safely("target_type", parsed_data)
-                target_name = self.get_value_safely("target_name", parsed_data)
+                vessel_type = self.get_value_safely("vessel_type", parsed_data)
+                vessel_name = self.get_value_safely("vessel_name", parsed_data)
+                threat_level = self.get_value_safely("threat_level", parsed_data)
+                violence_level = self.get_value_safely("violence_level", parsed_data)
                 deaths = self.get_value_safely("deaths", parsed_data)
                 injuries = self.get_value_safely("injuries", parsed_data)
-                incident_description = self.get_value_safely("incident_description", parsed_data)
+                description = self.get_value_safely("description", parsed_data)
+                parser_confidence = self.get_value_safely("parser_confidence", parsed_data)
+                parsed_at = self.get_value_safely("parsed_at", parsed_data)
 
                 cur.execute("""
                     INSERT INTO piracy_incidents (
                         source_id, hash_id, location_id,
-                        incident_date, latitude, longitude, nav_area,
-                        attack_type, target_type, target_name,
-                        deaths, injuries, incident_description
+                        incident_date, report_date, latitude, longitude, nav_area,
+                        attack_type, vessel_type, vessel_name,
+                        threat_level, violence_level,
+                        deaths, injuries, description,
+                        parser_confidence, parsed_at
                     ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT DO NOTHING;
                 """, (
                     source_id, hash_id, location_id,
-                    incident_date, latitude, longitude, nav_area,
-                    attack_type, target_type, target_name,
-                    deaths, injuries, incident_description
+                    incident_date, report_date, latitude, longitude, nav_area,
+                    attack_type, vessel_type, vessel_name,
+                    threat_level, violence_level,
+                    deaths, injuries, description,
+                    parser_confidence, parsed_at
                 ))
                 conn.commit()
                 self.logger.info(f"Successfully inserted piracy incidents")

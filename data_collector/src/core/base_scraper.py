@@ -22,8 +22,9 @@ class BaseScraper(ABC):
         self.curr_request = None
         
 
+    # Modified the return type so the scraper getting the Geodatabase will work (it returns a list of dicts
     @abstractmethod
-    def scrape_website(self) -> dict[str, Any]:
+    def scrape_website(self) -> dict[str, Any] | list[dict[str, Any]]:
         '''retrieves data from website'''
         pass
 
@@ -72,9 +73,14 @@ class BaseScraper(ABC):
             except requests.exceptions.RequestException as e:
                 self.logger.error(f"Attempt {attempt + 1} failed: {e}")
 
-        # TODO: updat success block, publish results, log success or failure. 
-        if site_data:
-            self.parse_content(site_data)
+        # TODO: update success block, publish results, log success or failure.
+        # added loop here to loop through list of dictionaries scraped from GeoDatabase
+        # otherwise parse_content will run as normal (no loop)
+        if site_data is not None:
+            items = site_data if isinstance(site_data, list) else [site_data]
+
+            for incident in items:
+                self.parse_content(incident)
             self.logger.info(f"Scraping completed.")
         else:
             self.logger.error(f"Failed to scrape {self.url} after {self.max_retries} attempts")

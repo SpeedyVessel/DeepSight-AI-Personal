@@ -1,33 +1,79 @@
-import json
+import json, fiona, tempfile
+import geopandas as gpd
+from typing import Any
+from pathlib import Path
 from datetime import datetime, timezone
+from playwright.sync_api import sync_playwright, Playwright
 from ..base_scraper import BaseScraper
 
-# Deeply AI generated:
 class Scraper_piracy(BaseScraper):
     def __init__(self, publisher):
-        # TODO: Replace with actual piracy data source URL
-        super().__init__("https://example.com/piracy-placeholder", publisher)
+        super().__init__("https://msi.nga.mil/Piracy", publisher)
 
-    def scrape_website(self) -> dict:
-        """Retrieves raw piracy report text from the source.
-        TODO: Scraper team — replace this with actual scraping logic.
-        This method should return a dict containing at minimum:
-            - 'raw_text': the full text of the piracy report
-            - any other metadata available from the source (date, region, etc.)
-        """
+    # opens Chromium browser to home url specified by the calling function
+    # might change to a different browser later if it works better than Chromium
+    def start_browser(self, p, home_url):
+        browser = p.chromium.launch(headless=False)
+        context = browser.new_context(accept_downloads=True)
+        page = context.new_page()
+        page.goto(home_url)
+        return browser, context, page
 
-        #fake data
-        fake_report = {
-            "raw_text": (
-                "On 14 Feb 2026, a bulk carrier was approached by two skiffs "
-                "approximately 150 NM SE of Mogadishu. Armed individuals attempted "
-                "to board. Ship increased speed and crew activated fire hoses. "
-                "Skiffs aborted after 20 minutes. No injuries reported."
-            ),
-            "source_url": self.url,
-            "report_date": "2026-02-14",
-        }
-        return fake_report
+    # load_gdb, and normalize_gdf are methods Geodatabase scraper needs
+
+    # get data from File GeoDatabase
+    # AI made this cleaner/less error-prone for me
+    def load_gdb(self, gdb_path: str, layer: str = None) -> gpd.GeoDataFrame:
+        if not layer:
+            layers = fiona.listlayers(gdb_path)
+            self.logger.info(f"Available layers: {layers}")
+            layer = layers[0]
+
+        gdf = gpd.read_file(gdb_path, layer=layer)
+
+        return gdf
+
+    def normalize_gdf(self, gdf: gpd.GeoDataFrame):
+        # Standardize coordinate system
+        gdf = gdf.to_crs(epsg=4326)
+
+        # Convert datetime columns to strings
+        for col in gdf.columns:
+            if gdf[col].dtype.kind == "M":  # datetime64
+                gdf[col] = gdf[col].astype(str)
+
+        # Build JSON-safe structure
+        features = []
+        for _, row in gdf.iterrows():
+            feature = row.drop(labels="geometry").to_dict()
+            geometry = row.geometry.__geo_interface__
+
+            features.append({
+                "properties": feature,
+                "geometry": geometry
+            })
+
+        return features
+
+    def scrape_website(self) -> list[dict[str, Any]]:
+        with sync_playwright() as p:
+            browser, context, page = self.start_browser(p, "https://msi.nga.mil/Piracy")
+            with tempfile.TemporaryDirectory() as tmpdir:
+                with page.expect_download() as download_info:
+                    page.click("a.btn-asam:nth-child(3)")
+
+                download = download_info.value
+                geo_path = Path(tmpdir) / download.suggested_filename
+                download.save_as(geo_path)
+
+                self.logger.info(f"GDB downloaded to {geo_path}")
+
+                gdb_gdf = self.load_gdb(geo_path)
+                gdb_features = self.normalize_gdf(gdb_gdf)
+
+            browser.close()
+
+        return gdb_features
 
     def parse_content(self, data: dict) -> str:
         """Processes scraped piracy data: hashes, checks for changes, publishes.
