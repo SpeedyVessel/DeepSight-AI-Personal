@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
-import { IAppContext, ChatSidebarCommands, NavigationSidebarCommands, AppEvents } from "./types";
+import { IAppContext, ChatSidebarCommands, NavigationSidebarCommands, AppEvents, MapDataContextType, MarkerData, ZoneData } from "./types";
 import { EventBus } from "../Helpers";
 
 const AppContext = createContext<IAppContext | null>(null);
@@ -19,6 +19,7 @@ export const useAppContext = () => {
 export function AppContextProvider({ children }: { children: React.ReactNode }) {
     const navSidebarImplRef = useRef<NavigationSidebarCommands | null>(null);
     const chatSidebarImplRef = useRef<ChatSidebarCommands | null>(null);
+    const mapDataImplRef = useRef<MapDataContextType | null>(null);
 
     const contextImpl = useMemo<IAppContext>(() => ({
         NavigationSidebar: {
@@ -41,6 +42,43 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
                 return () => {
                     if (chatSidebarImplRef.current === impl) {
                         chatSidebarImplRef.current = null;
+                    }
+                }
+            }
+        },
+        MapData: {
+            get markers() {
+                return mapDataImplRef.current?.markers ?? new Map<string, MarkerData>();
+            },
+            addMarker: (lat: number, lon: number, mgrsText?: string) => {
+                return mapDataImplRef.current?.addMarker(lat, lon, mgrsText) ?? false;
+            },
+            removeMarker: (id: string) => {
+                return mapDataImplRef.current?.removeMarker(id) ?? false;
+            },
+            getMarker: (id: string) => {
+                return mapDataImplRef.current?.getMarker(id);
+            },
+            getAllMarkers: () => {
+                return mapDataImplRef.current?.getAllMarkers() ?? ([] as readonly Readonly<MarkerData>[]);
+            },
+            clearMarkers: () => {
+                return mapDataImplRef.current?.clearMarkers() ?? false;
+            },
+            get zones() {
+                return mapDataImplRef.current?.zones ?? new Map<string, ZoneData>();
+            },
+            getZone: (id: string) => {
+                return mapDataImplRef.current?.getZone(id);
+            },
+            getAllZones: () => {
+                return mapDataImplRef.current?.getAllZones() ?? ([] as readonly Readonly<ZoneData>[]);
+            },
+            register: (impl: MapDataContextType) => {
+                mapDataImplRef.current = impl;
+                return () => {
+                    if (mapDataImplRef.current === impl) {
+                        mapDataImplRef.current = null;
                     }
                 }
             }
