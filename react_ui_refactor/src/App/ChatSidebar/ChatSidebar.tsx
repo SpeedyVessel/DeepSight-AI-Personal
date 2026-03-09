@@ -16,11 +16,11 @@ export default function ChatSidebar() {
     // Registers the command handlers
     useEffect(() => {
         return AppContext.ChatSidebar.register({
-            open: () => {
+            openSidebar: () => {
                 setChatSidebarOpen(true);
                 return true;
             },
-            close: () => {
+            closeSidebar: () => {
                 setChatSidebarOpen(false);
                 return true;
             }

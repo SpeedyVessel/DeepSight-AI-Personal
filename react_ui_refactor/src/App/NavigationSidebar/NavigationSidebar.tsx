@@ -19,11 +19,11 @@ export default function NavigationSidebar() {
     // Registers the command handlers
     useEffect(() => {
         return AppContext.NavigationSidebar.register({
-            open: () => {
+            openSidebar: () => {
                 setNavSidebarOpen(true);
                 return true;
             },
-            close: () => {
+            closeSidebar: () => {
                 setNavSidebarOpen(false);
                 return true;
             }

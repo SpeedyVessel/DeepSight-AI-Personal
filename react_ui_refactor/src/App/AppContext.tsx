@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
-import { IAppContext, ChatSidebarCommands, NavigationSidebarCommands, AppEvents, MapDataContextType, MarkerData, ZoneData } from "./types";
+import { IAppContext, ChatCommands, NavigationCommands, AppEvents, MapDataContextType, MarkerData, ZoneData } from "./types";
 import { EventBus } from "../Helpers";
 
 const AppContext = createContext<IAppContext | null>(null);
@@ -17,15 +17,15 @@ export const useAppContext = () => {
 
 // Provider for AppContext, should wrap the entire app. Manages the implementations of app-level commands and provides the event bus.
 export function AppContextProvider({ children }: { children: React.ReactNode }) {
-    const navSidebarImplRef = useRef<NavigationSidebarCommands | null>(null);
-    const chatSidebarImplRef = useRef<ChatSidebarCommands | null>(null);
+    const navSidebarImplRef = useRef<NavigationCommands | null>(null);
+    const chatSidebarImplRef = useRef<ChatCommands | null>(null);
     const mapDataImplRef = useRef<MapDataContextType | null>(null);
 
     const contextImpl = useMemo<IAppContext>(() => ({
         NavigationSidebar: {
-            open: () => navSidebarImplRef.current?.open() ?? false,
-            close: () => navSidebarImplRef.current?.close() ?? false,
-            register: (impl: NavigationSidebarCommands) => {
+            openSidebar: () => navSidebarImplRef.current?.openSidebar() ?? false,
+            closeSidebar: () => navSidebarImplRef.current?.closeSidebar() ?? false,
+            register: (impl: NavigationCommands) => {
                 navSidebarImplRef.current = impl;
                 return () => {
                     if (navSidebarImplRef.current === impl) {
@@ -35,9 +35,9 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
             }
         },
         ChatSidebar: {
-            open: () => chatSidebarImplRef.current?.open() ?? false,
-            close: () => chatSidebarImplRef.current?.close() ?? false,
-            register: (impl: ChatSidebarCommands) => {
+            openSidebar: () => chatSidebarImplRef.current?.openSidebar() ?? false,
+            closeSidebar: () => chatSidebarImplRef.current?.closeSidebar() ?? false,
+            register: (impl: ChatCommands) => {
                 chatSidebarImplRef.current = impl;
                 return () => {
                     if (chatSidebarImplRef.current === impl) {
