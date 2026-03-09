@@ -34,10 +34,11 @@ export default function ChatSidebar() {
         tested = true;
         const id = crypto.randomUUID();
         AppContext.on('newChat', ev => {
-            AppContext.ChatSidebar.newChatMessage(ev.chat.id, "System message!", ChatMessageSource.System);
-            AppContext.ChatSidebar.unfocusChatInSidebar();
+            AppContext.ChatSidebar.newChatMessage(ev.chat.id, "This is roughly what an AI response would look like. It takes up the whole width, while user messages take up 75% of the width.", ChatMessageSource.System);
+            //AppContext.ChatSidebar.unfocusChatInSidebar();
         })
-        AppContext.ChatSidebar.newChat({id, lat: 5, lon: 5, timestamp: Date.now(), mgrs: 'mrgscoords'})
+        AppContext.ChatSidebar.newChat({id, lat: 5, lon: 5, timestamp: Date.now(), mgrs: '18S UJ 23485 06471'})
+        AppContext.ChatSidebar.newChat({id, lat: 5, lon: 5, timestamp: Date.now(), mgrs: '18S UJ 23485 06472'})
     }, 5000);
 
     /*************/
@@ -150,7 +151,7 @@ export default function ChatSidebar() {
         <Sidebar open={chatSidebarOpen} 
                  onCloseRequested={() => setChatSidebarOpen(false)} 
                  title="Chat" from={SidebarDirection.Right} 
-                 sx={{backgroundColor: 'lightblue', minWidth: '300px'}}>
+                 sx={{backgroundColor: 'lightblue', maxWidth: '300px'}}>
             {chatIndex === -1 ? 
                 <ChatList onDeleteRequested={AppContext.ChatSidebar.removeChat} 
                         onNavigateRequested={AppContext.ChatSidebar.focusChatInSidebar} 

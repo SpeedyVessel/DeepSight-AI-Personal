@@ -13,7 +13,6 @@ const UserMessageStyle: SxProps = {
     maxWidth: '75%',
     position: 'relative',
     padding: 1,
-    width: 'min-content',
     marginLeft: 'auto'
 }
 
