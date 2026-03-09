@@ -6,11 +6,41 @@ import Typography from "@mui/material/Typography";
 import ChatList from "./ChatList";
 import ChatView from "./ChatView";
 
+let tested = false;
+
+enum PendingEventType {
+    AddChat,
+    RemoveChat,
+    AddMessage
+}
+
+interface PendingChatEvent {
+    type: PendingEventType;
+    data: object;
+}
+
+let PendingChatEvents: PendingChatEvent[] = [];
+
 export default function ChatSidebar() {
     const [chatSidebarOpen, setChatSidebarOpen] = useState(false);
     const [chatIndex, setChatIndex] = useState(-1);
     const [chats, setChats] = useState<Chat[]>([]);
     const AppContext = useAppContext();
+
+    /** TESTING **/
+
+    setTimeout(() => {
+        if(tested) return;
+        tested = true;
+        const id = crypto.randomUUID();
+        AppContext.on('newChat', ev => {
+            AppContext.ChatSidebar.newChatMessage(ev.chat.id, "System message!", ChatMessageSource.System);
+            AppContext.ChatSidebar.unfocusChatInSidebar();
+        })
+        AppContext.ChatSidebar.newChat({id, lat: 5, lon: 5, timestamp: Date.now(), mgrs: 'mrgscoords'})
+    }, 5000);
+
+    /*************/
 
     // Emits a visibility change event whenever the chatSidebarOpen state changes
     useEffect(() => 
@@ -42,17 +72,18 @@ export default function ChatSidebar() {
             },
             newChat: (marker) => {
                 const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], marker: marker};
+                // todo we might need to make a network request here during final integration, once the mechanisms behind chat storage/instantiation is made
+                PendingChatEvents.push({type: PendingEventType.AddChat, data: newChat});
                 setChats([newChat, ...chats]);
                 setChatIndex(0);
-                // todo we might need to make a network request here during final integration, once the mechanisms behind chat storage/instantiation is made
-                AppContext.emit({type: "newChat", chat: newChat});
                 return true;
             },
             newChatMessage: (chatId, message, source) => {
                 const chat = chats.find(v => v.id === chatId);
                 if(!chat) {
                     const msg = `Failed to add message "${message}" with source ${source} and chat ID ${chatId}: Chat with ID not found!`;
-                    AppContext.emit({type: 'chatFailed', source: ChatFailureComponent.Chat, failure: ChatFailure.UnknownChatId, errorMsg: msg})
+                    AppContext.emit({type: 'chatFailed', source: ChatFailureComponent.Chat, failure: ChatFailure.UnknownChatId, errorMsg: msg});
+                    console.log(msg);
                     return true;
                 }
 
@@ -68,9 +99,9 @@ export default function ChatSidebar() {
                 // it's also possible that we would just forward the arguments and get the message shape back as a json
 
                 // @ts-ignore For some reason, the ide doesn't recognize that I already null checked 'chat'
-                chat.messages = [newMessage, ...chat.messages]
+                chat.messages = [...chat.messages, newMessage]
+                PendingChatEvents.push({type: PendingEventType.AddMessage, data: newMessage});
                 setChats([...chats]);
-                AppContext.emit({type: 'newChatMessage', message: newMessage});
                 return true;
             },
             focusChatInSidebar: (chatId) => {
@@ -78,6 +109,7 @@ export default function ChatSidebar() {
                 if(index === -1) {
                     const msg = `Failed to focus chat with chat ID ${chatId}: Chat with ID not found!`;
                     AppContext.emit({type: 'chatFailed', source: ChatFailureComponent.Chat, failure: ChatFailure.UnknownChatId, errorMsg: msg})
+                    console.log(msg);
                     return true;
                 }
                 setChatIndex(index);
@@ -88,14 +120,31 @@ export default function ChatSidebar() {
                 if(!chat) {
                     const msg = `Failed to remove chat with chat ID ${chatId}: Chat with ID not found!`;
                     AppContext.emit({type: 'chatFailed', source: ChatFailureComponent.Chat, failure: ChatFailure.UnknownChatId, errorMsg: msg})
+                    console.log(msg);
                     return true;
                 }
+
+                PendingChatEvents.push({type: PendingEventType.RemoveChat, data: chat})
                 setChats(oldChats => oldChats.filter(v => v !== chat));
-                AppContext.emit({type: 'chatRemoved', chat: chat});
+                return true;
+            },
+            unfocusChatInSidebar: () => {
+                setChatIndex(-1);
                 return true;
             }
         });
     }, [AppContext, chats, chatIndex]);
+
+    useEffect(() => {
+        PendingChatEvents.forEach(event => {
+            switch(event.type) {
+                case PendingEventType.AddChat: return AppContext.emit({type: 'newChat', chat: event.data as Chat})
+                case PendingEventType.RemoveChat: return AppContext.emit({type: 'chatRemoved', chat: event.data as Chat})
+                case PendingEventType.AddMessage: return AppContext.emit({type: 'newChatMessage', message: event.data as ChatMessage})
+            }
+        });
+        PendingChatEvents = [];
+    }, [chats, AppContext])
 
     return (
         <Sidebar open={chatSidebarOpen} 
@@ -107,7 +156,7 @@ export default function ChatSidebar() {
                         onNavigateRequested={AppContext.ChatSidebar.focusChatInSidebar} 
                         chats={chats} />
                 : <ChatView chat={chats[chatIndex]} 
-                            onSendMessage={(msg) => AppContext.ChatSidebar.newChatMessage(chats[chatIndex].id, msg, ChatMessageSource.User)}/>}
+                            onSendMessage={(msg) => AppContext.ChatSidebar.newChatMessage(chats[chatIndex]?.id, msg, ChatMessageSource.User)}/>}
         </Sidebar>
     )
 }

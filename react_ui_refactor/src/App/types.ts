@@ -51,6 +51,7 @@ export interface ChatCommands extends AppSidebarCommandsBase {
     getChats(): ReadonlyArray<Chat>;
     getChatsForMarker(marker: MarkerData): ReadonlyArray<Chat> | null;
     focusChatInSidebar(chatId: string): CommandResult;
+    unfocusChatInSidebar(): CommandResult;
     removeChat(chatId: string): CommandResult;
 }
 
