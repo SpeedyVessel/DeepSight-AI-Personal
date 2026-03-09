@@ -44,6 +44,7 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
             newChat: (marker: MarkerData) => chatSidebarImplRef.current?.newChat(marker) ?? false,
             newChatMessage: (chatId: string, message: string, source: ChatMessageSource) => chatSidebarImplRef.current?.newChatMessage(chatId, message, source) ?? false,
             focusChatInSidebar: (chatId) => chatSidebarImplRef.current?.focusChatInSidebar(chatId) ?? false,
+            removeChat: (chatId) => chatSidebarImplRef.current?.removeChat(chatId) ?? false,
             register: (impl: ChatCommands) => {
                 chatSidebarImplRef.current = impl;
                 return () => {

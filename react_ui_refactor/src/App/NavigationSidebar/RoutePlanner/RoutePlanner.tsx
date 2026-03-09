@@ -44,8 +44,8 @@ export default function RoutePlanner() {
             <List sx={{width: '100%', maxHeight: '80vh'}} dense>
                 {routes.flatMap((route, routeIndex) => {
                     return [
-                        (<ListSubheader sx={{cursor: 'default'}} onClick={() => setOpenIndex(routeIndex === openIndex ? -1 : routeIndex)}>{route.routeName}</ListSubheader>),
-                        (<Collapse in={routeIndex === openIndex}>
+                        (<ListSubheader key={routeIndex} sx={{cursor: 'default'}} onClick={() => setOpenIndex(routeIndex === openIndex ? -1 : routeIndex)}>{route.routeName}</ListSubheader>),
+                        (<Collapse key={routeIndex} in={routeIndex === openIndex}>
                             <List disablePadding dense>
                                 { route.markers.map((marker, markerIndex) => {
                                     return (

@@ -26,6 +26,7 @@ export type AppEventsMap = {
     'newChatMessage': NewChatMessageEvent;
     'newChat': NewChatEvent;
     'chatFailed': ChatFailedEvent;
+    'chatRemoved': ChatRemovedEvent;
 };
 
 export type AppEvents = {
@@ -45,11 +46,12 @@ export interface NavigationCommands extends AppSidebarCommandsBase {}
 export interface ChatCommands extends AppSidebarCommandsBase {
     newChat(marker: MarkerData): CommandResult;
     newChatMessage(chatId: string, message: string, source: ChatMessageSource): CommandResult;
-    getChat(id: string): Readonly<Chat> | null;
+    getChat(chatId: string): Readonly<Chat> | null;
     getChatMessages(chatId: string): ReadonlyArray<ChatMessage> | null;
     getChats(): ReadonlyArray<Chat>;
     getChatsForMarker(marker: MarkerData): ReadonlyArray<Chat> | null;
     focusChatInSidebar(chatId: string): CommandResult;
+    removeChat(chatId: string): CommandResult;
 }
 
 export type CommandHandler<T> = T & { register(implementation: T): UnsubscribeFunction }; // maybe change each function in T to return CommandResult so T's methods can just return void?
@@ -127,6 +129,10 @@ export interface ChatFailedEvent extends AppEventBase<"chatFailed"> {
 }
 
 export interface NewChatEvent extends AppEventBase<"newChat"> {
+    readonly chat: Chat;
+}
+
+export interface ChatRemovedEvent extends AppEventBase<"chatRemoved"> {
     readonly chat: Chat;
 }
 

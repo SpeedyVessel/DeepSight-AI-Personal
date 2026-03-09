@@ -3,6 +3,7 @@ import { Sidebar, SidebarDirection } from "../../MiscElements";
 import { useAppContext } from "../AppContext";
 import { AppSidebar, Chat, ChatFailure, ChatFailureComponent, ChatMessage, ChatMessageSource } from "../types";
 import Typography from "@mui/material/Typography";
+import ChatList from "./ChatList";
 
 export default function ChatSidebar() {
     const [chatSidebarOpen, setChatSidebarOpen] = useState(false);
@@ -51,6 +52,7 @@ export default function ChatSidebar() {
                 if(!chat) {
                     const msg = `Failed to add message "${message}" with source ${source} and chat ID ${chatId}: Chat with ID not found!`;
                     AppContext.emit({type: 'chatFailed', source: ChatFailureComponent.Chat, failure: ChatFailure.UnknownChatId, errorMsg: msg})
+                    return true;
                 }
 
                 const newMessage: ChatMessage = {
@@ -71,20 +73,32 @@ export default function ChatSidebar() {
                 return true;
             },
             focusChatInSidebar: (chatId) => {
-                const chatIndex = chats.findIndex(v => v.id === chatId);
-                if(chatIndex === -1) {
+                const index = chats.findIndex(v => v.id === chatId);
+                if(index === -1) {
                     const msg = `Failed to focus chat with chat ID ${chatId}: Chat with ID not found!`;
                     AppContext.emit({type: 'chatFailed', source: ChatFailureComponent.Chat, failure: ChatFailure.UnknownChatId, errorMsg: msg})
+                    return true;
                 }
-                setChatIndex(chatIndex);
+                setChatIndex(index);
                 return true;
             },
+            removeChat: (chatId) => {
+                const chat = chats.find(v => v.id === chatId);
+                if(!chat) {
+                    const msg = `Failed to remove chat with chat ID ${chatId}: Chat with ID not found!`;
+                    AppContext.emit({type: 'chatFailed', source: ChatFailureComponent.Chat, failure: ChatFailure.UnknownChatId, errorMsg: msg})
+                    return true;
+                }
+                setChats(oldChats => oldChats.filter(v => v !== chat));
+                AppContext.emit({type: 'chatRemoved', chat: chat});
+                return true;
+            }
         });
     }, [AppContext, chats, chatIndex]);
 
     return (
         <Sidebar open={chatSidebarOpen} onCloseRequested={() => setChatSidebarOpen(false)} title="Chat" from={SidebarDirection.Right} sx={{backgroundColor: 'lightblue', minWidth: '300px'}}>
-            <Typography>Chat Goes Here</Typography>
+            <ChatList onDeleteRequested={AppContext.ChatSidebar.removeChat} onNavigateRequested={AppContext.ChatSidebar.focusChatInSidebar} chats={chats} />
         </Sidebar>
     )
 }
