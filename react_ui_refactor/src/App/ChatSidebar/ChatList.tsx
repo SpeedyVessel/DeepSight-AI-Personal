@@ -10,7 +10,7 @@ export interface ChatListProps {
 
 export default function ChatList({chats, onDeleteRequested, onNavigateRequested}: ChatListProps) {
     return (
-        <List>
+        <List sx={{width: '100%'}}>
             {chats.map((chat, index) => (
                 <ListItem onClick={() => onNavigateRequested(chat.id)} key={index} secondaryAction={<IconButton edge='end' onClick={() => onDeleteRequested(chat.id)}><Delete/></IconButton>}>
                     <ListItemIcon>

@@ -4,6 +4,7 @@ import { useAppContext } from "../AppContext";
 import { AppSidebar, Chat, ChatFailure, ChatFailureComponent, ChatMessage, ChatMessageSource } from "../types";
 import Typography from "@mui/material/Typography";
 import ChatList from "./ChatList";
+import ChatView from "./ChatView";
 
 export default function ChatSidebar() {
     const [chatSidebarOpen, setChatSidebarOpen] = useState(false);
@@ -97,8 +98,16 @@ export default function ChatSidebar() {
     }, [AppContext, chats, chatIndex]);
 
     return (
-        <Sidebar open={chatSidebarOpen} onCloseRequested={() => setChatSidebarOpen(false)} title="Chat" from={SidebarDirection.Right} sx={{backgroundColor: 'lightblue', minWidth: '300px'}}>
-            <ChatList onDeleteRequested={AppContext.ChatSidebar.removeChat} onNavigateRequested={AppContext.ChatSidebar.focusChatInSidebar} chats={chats} />
+        <Sidebar open={chatSidebarOpen} 
+                 onCloseRequested={() => setChatSidebarOpen(false)} 
+                 title="Chat" from={SidebarDirection.Right} 
+                 sx={{backgroundColor: 'lightblue', minWidth: '300px'}}>
+            {chatIndex === -1 ? 
+                <ChatList onDeleteRequested={AppContext.ChatSidebar.removeChat} 
+                        onNavigateRequested={AppContext.ChatSidebar.focusChatInSidebar} 
+                        chats={chats} />
+                : <ChatView chat={chats[chatIndex]} 
+                            onSendMessage={(msg) => AppContext.ChatSidebar.newChatMessage(chats[chatIndex].id, msg, ChatMessageSource.User)}/>}
         </Sidebar>
     )
 }
