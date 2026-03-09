@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
-import { IAppContext, ChatCommands, NavigationCommands, AppEvents, MapDataContextType, MarkerData, ZoneData } from "./types";
+import { IAppContext, ChatCommands, NavigationCommands, AppEvents, MapDataContextType, MarkerData, ZoneData, ChatMessageSource } from "./types";
 import { EventBus } from "../Helpers";
 
 const AppContext = createContext<IAppContext | null>(null);
@@ -37,6 +37,13 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
         ChatSidebar: {
             openSidebar: () => chatSidebarImplRef.current?.openSidebar() ?? false,
             closeSidebar: () => chatSidebarImplRef.current?.closeSidebar() ?? false,
+            getChat: (id: string) => chatSidebarImplRef.current?.getChat(id) ?? null,
+            getChatMessages: (chatId: string) => chatSidebarImplRef.current?.getChatMessages(chatId) ?? null,
+            getChats: () => chatSidebarImplRef.current?.getChats() ?? [],
+            getChatsForMarker: (marker: MarkerData) => chatSidebarImplRef.current?.getChatsForMarker(marker) ?? null,
+            newChat: (marker: MarkerData) => chatSidebarImplRef.current?.newChat(marker) ?? false,
+            newChatMessage: (chatId: string, message: string, source: ChatMessageSource) => chatSidebarImplRef.current?.newChatMessage(chatId, message, source) ?? false,
+            focusChatInSidebar: (chatId) => chatSidebarImplRef.current?.focusChatInSidebar(chatId) ?? false,
             register: (impl: ChatCommands) => {
                 chatSidebarImplRef.current = impl;
                 return () => {

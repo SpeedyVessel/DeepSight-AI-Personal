@@ -49,6 +49,7 @@ export interface ChatCommands extends AppSidebarCommandsBase {
     getChatMessages(chatId: string): ReadonlyArray<ChatMessage> | null;
     getChats(): ReadonlyArray<Chat>;
     getChatsForMarker(marker: MarkerData): ReadonlyArray<Chat> | null;
+    focusChatInSidebar(chatId: string): CommandResult;
 }
 
 export type CommandHandler<T> = T & { register(implementation: T): UnsubscribeFunction }; // maybe change each function in T to return CommandResult so T's methods can just return void?
@@ -90,6 +91,7 @@ export enum ChatMessageSource {
 export enum ChatFailure {
     ConnectionError,
     MissingMarker,
+    UnknownChatId
     // add more as needed
 }
 
@@ -103,15 +105,15 @@ export interface ChatMessage {
     readonly chatId: string;
     readonly date: number;
     readonly data: string;
-    readonly source: ChatMessageSource
+    readonly source: ChatMessageSource;
 }
 
 export interface Chat {
     readonly id: string;
     readonly marker: MarkerData;
     readonly startDate: number;
-    readonly lastDate: number;
-    readonly messages: ChatMessage[];
+    lastDate: number;
+    messages: ChatMessage[]; // potential optimization: use a treemap keyed by date
 }
 
 export interface NewChatMessageEvent extends AppEventBase<"newChatMessage"> {
