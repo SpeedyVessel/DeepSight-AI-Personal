@@ -4,7 +4,7 @@ import logging
 
 from typing import Optional
 
-from pymilvus import connections, utility, Collection
+from pymilvus import connections, utility, Collection, CollectionSchema, FieldSchema, DataType
 from langchain.docstore.document import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.embeddings import OllamaEmbeddings
@@ -140,7 +140,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
 
         mgrs_coord = safe_str_cast(record.get("grid"), "UNKNOWN_GRID")
         label = "Security/Piracy details" if is_piracy else "Weather/Environmental metrics"
-        data_type = "piracy" if is_piracy else "weather"
+        record_type = "piracy" if is_piracy else "weather"
 
         content = (
             f"Record for MGRS grid coordinate {mgrs_coord}. "
@@ -152,7 +152,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
             metadata={
                 'mgrs': mgrs_coord,
                 'url': record.get('url', 'unknown'),
-                'data_type': data_type
+                'record_type': record_type
             }
         )
 
@@ -177,9 +177,9 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
         #TODO Can we improve this in the optimization step?
         # Upsert logic — delete existing records for each (grid, type) pair before reinserting
         # This prevents weather data from overwriting piracy data and vice versa.
-        upsert_targets = list(set([(doc.metadata['mgrs'], doc.metadata['data_type']) for doc in docs]))
+        upsert_targets = list(set([(doc.metadata['mgrs'], doc.metadata['record_type']) for doc in docs]))
         for g, t in upsert_targets:
-            results = collection.query(f'mgrs=="{g}" and data_type=="{t}"')
+            results = collection.query(f'mgrs=="{g}" and record_type=="{t}"')
             ids_to_delete = [r['pk'] for r in results]
             if ids_to_delete:
                 id_strs = ",".join([str(_id) for _id in ids_to_delete])
@@ -247,15 +247,24 @@ def warm_start_vector_store(llm, collection_name: str = "weather_mgrs_data") -> 
                 search_params=SEARCH_PARAMS,
             )
         else:
-            init_doc = Document(
-                page_content="Schema inference content",
-                metadata={'mgrs': 'example', 'url': 'https://example.com', 'data_type': 'example'}
-            )
-            VECTOR_STORE = Milvus.from_documents(
-                [init_doc],
+            fields = [
+                FieldSchema(name="pk",          dtype=DataType.INT64,       is_primary=True, auto_id=True),
+                FieldSchema(name="text",        dtype=DataType.VARCHAR,     max_length=65535),
+                FieldSchema(name="vector",      dtype=DataType.FLOAT_VECTOR, dim=768),
+                FieldSchema(name="mgrs",        dtype=DataType.VARCHAR,     max_length=50),
+                FieldSchema(name="url",         dtype=DataType.VARCHAR,     max_length=1024),
+                FieldSchema(name="record_type", dtype=DataType.VARCHAR,     max_length=50),
+            ]
+            schema = CollectionSchema(fields=fields)
+            collection = Collection(name=collection_name, schema=schema)
+            collection.create_index("vector", INDEX_PARAMS)
+            collection.load()
+            logging.info(f"Milvus Setup: Collection '{collection_name}' created with explicit schema.")
+            VECTOR_STORE = Milvus(
                 EMBEDDER,
                 collection_name=collection_name,
                 connection_args=MILVUS_CONNECTION_ARGS,
+                auto_id=True,
                 index_params=INDEX_PARAMS,
                 search_params=SEARCH_PARAMS,
             )
