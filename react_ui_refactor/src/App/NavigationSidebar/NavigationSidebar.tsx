@@ -31,8 +31,8 @@ export default function NavigationSidebar() {
     }, [AppContext]);
 
     return (
-        <Sidebar open={navSidebarOpen} onCloseRequested={() => setNavSidebarOpen(false)} title="Navigation" from={SidebarDirection.Left} sx={{backgroundColor: 'tomato'}}>
-            <Box sx={{minWidth: '400px'}}>
+        <Sidebar open={navSidebarOpen} onCloseRequested={() => setNavSidebarOpen(false)} title="Navigation" from={SidebarDirection.Left}>
+            <Box sx={{width: '20vw'}}>
                 <Accordion disableGutters>
                     <AccordionSummary expandIcon={<ExpandMoreIcon />}>
                     <Typography component="span">Overlays</Typography>

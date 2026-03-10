@@ -1,4 +1,4 @@
-import { Box, Divider, IconButton, SxProps, Theme, Typography, useTheme } from "@mui/material";
+import { Box, Divider, IconButton, Paper, SxProps, Theme, Typography, useTheme } from "@mui/material";
 import CloseIcon from '@mui/icons-material/Close';
 import { ReactNode, useEffect, useRef, useState } from "react";
 
@@ -11,7 +11,7 @@ export enum SidebarDirection {
 
 export interface SidebarProps {
     children: ReactNode;
-    title?: string;
+    title?: string | ReactNode;
     from?: SidebarDirection;
     open?: boolean;
     onCloseRequested?: () => void;
@@ -143,20 +143,31 @@ export default function Sidebar({ children, onCloseRequested, sx, title, open, f
     const theme = useTheme();
     // TODO maybe if the sidebar gains focus, we should move it to the top of the stack? slippery slope with nested sidebars though
     if(title)
-        return (
-            <Box sx={resolveStyles(theme, from, currentZIndex, true, sx, open)}>
-                <Box id="title-container" sx={{display: 'flex', flexDirection: 'row', flex: '0 0 auto', padding: 1, paddingBottom: 0,alignItems: 'center'}}>
-                    <Typography variant="h5" component="div" sx={{flexGrow: 1}}>{title}</Typography>
-                    <IconButton onClick={() => onCloseRequested?.()} sx={{flexGrow: 0, flexShrink: 0}}>
-                        <CloseIcon />
-                    </IconButton>
-                </Box>
-                <Divider flexItem  sx={{ flex: '0 0 auto' }} />
-                <Box id="content-container" sx={{flex: '1 1 auto'}}>
-                    {children}
-                </Box>
-            </Box>
-        )
+        if(typeof title === 'string')
+            return (
+                <Paper sx={resolveStyles(theme, from, currentZIndex, true, sx, open)} elevation={1}>
+                    <Box id="title-container" sx={{display: 'flex', flexDirection: 'row', flex: '0 0 auto', padding: 1, paddingBottom: 0,alignItems: 'center'}}>
+                        <Typography variant="h5" component="div" sx={{flexGrow: 1}}>{title}</Typography>
+                        <IconButton onClick={() => onCloseRequested?.()} sx={{flexGrow: 0, flexShrink: 0}}>
+                            <CloseIcon />
+                        </IconButton>
+                    </Box>
+                    <Divider flexItem  sx={{ flex: '0 0 auto' }} />
+                    <Box id="content-container" sx={{flex: '1 1 auto'}}>
+                        {children}
+                    </Box>
+                </Paper>
+            )
+        else
+            return (
+                <Paper sx={resolveStyles(theme, from, currentZIndex, true, sx, open)} elevation={1}>
+                    {title}
+                    <Divider flexItem  sx={{ flex: '0 0 auto' }} />
+                    <Box id="content-container" sx={{flex: '1 1 auto'}}>
+                        {children}
+                    </Box>
+                </Paper>
+            )
 
     return (
         <Box sx={resolveStyles(theme, from, currentZIndex, false, sx, open)}>

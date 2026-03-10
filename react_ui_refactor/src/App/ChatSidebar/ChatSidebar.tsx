@@ -5,6 +5,8 @@ import { AppSidebar, Chat, ChatFailure, ChatFailureComponent, ChatMessage, ChatM
 import Typography from "@mui/material/Typography";
 import ChatList from "./ChatList";
 import ChatView from "./ChatView";
+import { Box, Icon, IconButton } from "@mui/material";
+import { ArrowBack, Close, Delete } from "@mui/icons-material";
 
 let tested = false;
 
@@ -21,9 +23,39 @@ interface PendingChatEvent {
 
 let PendingChatEvents: PendingChatEvent[] = [];
 
+function ChatTitle(chatIndex: number, chats: Chat[], onBackRequested: () => void, onDeleteRequested: (id: string) => void, onCloseSidebarRequested: () => void) {
+    if(chatIndex === -1) return "Chat";
+    const chat = chats[chatIndex];
+    if(!chat) return "Chat";
+
+    return (
+        <Box sx={{display: "grid", gridTemplateColumns: 'max-content 1fr max-content', flex: '0 0 auto', padding: 1, paddingBottom: 0, alignItems: 'center'}}>
+            <Box sx={{display: "flex", flexDirection: 'row', alignItems: 'center', justifyItems: 'left'}}>
+                <IconButton onClick={onBackRequested}>
+                    <ArrowBack/>
+                </IconButton>
+                <IconButton disabled>
+                    <Icon/>
+                </IconButton>
+            </Box>
+            <Box sx={{display: "flex", flexDirection: 'row', alignItems: 'center', justifyItems: 'center', textOverflow: 'ellipsis', justifyContent: 'center'}}>
+                {chat.marker.mgrs}
+            </Box>
+            <Box sx={{display: "flex", flexDirection: 'row', alignItems: 'center', justifyContent: 'right'}}>
+                <IconButton onClick={() => onDeleteRequested(chat.id)}>
+                    <Delete/>
+                </IconButton>
+                <IconButton onClick={onCloseSidebarRequested}>
+                    <Close/>
+                </IconButton>
+            </Box>
+        </Box>
+    )
+}
+
 export default function ChatSidebar() {
     const [chatSidebarOpen, setChatSidebarOpen] = useState(false);
-    const [chatIndex, setChatIndex] = useState(-1);
+    const [chatIndex, setChatIndex] = useState(-1); 
     const [chats, setChats] = useState<Chat[]>([]);
     const AppContext = useAppContext();
 
@@ -35,7 +67,7 @@ export default function ChatSidebar() {
         const id = crypto.randomUUID();
         AppContext.on('newChat', ev => {
             AppContext.ChatSidebar.newChatMessage(ev.chat.id, "This is roughly what an AI response would look like. It takes up the whole width, while user messages take up 75% of the width.", ChatMessageSource.System);
-            //AppContext.ChatSidebar.unfocusChatInSidebar();
+            AppContext.ChatSidebar.unfocusChatInSidebar();
         })
         AppContext.ChatSidebar.newChat({id, lat: 5, lon: 5, timestamp: Date.now(), mgrs: '18S UJ 23485 06471'})
         AppContext.ChatSidebar.newChat({id, lat: 5, lon: 5, timestamp: Date.now(), mgrs: '18S UJ 23485 06472'})
@@ -117,16 +149,17 @@ export default function ChatSidebar() {
                 return true;
             },
             removeChat: (chatId) => {
-                const chat = chats.find(v => v.id === chatId);
-                if(!chat) {
+                const chatIndexOfInput = chats.findIndex(v => v.id === chatId);
+                if(chatIndexOfInput === -1) {
                     const msg = `Failed to remove chat with chat ID ${chatId}: Chat with ID not found!`;
                     AppContext.emit({type: 'chatFailed', source: ChatFailureComponent.Chat, failure: ChatFailure.UnknownChatId, errorMsg: msg})
                     console.log(msg);
                     return true;
                 }
 
-                PendingChatEvents.push({type: PendingEventType.RemoveChat, data: chat})
-                setChats(oldChats => oldChats.filter(v => v !== chat));
+                PendingChatEvents.push({type: PendingEventType.RemoveChat, data: chats[chatIndexOfInput]})
+                if(chatIndexOfInput === chatIndex) setChatIndex(-1);
+                setChats(oldChats => oldChats.filter(v => v !== chats[chatIndexOfInput]));
                 return true;
             },
             unfocusChatInSidebar: () => {
@@ -150,8 +183,9 @@ export default function ChatSidebar() {
     return (
         <Sidebar open={chatSidebarOpen} 
                  onCloseRequested={() => setChatSidebarOpen(false)} 
-                 title="Chat" from={SidebarDirection.Right} 
-                 sx={{backgroundColor: 'lightblue', maxWidth: '300px'}}>
+                 title={ChatTitle(chatIndex, chats, AppContext.ChatSidebar.unfocusChatInSidebar, AppContext.ChatSidebar.removeChat, AppContext.ChatSidebar.closeSidebar)}
+                 from={SidebarDirection.Right} 
+                 sx={{width: '20vw', height: '100vh', maxHeight: '100vh'}}>
             {chatIndex === -1 ? 
                 <ChatList onDeleteRequested={AppContext.ChatSidebar.removeChat} 
                         onNavigateRequested={AppContext.ChatSidebar.focusChatInSidebar} 
