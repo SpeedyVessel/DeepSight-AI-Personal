@@ -13,7 +13,9 @@ export default function ChatList({chats, onDeleteRequested, onNavigateRequested}
         <Paper sx={{width: '100%'}} elevation={0}>
             <List sx={{width: '100%'}}>
                 {chats.map((chat, index) => (
-                    <ListItem onClick={() => onNavigateRequested(chat.id)} key={index} secondaryAction={<IconButton edge='end' onClick={() => onDeleteRequested(chat.id)}><Delete/></IconButton>}>
+                    <ListItem  onClick={() => onNavigateRequested(chat.id)} 
+                                key={index} 
+                                secondaryAction={<IconButton edge='end' onClick={(e) => {e.stopPropagation(); onDeleteRequested(chat.id)}}><Delete/></IconButton>}>
                         <ListItemIcon>
                             <KeyboardDoubleArrowRight />
                         </ListItemIcon>
