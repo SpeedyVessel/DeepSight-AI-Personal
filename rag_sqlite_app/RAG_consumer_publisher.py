@@ -61,7 +61,7 @@ except Exception as e:
 if __name__ == '__main__':
 
     from vector_store import warm_start_vector_store
-    from jobs.piracy_jobs import handle_parse_request, handle_geo_estimate_request
+    from jobs.piracy_jobs import handle_parse_request, handle_geo_estimate_request, handle_threat_classify_request
     from jobs.rag_jobs import process_rag_query, handle_indexing_request
 
     # Dictionaries of routing keys : handlers
@@ -72,6 +72,7 @@ if __name__ == '__main__':
         "rag.index": handle_indexing_request,
         "rag.parse": lambda msg: handle_parse_request(msg, LLM, PUBLISHER),
         "rag.geo_estimate": lambda msg: handle_geo_estimate_request(msg, LLM, PUBLISHER),
+        "rag.threat_classify": lambda msg: handle_threat_classify_request(msg, LLM, PUBLISHER),
 
     }
 
