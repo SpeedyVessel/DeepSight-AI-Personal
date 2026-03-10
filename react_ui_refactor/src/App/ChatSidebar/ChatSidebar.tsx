@@ -29,7 +29,7 @@ function ChatTitle(chatIndex: number, chats: Chat[], onBackRequested: () => void
     if(!chat) return "Chat";
 
     return (
-        <Box sx={{display: "grid", gridTemplateColumns: 'max-content 1fr max-content', flex: '0 0 auto', padding: 1, paddingBottom: 0, alignItems: 'center'}}>
+        <Box sx={{display: "grid", gridTemplateColumns: 'max-content 1fr max-content', flex: '0 0 auto', padding: 1, paddingBottom: 0, alignItems: 'center', cursor: 'default'}}>
             <Box sx={{display: "flex", flexDirection: 'row', alignItems: 'center', justifyItems: 'left'}}>
                 <IconButton onClick={onBackRequested}>
                     <ArrowBack/>
