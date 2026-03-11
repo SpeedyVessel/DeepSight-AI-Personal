@@ -100,34 +100,26 @@ CREATE TABLE IF NOT EXISTS wave_readings (
 
 -- piracy data source URLs and hashes will saved in SOURCES and SOURCE_HASHES tables
 -- this table just stores specifics about each piracy incident
--- should we store metadata here or in the SOURCES table?
--- do we want to include the vulnerability score here or in a separate table?
---      i.e. do we want the AI to determine a vulnerability score while parsing and save it here or have it
---           determine the score after parsing and store it in a separate table?
 CREATE TABLE IF NOT EXISTS piracy_incidents (
-    incident_id SERIAL PRIMARY KEY,
+    incident_id SERIAL PRIMARY KEY, --
     hash_id INT NOT NULL REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
     source_id INT NOT NULL REFERENCES sources(source_id) ON DELETE CASCADE,
     location_id INT NOT NULL REFERENCES locations(location_id) ON DELETE CASCADE,
-    incident_date TIMESTAMPTZ NOT NULL,
-    report_date TIMESTAMPTZ NOT NULL,
+    incident_date TIMESTAMPTZ NOT NULL, -- date of incident
+    report_date TIMESTAMPTZ, -- date incident was reported
     latitude DECIMAL(7, 4) CHECK (latitude BETWEEN -90 AND 90),
     longitude DECIMAL(7,4) CHECK (longitude BETWEEN -180 AND 180),
-    nav_area TEXT, -- lat/long might be null, so included nav_area as a precaution
-    attack_type TEXT,
-    vessel_type TEXT,
-    vessel_name TEXT,
-    threat_level TEXT,
-    violence_level TEXT,
+    attack_type TEXT, -- ex. boarding, hijacking, suspicious approach
+    vessel_type TEXT, -- ex. cargo, tanker, yacht
+    vessel_name TEXT, -- target vessel name
+    threat_level TEXT DEFAULT "None", -- determined by LLM
+    violence_level TEXT DEFAULT "None", -- determined by LLM
     deaths INT DEFAULT 0,
     injuries INT DEFAULT 0,
-    description TEXT,
-    parser_confidence float 0.0,
-    parsed_at TIMESTAMPTZ
+    description TEXT NOT NULL, -- description of incident
+    parser_confidence float DEFAULT 0.0, -- determined by LLM
+    parsed_at TIMESTAMPTZ NOT NULL
 );
-
--- Need to add new piracy_reports table for raw piracy data
---      We're not saving raw data anymore, so we don't need this.
 
 CREATE TABLE IF NOT EXISTS llm_responses(
     id SERIAL PRIMARY KEY,
@@ -139,7 +131,7 @@ CREATE TABLE IF NOT EXISTS llm_responses(
 );
 
 CREATE TABLE IF NOT EXISTS request_tracker (
-    request_id UUID PRIMARY KEY,                        -- unique ID for each user request, shared across all handlers
+    request_id UUID PRIMARY KEY, -- unique ID for each user request, shared across all handlers
     grid VARCHAR(50) REFERENCES locations(grid) ON DELETE CASCADE,                               
     prompt TEXT,
     weather_done BOOLEAN DEFAULT FALSE,

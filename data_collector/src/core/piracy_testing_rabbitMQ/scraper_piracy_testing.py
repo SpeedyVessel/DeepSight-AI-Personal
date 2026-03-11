@@ -5,6 +5,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from playwright.sync_api import sync_playwright, Playwright
 from ..base_scraper import BaseScraper
+from ..mappings.convert_nga_to_schema import convert_nga_to_schema
 
 class Scraper_piracy(BaseScraper):
     def __init__(self, publisher):
@@ -75,30 +76,28 @@ class Scraper_piracy(BaseScraper):
 
         return gdb_features
 
-    def parse_content(self, data: dict) -> str:
+    def parse_content(self, data: dict) -> None: # CHAT: This method is only called for it's hashing/publishing features, so no return type needed
         """Processes scraped piracy data: hashes, checks for changes, publishes.
-
-        TODO: Scraper team — add any pre-processing of raw scraped data here.
         The raw_text field is what Mistral will later parse into structured fields.
         Keep raw_text intact, adding metadata as needed.
         """
 
         # Hash the raw content for change detection (same as weather/wave)
-        json_data = json.dumps(data)
+        json_data = json.dumps(data, sort_keys=True)  # CHAT: Always sorts keys so the same data doesn't return a different hash depending on key order
         self.hash_scraped_data(json_data)
-
         self.publish_updated_hash()
-
         self.save_hash_data()
 
         if self.is_new_hash():
-            data['grid'] = self.grid
-            data['url'] = self.url
-            data['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+            normalized = convert_nga_to_schema(data)
 
+            normalized['grid'] = self.grid
+            normalized['url'] = self.url
+            normalized['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
 
             # Publish raw piracy data to data_processor
-            self.publish_site_data(data)
-            self.save_scraped_data(data, "piracy_report")
+            self.publish_site_data(normalized)
+            self.save_scraped_data(normalized, "piracy_report")
 
-        return json_data
+            return normalized
+        return

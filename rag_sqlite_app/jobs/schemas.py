@@ -20,7 +20,7 @@ class ParsedIncident(BaseModel):
     # Location
     location: IncidentLocation
     # Details
-    attack_type: Literal["boarding", "attempted_boarding", "hijacking", "suspicious_approach", "armed_robbery", "firing", "unknown"]
+    attack_type: Literal["Pirate Assault", "Other / Unknown", "Attempted Boarding / Suspicious Approach", "Hijacking / Kidnapping", "Other / Unknown", "Other / Unknown", "Hijacking / Kidnapping", "Attempted Boarding", "Mothership Activity", "Other / Unknown"]
     vessel_name: Optional[str] = None
     vessel_type: Optional[str] = None
     # Threat assessment

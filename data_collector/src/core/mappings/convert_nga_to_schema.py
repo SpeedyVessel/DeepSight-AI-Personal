@@ -21,7 +21,10 @@ class HostilityType(Enum):
 
     @classmethod
     def get_name(cls, id: int) -> str:
-        return cls(id).name
+        try:
+            return cls(id).name
+        except ValueError:
+            return "Unknown"
     
 class VesselType(Enum):
     Cargo = (1, "cargo")
@@ -44,7 +47,10 @@ class VesselType(Enum):
 
     @classmethod
     def get_name(cls, id: int) -> str:
-        return cls(id).name
+        try:
+            return cls(id).name
+        except ValueError:
+            return "Unknown"
 
 
 def convert_nga_to_schema(nga_dict: dict):
@@ -53,8 +59,8 @@ def convert_nga_to_schema(nga_dict: dict):
 
     normalized_dict["incident_date"] = nga_dict["properties"]["dateofocc"]
     normalized_dict["report_date"] = nga_dict["properties"]["entrydate"]
+    normalized_dict["longitude"] = nga_dict["geometry"]["coordinates"][0]
     normalized_dict["latitude"] = nga_dict["geometry"]["coordinates"][1]
-    normalized_dict["longitude"] = nga_dict["geometry"]["coordinates"][2]
     normalized_dict["nav_area"] = nga_dict["properties"]["navregion"]
     normalized_dict["attack_type"] = HostilityType.get_name(nga_dict["properties"]["hostilitytype_l"])
     normalized_dict["vessel_type"] = VesselType.get_name(nga_dict["properties"]["victim_l"])
