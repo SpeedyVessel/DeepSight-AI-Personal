@@ -1,5 +1,5 @@
 import { UnsubscribeFunction } from "../Helpers";
-import { FeatureClickedEvent, LineAddedEvent, LineRemovedEvent, MarkerAddedEvent, MarkerRemovedEvent, ZoneClickedEvent } from "../Map";
+import { FeatureClickedEvent, MarkerAddedEvent, MarkerRemovedEvent, ZoneClickedEvent } from "../Map";
 
 export enum AppSidebar {
     Navigation,
@@ -17,14 +17,16 @@ export interface AppSidebarVisibilityChangedEvent extends AppEventBase<'appSideb
 }
 
 // App event map, update as needed. Note that any event type needs to have a 'type' field for the EventBus to work properly
-type AppEventsMap = {
+export type AppEventsMap = {
     'appSidebarVisibilityChanged': AppSidebarVisibilityChangedEvent;
     'markerAdded': MarkerAddedEvent;
     'markerRemoved': MarkerRemovedEvent;
-    'lineAdded': LineAddedEvent;
-    'lineRemoved': LineRemovedEvent;
     'zoneClicked': ZoneClickedEvent;
     'featureClicked': FeatureClickedEvent;
+    'newChatMessage': NewChatMessageEvent;
+    'newChat': NewChatEvent;
+    'chatFailed': ChatFailedEvent;
+    'chatRemoved': ChatRemovedEvent;
 };
 
 export type AppEvents = {
@@ -36,12 +38,22 @@ export type CommandResult = boolean;
 
 // Base interface for app sidebar commands (all app sidebars should implement these)
 export interface AppSidebarCommandsBase {
-    open(): CommandResult;
-    close(): CommandResult;
+    openSidebar(): CommandResult;
+    closeSidebar(): CommandResult;
 }
 
-export interface NavigationSidebarCommands extends AppSidebarCommandsBase {}
-export interface ChatSidebarCommands extends AppSidebarCommandsBase {}
+export interface NavigationCommands extends AppSidebarCommandsBase {}
+export interface ChatCommands extends AppSidebarCommandsBase {
+    newChat(marker: MarkerData): CommandResult;
+    newChatMessage(chatId: string, message: string, source: ChatMessageSource): CommandResult;
+    getChat(chatId: string): Readonly<Chat> | null;
+    getChatMessages(chatId: string): ReadonlyArray<ChatMessage> | null;
+    getChats(): ReadonlyArray<Chat>;
+    getChatsForMarker(marker: MarkerData): ReadonlyArray<Chat> | null;
+    focusChatInSidebar(chatId: string): CommandResult;
+    unfocusChatInSidebar(): CommandResult;
+    removeChat(chatId: string): CommandResult;
+}
 
 export type CommandHandler<T> = T & { register(implementation: T): UnsubscribeFunction }; // maybe change each function in T to return CommandResult so T's methods can just return void?
 
@@ -62,11 +74,6 @@ export interface ZoneData {
     owner?: string;
 }
 
-export interface LineData {
-    id: string;
-    markerIds: readonly string[];
-}
-
 export interface MapDataContextType {
     readonly markers: ReadonlyMap<string, MarkerData>;
     addMarker: (lat: number, lon: number, mgrsText?: string) => CommandResult;
@@ -77,16 +84,62 @@ export interface MapDataContextType {
     readonly zones: ReadonlyMap<string, ZoneData>;
     getZone: (id: string) => Readonly<ZoneData> | undefined;
     getAllZones: () => readonly Readonly<ZoneData>[];
-    readonly lines: ReadonlyMap<string, LineData>;
-    connectMarkers: (markerIds: readonly string[]) => CommandResult;
-    clearLines: () => CommandResult;
-    getLine: (id: string) => Readonly<LineData> | undefined;
-    getAllLines: () => readonly Readonly<LineData>[];
+}
+
+export enum ChatMessageSource {
+    System,
+    User
+}
+
+export enum ChatFailure {
+    ConnectionError,
+    MissingMarker,
+    UnknownChatId
+    // add more as needed
+}
+
+export enum ChatFailureComponent {
+    Chat,
+    ChatMessage
+}
+
+export interface ChatMessage {
+    readonly id: string;
+    readonly chatId: string;
+    readonly date: number;
+    readonly data: string;
+    readonly source: ChatMessageSource;
+}
+
+export interface Chat {
+    readonly id: string;
+    readonly marker: MarkerData;
+    readonly startDate: number;
+    lastDate: number;
+    messages: ChatMessage[]; // potential optimization: use a treemap keyed by date
+}
+
+export interface NewChatMessageEvent extends AppEventBase<"newChatMessage"> {
+    readonly message: ChatMessage;
+}
+
+export interface ChatFailedEvent extends AppEventBase<"chatFailed"> {
+    readonly errorMsg: string;
+    readonly failure: ChatFailure;
+    readonly source: ChatFailureComponent;
+}
+
+export interface NewChatEvent extends AppEventBase<"newChat"> {
+    readonly chat: Chat;
+}
+
+export interface ChatRemovedEvent extends AppEventBase<"chatRemoved"> {
+    readonly chat: Chat;
 }
 
 export interface IAppContext {
-    readonly NavigationSidebar: CommandHandler<NavigationSidebarCommands>;
-    readonly ChatSidebar: CommandHandler<ChatSidebarCommands>;
+    readonly NavigationSidebar: CommandHandler<NavigationCommands>;
+    readonly ChatSidebar: CommandHandler<ChatCommands>;
     readonly MapData: CommandHandler<MapDataContextType>;
 
     // Add an event listener for the specified event type. Returns an unsubscribe function to remove the listener (use with useEffect or similar hook).

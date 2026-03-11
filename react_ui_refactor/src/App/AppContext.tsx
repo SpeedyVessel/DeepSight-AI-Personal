@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
-import { IAppContext, ChatSidebarCommands, NavigationSidebarCommands, AppEvents, MapDataContextType, MarkerData, ZoneData, LineData } from "./types";
+import { IAppContext, ChatCommands, NavigationCommands, AppEvents, MapDataContextType, MarkerData, ZoneData, ChatMessageSource } from "./types";
 import { EventBus } from "../Helpers";
 
 const AppContext = createContext<IAppContext | null>(null);
@@ -17,15 +17,15 @@ export const useAppContext = () => {
 
 // Provider for AppContext, should wrap the entire app. Manages the implementations of app-level commands and provides the event bus.
 export function AppContextProvider({ children }: { children: React.ReactNode }) {
-    const navSidebarImplRef = useRef<NavigationSidebarCommands | null>(null);
-    const chatSidebarImplRef = useRef<ChatSidebarCommands | null>(null);
+    const navSidebarImplRef = useRef<NavigationCommands | null>(null);
+    const chatSidebarImplRef = useRef<ChatCommands | null>(null);
     const mapDataImplRef = useRef<MapDataContextType | null>(null);
 
     const contextImpl = useMemo<IAppContext>(() => ({
         NavigationSidebar: {
-            open: () => navSidebarImplRef.current?.open() ?? false,
-            close: () => navSidebarImplRef.current?.close() ?? false,
-            register: (impl: NavigationSidebarCommands) => {
+            openSidebar: () => navSidebarImplRef.current?.openSidebar() ?? false,
+            closeSidebar: () => navSidebarImplRef.current?.closeSidebar() ?? false,
+            register: (impl: NavigationCommands) => {
                 navSidebarImplRef.current = impl;
                 return () => {
                     if (navSidebarImplRef.current === impl) {
@@ -35,9 +35,18 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
             }
         },
         ChatSidebar: {
-            open: () => chatSidebarImplRef.current?.open() ?? false,
-            close: () => chatSidebarImplRef.current?.close() ?? false,
-            register: (impl: ChatSidebarCommands) => {
+            openSidebar: () => chatSidebarImplRef.current?.openSidebar() ?? false,
+            closeSidebar: () => chatSidebarImplRef.current?.closeSidebar() ?? false,
+            getChat: (id: string) => chatSidebarImplRef.current?.getChat(id) ?? null,
+            getChatMessages: (chatId: string) => chatSidebarImplRef.current?.getChatMessages(chatId) ?? null,
+            getChats: () => chatSidebarImplRef.current?.getChats() ?? [],
+            getChatsForMarker: (marker: MarkerData) => chatSidebarImplRef.current?.getChatsForMarker(marker) ?? null,
+            newChat: (marker: MarkerData) => chatSidebarImplRef.current?.newChat(marker) ?? false,
+            newChatMessage: (chatId: string, message: string, source: ChatMessageSource) => chatSidebarImplRef.current?.newChatMessage(chatId, message, source) ?? false,
+            focusChatInSidebar: (chatId) => chatSidebarImplRef.current?.focusChatInSidebar(chatId) ?? false,
+            removeChat: (chatId) => chatSidebarImplRef.current?.removeChat(chatId) ?? false,
+            unfocusChatInSidebar: () => chatSidebarImplRef.current?.unfocusChatInSidebar() ?? false,
+            register: (impl: ChatCommands) => {
                 chatSidebarImplRef.current = impl;
                 return () => {
                     if (chatSidebarImplRef.current === impl) {
@@ -73,21 +82,6 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
             },
             getAllZones: () => {
                 return mapDataImplRef.current?.getAllZones() ?? ([] as readonly Readonly<ZoneData>[]);
-            },
-            get lines() {
-                return mapDataImplRef.current?.lines ?? new Map<string, LineData>();
-            },
-            connectMarkers: (markerIds: readonly string[]) => {
-                return mapDataImplRef.current?.connectMarkers(markerIds) ?? false;
-            },
-            clearLines: () => {
-                return mapDataImplRef.current?.clearLines() ?? false;
-            },
-            getLine: (id: string) => {
-                return mapDataImplRef.current?.getLine(id);
-            },
-            getAllLines: () => {
-                return mapDataImplRef.current?.getAllLines() ?? ([] as readonly Readonly<LineData>[]);
             },
             register: (impl: MapDataContextType) => {
                 mapDataImplRef.current = impl;
