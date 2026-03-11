@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
-import { IAppContext, ChatSidebarCommands, NavigationSidebarCommands, AppEvents, MapDataContextType, MarkerData, ZoneData } from "./types";
+import { IAppContext, ChatSidebarCommands, NavigationSidebarCommands, AppEvents, MapDataContextType, MarkerData, ZoneData, LineData } from "./types";
 import { EventBus } from "../Helpers";
 
 const AppContext = createContext<IAppContext | null>(null);
@@ -73,6 +73,21 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
             },
             getAllZones: () => {
                 return mapDataImplRef.current?.getAllZones() ?? ([] as readonly Readonly<ZoneData>[]);
+            },
+            get lines() {
+                return mapDataImplRef.current?.lines ?? new Map<string, LineData>();
+            },
+            connectMarkers: (markerIds: readonly string[]) => {
+                return mapDataImplRef.current?.connectMarkers(markerIds) ?? false;
+            },
+            clearLines: () => {
+                return mapDataImplRef.current?.clearLines() ?? false;
+            },
+            getLine: (id: string) => {
+                return mapDataImplRef.current?.getLine(id);
+            },
+            getAllLines: () => {
+                return mapDataImplRef.current?.getAllLines() ?? ([] as readonly Readonly<LineData>[]);
             },
             register: (impl: MapDataContextType) => {
                 mapDataImplRef.current = impl;
