@@ -314,20 +314,15 @@ class DB_Access:
     def insert_piracy_data(self, source_id, location_id, hash_id, parsed_data):
         """
                 Insert piracy incident data parsed by AI from raw text.
-                Most likely needs some changes before it will work correctly.
-                Right now, the argument "parsed_data" is just a filler for whatever the AI parses.
                 """
         with self.db_connection_lock:
             conn = self.get_db_connection()
             cur = conn.cursor()
             try:
-
-                # TODO: compare this with schemas.py to check everything is there
                 incident_date = self.get_value_safely("incident_date", parsed_data)
                 report_date = self.get_value_safely("report_date", parsed_data)
                 latitude = self.get_value_safely("latitude", parsed_data)
                 longitude = self.get_value_safely("longitude", parsed_data)
-                nav_area = self.get_value_safely("nav_area", parsed_data)
                 attack_type = self.get_value_safely("attack_type", parsed_data)
                 vessel_type = self.get_value_safely("vessel_type", parsed_data)
                 vessel_name = self.get_value_safely("vessel_name", parsed_data)
@@ -342,16 +337,16 @@ class DB_Access:
                 cur.execute("""
                     INSERT INTO piracy_incidents (
                         source_id, hash_id, location_id,
-                        incident_date, report_date, latitude, longitude, nav_area,
+                        incident_date, report_date, latitude, longitude,
                         attack_type, vessel_type, vessel_name,
                         threat_level, violence_level,
                         deaths, injuries, description,
                         parser_confidence, parsed_at
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT DO NOTHING;
                 """, (
                     source_id, hash_id, location_id,
-                    incident_date, report_date, latitude, longitude, nav_area,
+                    incident_date, report_date, latitude, longitude,
                     attack_type, vessel_type, vessel_name,
                     threat_level, violence_level,
                     deaths, injuries, description,
