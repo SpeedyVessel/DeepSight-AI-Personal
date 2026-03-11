@@ -1,5 +1,5 @@
 import { UnsubscribeFunction } from "../Helpers";
-import { FeatureClickedEvent, MarkerAddedEvent, MarkerRemovedEvent, ZoneClickedEvent } from "../Map";
+import { FeatureClickedEvent, LineAddedEvent, LineRemovedEvent, MarkerAddedEvent, MarkerRemovedEvent, ZoneClickedEvent } from "../Map";
 
 export enum AppSidebar {
     Navigation,
@@ -21,6 +21,8 @@ export type AppEventsMap = {
     'appSidebarVisibilityChanged': AppSidebarVisibilityChangedEvent;
     'markerAdded': MarkerAddedEvent;
     'markerRemoved': MarkerRemovedEvent;
+    'lineAdded': LineAddedEvent;
+    'lineRemoved': LineRemovedEvent;
     'zoneClicked': ZoneClickedEvent;
     'featureClicked': FeatureClickedEvent;
     'newChatMessage': NewChatMessageEvent;
@@ -74,6 +76,11 @@ export interface ZoneData {
     owner?: string;
 }
 
+export interface LineData {
+    id: string;
+    markerIds: readonly string[];
+}
+
 export interface MapDataContextType {
     readonly markers: ReadonlyMap<string, MarkerData>;
     addMarker: (lat: number, lon: number, mgrsText?: string) => CommandResult;
@@ -84,6 +91,11 @@ export interface MapDataContextType {
     readonly zones: ReadonlyMap<string, ZoneData>;
     getZone: (id: string) => Readonly<ZoneData> | undefined;
     getAllZones: () => readonly Readonly<ZoneData>[];
+    readonly lines: ReadonlyMap<string, LineData>;
+    connectMarkers: (markerIds: readonly string[]) => CommandResult;
+    clearLines: () => CommandResult;
+    getLine: (id: string) => Readonly<LineData> | undefined;
+    getAllLines: () => readonly Readonly<LineData>[];
 }
 
 export enum ChatMessageSource {

@@ -7,6 +7,7 @@ import { Check } from "@mui/icons-material";
 import { NavigationSidebar } from "./NavigationSidebar";
 import { ChatSidebar } from "./ChatSidebar";
 import { AppContextProvider, useAppContext } from "./AppContext";
+import { MapView } from "../Map";
 
 const theme = createTheme({
   // use system color scheme
@@ -33,8 +34,10 @@ export default function App() {
       <AppContextProvider>
         <CssBaseline />
         {/* Main app container*/}
-        <Box sx={{width: '100vw', height: '100vh'}}>
-          {/* Map would go here at zIndex = 0, width/height = viewport width/height*/}
+        <Box sx={{width: '100vw', height: '100vh', position: 'relative'}}>
+          <Box sx={{position: 'absolute', inset: 0, zIndex: 0}}>
+            <MapView />
+          </Box>
           <Overlay />
           <NavigationSidebar />
           <ChatSidebar />
