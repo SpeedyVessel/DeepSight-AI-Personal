@@ -14,7 +14,7 @@ class Scraper_piracy(BaseScraper):
     # opens Chromium browser to home url specified by the calling function
     # might change to a different browser later if it works better than Chromium
     def start_browser(self, p, home_url):
-        browser = p.chromium.launch(headless=False)
+        browser = p.chromium.launch()
         context = browser.new_context(accept_downloads=True)
         page = context.new_page()
         page.goto(home_url)
