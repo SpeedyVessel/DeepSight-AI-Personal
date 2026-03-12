@@ -78,13 +78,18 @@ class BaseScraper(ABC):
         if site_data is not None:
             items = site_data if isinstance(site_data, list) else [site_data]
 
+            self.on_batch_hash(items)
             for incident in items:
                 self.parse_content(incident)
             self.logger.info(f"Scraping completed.")
         else:
             self.logger.error(f"Failed to scrape {self.url} after {self.max_retries} attempts")
 
-    # Hashing helper functions
+    #hashes entire dataset as one blob needs logic in individual scraper (runs once)
+    def on_batch_hash(self, items):
+        pass
+
+# Hashing helper functions
     
     def hash_scraped_data(self, data: str):
         '''Hashes a string value and stores it in new_hashes'''

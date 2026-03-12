@@ -56,6 +56,13 @@ class Scraper_piracy(BaseScraper):
 
         return features
 
+    #hashes entire block of data
+    def on_batch_hash(self, items):
+        full_json = json.dumps(items, sort_keys=True)
+        self.hash_scraped_data(full_json)
+        self.publish_updated_hash()
+        self.save_hash_data()
+
     def scrape_website(self) -> list[dict[str, Any]]:
         with sync_playwright() as p:
             browser, context, page = self.start_browser(p, "https://msi.nga.mil/Piracy")
@@ -81,12 +88,6 @@ class Scraper_piracy(BaseScraper):
         The raw_text field is what Mistral will later parse into structured fields.
         Keep raw_text intact, adding metadata as needed.
         """
-
-        # Hash the raw content for change detection (same as weather/wave)
-        json_data = json.dumps(data, sort_keys=True)  # CHAT: Always sorts keys so the same data doesn't return a different hash depending on key order
-        self.hash_scraped_data(json_data)
-        self.publish_updated_hash()
-        self.save_hash_data()
 
         if self.is_new_hash():
             normalized = convert_nga_to_schema(data)
