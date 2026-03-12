@@ -10,6 +10,7 @@ from ..mappings.convert_nga_to_schema import convert_nga_to_schema
 class Scraper_piracy(BaseScraper):
     def __init__(self, publisher):
         super().__init__("https://msi.nga.mil/Piracy", publisher)
+        self.grid = "GLOBAL_PIRACY"
 
     # opens Chromium browser to home url specified by the calling function
     # might change to a different browser later if it works better than Chromium

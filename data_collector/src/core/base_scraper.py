@@ -13,8 +13,8 @@ class BaseScraper(ABC):
         self.max_retries = max_retries 
         self.new_hash = None
         self.stored_hash = None
-        self.lat = "45.000"
-        self.lng = "-125.000"
+        self.lat = None
+        self.lng = None
         self.grid = None
         self.request_queue = queue.Queue()
         self.response_key = f"scraper.hash.{id(self)}"
@@ -54,9 +54,8 @@ class BaseScraper(ABC):
 
         site_data = None
         if self.grid is None:
-            grid = self.latlng_to_mgrs(self.lat, self.lng, 4)
-            self.logger.info(f'Grid was {self.get_grid()} setting grid to {grid}')
-            self.set_grid(grid)
+            self.logger.info('No grid set, skipping scrape')
+            return
         
         self.publish_hash_request()
 
@@ -227,7 +226,8 @@ class BaseScraper(ABC):
                     # Connection dead, reconnect
                     self.logger.info("Reconnecting publisher before scheduled scrape")
                     self.publisher.connect()
-                self.scrape(None)
+                if self.grid is not None:
+                    self.scrape(None)
                 last_scheduled = time.time()
     
     def latlng_to_mgrs(self, latitude: float, longitude: float, precision: int = 4) -> str:
