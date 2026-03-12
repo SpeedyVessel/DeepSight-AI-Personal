@@ -180,7 +180,7 @@ def handle_piracy_parsed(message_data):
     grid = message_data.get('grid') #this should just come back as (GLOBAL_PIRACY)
     parsed_data = message_data.get('parsed_data', {})
     source_id = parsed_data.get('source_id')
-    location = parsed_data.get('location_id')
+    location = parsed_data.get('location',{})
     lat = location.get('latitude')
     long = location.get('longitude')
 
@@ -195,6 +195,7 @@ def handle_piracy_parsed(message_data):
 
     if incident_grid is None:
         logger.warning(f"No coordinates for piracy incident in grid {grid}, skipping DB insert")
+        return
 
     #location_id is the actual location of the piracy occurence
     location_id = db_access.get_location_id(incident_grid)
@@ -213,7 +214,7 @@ def handle_piracy_parsed(message_data):
     db_access.insert_piracy_data(source_id, location_id, hash_id, parsed_data)
     logger.info(f" [x] Piracy incident stored for {incident_grid}")
 
-    rag_data = build_piracy_rag_dataset(grid)
+    rag_data = build_piracy_rag_dataset(location_id)
     if rag_data:
         publisher.publish('rag.index', rag_data)
     logger.info(f" [x] Piracy data for {grid} sent to RAG for indexing")
