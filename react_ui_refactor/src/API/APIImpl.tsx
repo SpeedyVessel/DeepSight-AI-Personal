@@ -48,7 +48,7 @@ export default function Initialize() {
         global.Endpoint ??= new MockEndpoint();
     }
     else if(__MODE__ === 'production') {
-        const API_BASE = ''; // todo this should be set accordingly
+        const API_BASE = '/api';
         class Endpoint implements IEndpoint {
             public async analyze({grid, query}: AnalyzeOptions, init: any = {}): Promise<PollResponse> {
                 try {

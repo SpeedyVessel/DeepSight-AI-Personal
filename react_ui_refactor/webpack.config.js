@@ -6,7 +6,16 @@ const webpack = require("webpack");
 
 module.exports = (env, argv) => {
   const isDev = argv.mode === "development";
-
+  const serverAdditionalOptions = isDev ? {} : {
+    proxy: [
+      {
+        context: ["/api"],
+        target: "http://api_server:8000",
+        pathRewrite: { "^/api": "" }
+      }
+    ],
+    host: "0.0.0.0"
+  }
   return {
     entry: path.resolve(__dirname, "src", "index.tsx"),
     output: {
@@ -52,7 +61,12 @@ module.exports = (env, argv) => {
       },
       hot: true,
       historyApiFallback: true,
-      port: 3000
+      port: 5173,
+      ...serverAdditionalOptions
+    },
+    performance: {
+      maxEntrypointSize: 1024000,
+      maxAssetSize: 1024000,
     }
   };
 };
