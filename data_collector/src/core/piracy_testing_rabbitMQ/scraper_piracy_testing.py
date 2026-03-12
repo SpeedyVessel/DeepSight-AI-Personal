@@ -93,12 +93,26 @@ class Scraper_piracy(BaseScraper):
         if self.is_new_hash():
             normalized = convert_nga_to_schema(data)
 
-            normalized['grid'] = self.grid
-            normalized['url'] = self.url
-            normalized['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+            raw_text = (f"Incident Date: {normalized.get('incident_date', 'Unknown')}\n"
+                      f"Report Date: {normalized.get('report_date', 'Unknown')}\n"
+                      f"Location: Latitude {normalized.get('latitude')}, Longitude {normalized.get('longitude')}\n"
+                      f"Nav Area: {normalized.get('nav_area', 'Unknown')}\n"
+                      f"Vessel Name: {normalized.get('vessel_name', 'Unknown')}\n"
+                      f"Vessel Type: {normalized.get('vessel_type', 'Unknown')}\n"
+                      f"Attack Type: {normalized.get('attack_type', 'Unknown')}\n"
+                      f"Deaths: {normalized.get('deaths', 0)}\n"
+                      f"Description: {normalized.get('description', '')}")
+
+            message = {
+                'raw_text': raw_text,
+                'grid': self.grid,
+                'url': self.url,
+                'source_name': 'NGA',
+                'timestamp': datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+            }
 
             # Publish raw piracy data to data_processor
-            self.publish_site_data(normalized)
+            self.publish_site_data(message)
             self.save_scraped_data(normalized, "piracy_report")
 
             return normalized

@@ -160,6 +160,18 @@ def handle_wave_data(message_data):
         db_access.update_pending_request(request_id, False, True)
         check_pending_requests(request_id)
 
+def handle_piracy_data(message_data):
+    url = message_data.get('url')
+
+    source_id = db_access.get_source_id(url)
+    if source_id is None:
+        source_id = db_access.insert_data_source(url)
+
+    message_data['source_id'] = source_id
+    publisher.publish("rag.parse", message_data, priority=1)
+    logger.info(f"Piracy data forwarded to rag.parse with source_id: {source_id}")
+
+
 def handle_piracy_parsed(message_data):
     """Handle structured piracy data back from RAG consumer after Mistral parsing"""
     logger.info(f" [x] Receiving parsed piracy data from RAG")
@@ -174,7 +186,8 @@ def handle_piracy_parsed(message_data):
 
     # Send structured piracy data to RAG for vectorization/indexing into Milvus
     rag_data = build_rag_dataset(grid)
-    publisher.publish('rag.index', rag_data)
+    if rag_data:
+        publisher.publish('rag.index', rag_data)
     logger.info(f" [x] Piracy data for {grid} sent to RAG for indexing")
 
 def handle_store_hash(message_data):
@@ -199,6 +212,7 @@ def handle_store_hash(message_data):
 
     except Exception as e:
             logger.error(f"Failed to store hash: {e}")
+            return
 
 
     hash_id = db_access.insert_or_updated_hash(source_id, location_id, new_hash)
@@ -300,7 +314,7 @@ def check_pending_requests(request_id):
     grid, prompt, weather_done, wave_done = db_access.get_pending_request(request_id)
 
     if wave_done and weather_done:
-        
+
         handle_existing_location(grid, prompt, request_id)
         db_access.delete_pending_request(request_id)
           
@@ -422,6 +436,7 @@ def main():
         "newdata.weather": handle_weather_data,
         "newdata.wave": handle_wave_data,
         "piracy.parsed": handle_piracy_parsed,
+        "newdata.piracy": handle_piracy_data,
         "hash.store": handle_store_hash,
         "hash.request": handle_get_hash
     }
@@ -434,6 +449,7 @@ def main():
         "weather_data": "newdata.weather",
         "wave_data": "newdata.wave",
         "piracy_parsed": "piracy.parsed",
+        "piracy_data": "newdata.piracy",
         "new_hashes": "hash.store",
         "hash_request": "hash.request"
     }

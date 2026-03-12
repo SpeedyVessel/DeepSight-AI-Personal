@@ -88,7 +88,7 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
     # Extract message data
     grid = message.get('grid')
     raw_text = message.get('raw_text', '')
-    request_id = message.get('request_id') # TODO: Decide if source_id is replacing this or something else.
+    #killed request ID, parsing isn't tied to a request.
     url = message.get('url', 'unknown')
     source_name = message.get('source_name', 'unknown')
     source_id = message.get('source_id')

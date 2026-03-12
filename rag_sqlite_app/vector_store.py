@@ -174,6 +174,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
         collection = Collection(collection_name)
         collection.load()
 
+        '''
         #TODO Can we improve this in the optimization step?
         # Upsert logic — delete existing records for each (grid, type) pair before reinserting
         # This prevents weather data from overwriting piracy data and vice versa.
@@ -185,6 +186,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
                 id_strs = ",".join([str(_id) for _id in ids_to_delete])
                 collection.delete(f"pk in [{id_strs}]")
                 logging.info(f"Upsert: Deleted {len(ids_to_delete)} old {t} records for grid: {g}.")
+        '''
     else:
         logging.info(f"Milvus Setup: Collection '{collection_name}' does not exist yet. It will be created during insertion.")
 
