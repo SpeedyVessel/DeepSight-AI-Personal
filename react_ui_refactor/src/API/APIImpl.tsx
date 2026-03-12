@@ -7,7 +7,7 @@ export default function Initialize() {
     initialized = true;
 
     // Use mock components in development mode
-    if(__MODE__ === "development") {
+    if(!__CONTAINER__) {
         const ERROR_CHANCE = 0.10;
         class MockEndpoint implements IEndpoint {
             public analyze(options: AnalyzeOptions, init?: any): Promise<PollResponse> {
@@ -47,8 +47,8 @@ export default function Initialize() {
 
         global.Endpoint ??= new MockEndpoint();
     }
-    else if(__MODE__ === 'production') {
-        const API_BASE = ''; // todo this should be set accordingly
+    else if(__CONTAINER__) {
+        const API_BASE = '/api';
         class Endpoint implements IEndpoint {
             public async analyze({grid, query}: AnalyzeOptions, init: any = {}): Promise<PollResponse> {
                 try {
@@ -109,7 +109,7 @@ export default function Initialize() {
                         }
                     }
 
-                    throw new Error('Request timeout - no response after 60 seconds')
+                    throw new Error(`Request timeout - no response after ${maxAttempts} attempts!`)
                 } 
                 catch (error) {
                     console.error('Analyze error:', error)

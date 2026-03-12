@@ -135,7 +135,8 @@ export default function ChatSidebar() {
                     data: message,
                     date: Date.now(),
                     id: crypto.randomUUID(),
-                    source: source
+                    source: source,
+                    isError: error
                 }
 
                 // If the user sent a message, then we send it to the API and await a response, then recursively send the response as a message
@@ -145,8 +146,9 @@ export default function ChatSidebar() {
                         AppContext.ChatSidebar.newChatMessage(chatId, response.summary, ChatMessageSource.System);
                     }, reject => {
                         console.log(reject);
-                        AppContext.emit({type: 'chatFailed', source: ChatFailureComponent.ChatMessage, failure: ChatFailure.RequestError, errorMsg: reject});
-                        AppContext.ChatSidebar.newChatMessage(chatId, reject, ChatMessageSource.System, true);
+                        const stringifiedReject = reject.toString?.() ?? JSON.stringify(reject);
+                        AppContext.emit({type: 'chatFailed', source: ChatFailureComponent.ChatMessage, failure: ChatFailure.RequestError, errorMsg: stringifiedReject});
+                        AppContext.ChatSidebar.newChatMessage(chatId, stringifiedReject, ChatMessageSource.System, true);
                     }).finally(() => setLoading(false));
                 }
 

@@ -42,7 +42,7 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
             getChats: () => chatSidebarImplRef.current?.getChats() ?? [],
             getChatsForMarker: (marker: MarkerData) => chatSidebarImplRef.current?.getChatsForMarker(marker) ?? null,
             newChat: (marker: MarkerData) => chatSidebarImplRef.current?.newChat(marker) ?? false,
-            newChatMessage: (chatId: string, message: string, source: ChatMessageSource) => chatSidebarImplRef.current?.newChatMessage(chatId, message, source) ?? false,
+            newChatMessage: (chatId: string, message: string, source: ChatMessageSource, error?: boolean) => chatSidebarImplRef.current?.newChatMessage(chatId, message, source, error) ?? false,
             focusChatInSidebar: (chatId) => chatSidebarImplRef.current?.focusChatInSidebar(chatId) ?? false,
             removeChat: (chatId) => chatSidebarImplRef.current?.removeChat(chatId) ?? false,
             unfocusChatInSidebar: () => chatSidebarImplRef.current?.unfocusChatInSidebar() ?? false,
