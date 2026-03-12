@@ -112,8 +112,8 @@ CREATE TABLE IF NOT EXISTS piracy_incidents (
     attack_type TEXT, -- ex. boarding, hijacking, suspicious approach
     vessel_type TEXT, -- ex. cargo, tanker, yacht
     vessel_name TEXT, -- target vessel name
-    threat_level TEXT DEFAULT "None", -- determined by LLM
-    violence_level TEXT DEFAULT "None", -- determined by LLM
+    threat_level TEXT DEFAULT 'None', -- determined by LLM
+    violence_level TEXT DEFAULT 'None', -- determined by LLM
     deaths INT DEFAULT 0,
     injuries INT DEFAULT 0,
     description TEXT NOT NULL, -- description of incident
