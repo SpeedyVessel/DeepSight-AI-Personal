@@ -74,12 +74,14 @@ export default function OverlayInputFields() {
                         autoComplete="off" 
                         variant="filled" 
                         label="MGRS Coordinate" 
-                        error={mgrsInputHasError} />
+                        error={mgrsInputHasError}
+                        sx={{backgroundColor: 'black', borderRadius: 1}} />
             <TextField  inputRef={questionInputRef} 
                         autoComplete="off" 
                         variant="filled" 
                         label="Ask a question about this location" 
-                        error={currentQuestionHasInputError} />
+                        error={currentQuestionHasInputError}
+                        sx={{backgroundColor: 'black', borderRadius: 1}} />
             <Button variant="contained" color="primary" onClick={onGoClicked} sx={{justifySelf: 'center'}}>Go</Button>
             <FormHelperText error={mgrsInputHasError}>{mgrsInputHasError ? InvalidMRGSCoordinateErrorMessage : undefined}</FormHelperText>
             <FormHelperText error={currentQuestionHasInputError}>{currentQuestionHasInputError ? questionInputError : undefined}</FormHelperText>
