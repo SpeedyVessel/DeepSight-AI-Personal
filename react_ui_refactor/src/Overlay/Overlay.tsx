@@ -1,4 +1,4 @@
-import { Box, IconButton, SxProps } from "@mui/material";
+import { Box, Fab, IconButton, SxProps } from "@mui/material";
 import MenuIcon from '@mui/icons-material/Menu';
 import ChatIcon from "@mui/icons-material/Chat";
 import OverlayInputFields from "./OverlayInputFields";
@@ -22,15 +22,15 @@ export default function Overlay() {
     const ctx = useAppContext();
     return (
         <Box id="overlay-container" sx={OverlayContainerStyle}>
-            <IconButton id="overlay-open-nav-button" sx={{padding: '16px'}} onClick={() => ctx.NavigationSidebar.openSidebar()}>
+            <Fab color="primary" id="overlay-open-nav-button" sx={{padding: '16px'}} onClick={() => ctx.NavigationSidebar.openSidebar()}>
                 <MenuIcon />
-            </IconButton>
+            </Fab>
             <Box sx={{ justifySelf: 'stretch' }}> {/* needed as a workaround to make the grid not vertically stretch buttons */}
                 <OverlayInputFields />  
             </Box>
-            <IconButton id="overlay-open-chat-button" sx={{padding: '16px'}} onClick={() => ctx.ChatSidebar.openSidebar()}>
+            <Fab color="primary" id="overlay-open-chat-button" sx={{padding: '16px'}} onClick={() => ctx.ChatSidebar.openSidebar()}>
                 <ChatIcon />
-            </IconButton>
+            </Fab>
         </Box>
     );
 }

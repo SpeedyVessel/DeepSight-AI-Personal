@@ -29,7 +29,13 @@ export interface HeatFeature {
   lonLat: LonLat;
 }
 
-export type FeatureProperties = MarkerFeature | ZoneFeature | HeatFeature;
+export interface LineFeature {
+  id: string;
+  type: 'line';
+  markerIds: readonly string[];
+}
+
+export type FeatureProperties = MarkerFeature | ZoneFeature | HeatFeature | LineFeature;
 
 // Map event interfaces - Lightweight events (just coordinates, query store for details)
 export interface MarkerAddedEvent {
@@ -44,6 +50,17 @@ export interface MarkerRemovedEvent {
   coordinates: LatLon;
 }
 
+export interface LineAddedEvent {
+  type: 'lineAdded';
+  lineId: string;
+  markerIds: readonly string[];
+}
+
+export interface LineRemovedEvent {
+  type: 'lineRemoved';
+  lineId: string;
+}
+
 export interface ZoneClickedEvent {
   type: 'zoneClicked';
   zoneId: string;
@@ -52,12 +69,12 @@ export interface ZoneClickedEvent {
 
 export interface FeatureClickedEvent {
   type: 'featureClicked';
-  featureType: 'marker' | 'zone' | 'heat';
+  featureType: 'marker' | 'zone' | 'heat' | 'line';
   featureId: string;
   coordinates: LatLon;
 }
 
-export type MapEvent = MarkerAddedEvent | MarkerRemovedEvent | ZoneClickedEvent | FeatureClickedEvent;
+export type MapEvent = MarkerAddedEvent | MarkerRemovedEvent | LineAddedEvent | LineRemovedEvent | ZoneClickedEvent | FeatureClickedEvent;
 
 // Map info interface
 export interface OLInfo {
