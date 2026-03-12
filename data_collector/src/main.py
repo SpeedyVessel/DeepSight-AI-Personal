@@ -2,7 +2,7 @@ import time, sys, logging, signal
 from src.config import Config
 from .core.metoc import Scraper_jtwc
 from .core.meteo import Meteo_api_weather, Meteo_api_wave
-from .core.piracy_testing_rabbitMQ import Scraper_piracy
+from .core.piracy_demo import Scraper_piracy
 
 logging.basicConfig(
     level=logging.INFO,
