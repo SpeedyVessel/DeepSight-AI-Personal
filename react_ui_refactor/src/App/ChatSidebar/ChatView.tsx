@@ -1,47 +1,107 @@
-import { Box, IconButton, Paper, SxProps, TextField } from "@mui/material";
-import { Chat, ChatMessageSource } from "../types";
+import { Box, IconButton, Paper, SxProps, TextField, Typography, keyframes } from "@mui/material";
+import { Chat, ChatMessage, ChatMessageSource } from "../types";
 import { Send } from "@mui/icons-material";
-import { useState } from "react";
+import { FormEvent, KeyboardEvent, KeyboardEventHandler, useCallback, useEffect, useRef, useState } from "react";
+import { styled } from '@mui/material/styles';
 
 export interface ChatViewProps {
-    onSendMessage: (message: string) => void;
-    readonly disableInput?: boolean;
-    readonly chat: Chat;
+    onSendMessage: (message: string) => void; // callback for when the user sends a message
+    readonly disableInput?: boolean; // whether to disable user input
+    readonly showLoading?: boolean; // whether to show the shimmering loading text
+    readonly chat: Chat; // the chat that the ChatView renders.
 }
 
 const UserMessageStyle: SxProps = {
     maxWidth: '75%',
     position: 'relative',
     padding: 1,
-    marginLeft: 'auto'
+    marginLeft: 'auto',
+    lineBreak: 'anywhere'
 }
 
 const SystemMessageStyle: SxProps = {
     width: '100%',
-    position: 'relative'
+    position: 'relative',
+    lineBreak: 'anywhere'
 }
 
-export default function ChatView({onSendMessage, disableInput, chat}: ChatViewProps) {
+// Applies a red text color to error messages.
+function ResolveMessageStyle(msg: ChatMessage) {
+    let defStyle = msg.source === ChatMessageSource.System ? SystemMessageStyle : UserMessageStyle;
+    if(msg.isError) defStyle = {...defStyle, color: 'red'};
+    return defStyle;
+}
+
+/** AI-Generated shimmer text, will probably replace with something more elegant later **/
+const shimmer = keyframes`
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+`;
+
+const ShimmerText = styled(Typography)(({ theme }) => ({
+  display: 'inline-block',
+  background: `linear-gradient(90deg, #ccc 25%, #fff 50%, #ccc 75%)`,
+  backgroundSize: '200% auto',
+  color: 'transparent',
+  WebkitBackgroundClip: 'text',
+  backgroundClip: 'text',
+  animation: `${shimmer} 2s linear infinite`
+}));
+/** End AI-Generated shimmer text **/
+
+function ChatLoading() {
+    return (
+        <ShimmerText>Loading...</ShimmerText>
+    )
+}
+
+// Renders a 'Chat' object. 
+export default function ChatView({onSendMessage, disableInput, chat, showLoading}: ChatViewProps) {
     const [inputText, setInputText] = useState("");
+    const messageContainerRef = useRef<HTMLDivElement>()
+
+    // Callback for when the user sends a message. Only triggers onSendMessage when not empty.
+    const send = useCallback(() => {
+        if(inputText) { 
+            onSendMessage(inputText); 
+            setInputText(""); 
+        }
+    }, [inputText, onSendMessage]);
+
+    // Helper callback to send the message when the user hits the 'Enter' key.
+    const sendIfEnterPressed = useCallback((event: KeyboardEvent) => {
+        if(event.key === 'Enter') return send();
+    }, [send]);
+
+    // AI sugggestion - depend on chat.messages.length to scroll down to new messages, needs more testing though
+    const scrollDownOnNewMessage = useEffect(() => {
+        messageContainerRef.current?.scrollTo({top: messageContainerRef.current.scrollHeight, behavior: 'smooth'})
+    }, [chat?.messages.length])
+
     return (
         <Paper elevation={2} sx={{width: '100%', height: '100%'}}>
             <Box sx={{display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflow: 'hidden'}}>
-                <Box id="message-container" sx={{flexGrow: 1, width: '100%', display: 'flex', flexDirection: 'column', gap: 1, padding: 1, minHeight: 0, overflowY: 'auto'}}>
+                <Box ref={messageContainerRef} id="message-container" sx={{flexGrow: 1, width: '100%', display: 'flex', flexDirection: 'column', gap: 1, padding: 1, minHeight: 0, overflowY: 'auto'}}>
                     {chat?.messages.map(msg => 
                         <Paper  key={msg.id} 
-                                sx={msg.source === ChatMessageSource.System ? SystemMessageStyle : UserMessageStyle} 
+                                sx={ResolveMessageStyle(msg)} 
                                 elevation={msg.source === ChatMessageSource.System ? 2 : 12}>
                             {msg.data}
                         </Paper>
                     )}
+                    {showLoading ? (<ChatLoading/>) : undefined}
                 </Box>
                 <Box id="input-container" sx={{display: "flex", width: '100%', flexDirection: 'row', minHeight: 0}}>
                     <TextField  placeholder="Ask a question..." 
                                 variant="outlined" 
                                 sx={{flexGrow: 1}} 
                                 onChange={(event) => { setInputText(event.target.value)}} 
-                                disabled={disableInput}/>
-                    <IconButton onClick={() => inputText && onSendMessage(inputText)}><Send/></IconButton>
+                                disabled={disableInput}
+                                value={inputText}
+                                onKeyUp={sendIfEnterPressed}/>
+                    <IconButton onClick={send}>
+                        <Send/>
+                    </IconButton>
                 </Box>
             </Box>
         </Paper>

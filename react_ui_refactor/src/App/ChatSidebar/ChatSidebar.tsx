@@ -10,19 +10,27 @@ import { ArrowBack, Close, Delete } from "@mui/icons-material";
 
 let tested = false;
 
+// Helper enum for event queue
 enum PendingEventType {
     AddChat,
     RemoveChat,
     AddMessage
 }
 
+// Type of objects in the event queue
 interface PendingChatEvent {
     type: PendingEventType;
     data: object;
 }
 
+// Event queue. Basically, whenever a command that triggers an event happens, we enqueue the event to be dispatched
+// and trigger all of the registered callbacks in a side effect. This is so that callbacks registered with the AppContext
+// always run with the latest state information. For instance, if you add a callback for when a new chat is added, then
+// add a new chat through the command, you'd expect to be able to add a message to that chat, but without deferring it,
+// you'd get an error since the chat instance doesn't exist yet.
 let PendingChatEvents: PendingChatEvent[] = [];
 
+// Helper for the sidebar title with all of the buttons when in a ChatView.
 function ChatTitle(chatIndex: number, chats: Chat[], onBackRequested: () => void, onDeleteRequested: (id: string) => void, onCloseSidebarRequested: () => void) {
     if(chatIndex === -1) return "Chat";
     const chat = chats[chatIndex];
@@ -53,10 +61,12 @@ function ChatTitle(chatIndex: number, chats: Chat[], onBackRequested: () => void
     )
 }
 
+// Holds all chats and chat state.
 export default function ChatSidebar() {
-    const [chatSidebarOpen, setChatSidebarOpen] = useState(false);
-    const [chatIndex, setChatIndex] = useState(-1); 
-    const [chats, setChats] = useState<Chat[]>([]);
+    const [chatSidebarOpen, setChatSidebarOpen] = useState(false); // whether the sidebar is open
+    const [chatIndex, setChatIndex] = useState(-1); // the index of the current chat in the 'chats' state array. -1 means that we're viewing the chat list
+    const [chats, setChats] = useState<Chat[]>([]); // the list of chat objects
+    const [loading, setLoading] = useState(false); // whether or not the current ChatView should show the shimmering loading message.
     const AppContext = useAppContext();
 
     /** TESTING **/
@@ -111,7 +121,7 @@ export default function ChatSidebar() {
                 setChatIndex(0);
                 return true;
             },
-            newChatMessage: (chatId, message, source) => {
+            newChatMessage: (chatId, message, source, error) => {
                 const chat = chats.find(v => v.id === chatId);
                 if(!chat) {
                     const msg = `Failed to add message "${message}" with source ${source} and chat ID ${chatId}: Chat with ID not found!`;
@@ -128,8 +138,17 @@ export default function ChatSidebar() {
                     source: source
                 }
 
-                // todo again, once the network request shape is worked out, we would do that here and emit in the callback
-                // it's also possible that we would just forward the arguments and get the message shape back as a json
+                // If the user sent a message, then we send it to the API and await a response, then recursively send the response as a message
+                if(source === ChatMessageSource.User) {
+                    setLoading(true);
+                    Endpoint.analyze({grid: chat.marker.mgrs, query: message}).then(response => {
+                        AppContext.ChatSidebar.newChatMessage(chatId, response.summary, ChatMessageSource.System);
+                    }, reject => {
+                        console.log(reject);
+                        AppContext.emit({type: 'chatFailed', source: ChatFailureComponent.ChatMessage, failure: ChatFailure.RequestError, errorMsg: reject});
+                        AppContext.ChatSidebar.newChatMessage(chatId, reject, ChatMessageSource.System, true);
+                    }).finally(() => setLoading(false));
+                }
 
                 // @ts-ignore For some reason, the ide doesn't recognize that I already null checked 'chat'
                 chat.messages = [...chat.messages, newMessage]
@@ -169,6 +188,8 @@ export default function ChatSidebar() {
         });
     }, [AppContext, chats, chatIndex]);
 
+    // Process pending chat events; we use a queue of pending events because events should only be emitted after the changes they make
+    // propagate through react.
     useEffect(() => {
         PendingChatEvents.forEach(event => {
             switch(event.type) {
@@ -186,12 +207,15 @@ export default function ChatSidebar() {
                  title={ChatTitle(chatIndex, chats, AppContext.ChatSidebar.unfocusChatInSidebar, AppContext.ChatSidebar.removeChat, AppContext.ChatSidebar.closeSidebar)}
                  from={SidebarDirection.Right} 
                  sx={{width: '20vw', height: '100vh', maxHeight: '100vh'}}>
-            {chatIndex === -1 ? 
-                <ChatList onDeleteRequested={AppContext.ChatSidebar.removeChat} 
-                        onNavigateRequested={AppContext.ChatSidebar.focusChatInSidebar} 
-                        chats={chats} />
-                : <ChatView chat={chats[chatIndex]} 
-                            onSendMessage={(msg) => AppContext.ChatSidebar.newChatMessage(chats[chatIndex]?.id, msg, ChatMessageSource.User)}/>}
+            {!chats.length ? 
+                <Typography sx={{margin: 1}}>No chats currently, start a chat by entering a coordinate and a prompt!</Typography> : 
+                    chatIndex === -1 ? 
+                    <ChatList onDeleteRequested={AppContext.ChatSidebar.removeChat} 
+                            onNavigateRequested={AppContext.ChatSidebar.focusChatInSidebar} 
+                            chats={chats} />
+                    : <ChatView chat={chats[chatIndex]} 
+                                onSendMessage={(msg) => AppContext.ChatSidebar.newChatMessage(chats[chatIndex]?.id, msg, ChatMessageSource.User)}
+                                showLoading={loading}/>}
         </Sidebar>
     )
 }

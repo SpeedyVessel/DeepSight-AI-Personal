@@ -5,7 +5,7 @@ const ReactRefreshWebpackPlugin = require("@pmmmwh/react-refresh-webpack-plugin"
 const webpack = require("webpack");
 
 module.exports = (env, argv) => {
-  const isDev = argv.mode !== "production";
+  const isDev = argv.mode === "development";
 
   return {
     entry: path.resolve(__dirname, "src", "index.tsx"),

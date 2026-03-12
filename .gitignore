@@ -70,3 +70,4 @@ lerna-debug.log*
 llm_int_nocomments
 rag_sqlite_app.zip
 *.egg-info/
+todo.txt

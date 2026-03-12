@@ -47,7 +47,7 @@ export interface AppSidebarCommandsBase {
 export interface NavigationCommands extends AppSidebarCommandsBase {}
 export interface ChatCommands extends AppSidebarCommandsBase {
     newChat(marker: MarkerData): CommandResult;
-    newChatMessage(chatId: string, message: string, source: ChatMessageSource): CommandResult;
+    newChatMessage(chatId: string, message: string, source: ChatMessageSource, error?: boolean): CommandResult;
     getChat(chatId: string): Readonly<Chat> | null;
     getChatMessages(chatId: string): ReadonlyArray<ChatMessage> | null;
     getChats(): ReadonlyArray<Chat>;
@@ -106,8 +106,8 @@ export enum ChatMessageSource {
 export enum ChatFailure {
     ConnectionError,
     MissingMarker,
-    UnknownChatId
-    // add more as needed
+    UnknownChatId,
+    RequestError
 }
 
 export enum ChatFailureComponent {
@@ -121,6 +121,7 @@ export interface ChatMessage {
     readonly date: number;
     readonly data: string;
     readonly source: ChatMessageSource;
+    readonly isError?: boolean;
 }
 
 export interface Chat {
