@@ -15,5 +15,5 @@ COPY . .
 #Expose the port
 EXPOSE 5173
  
-# Commands to run the app
-CMD ["npm", "run", "start"]
+# Commands to run the app, startDev just builds it with the source map for debugging
+CMD ["npm", "run", "startDev"]

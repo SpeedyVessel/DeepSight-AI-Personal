@@ -14,7 +14,7 @@ const theme = createTheme({
   // use system color scheme
   colorSchemes: {
     dark: true,
-    light: true
+    light: false
   },
 
   components: {

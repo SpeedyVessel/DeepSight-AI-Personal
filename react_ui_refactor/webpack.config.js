@@ -6,7 +6,8 @@ const webpack = require("webpack");
 
 module.exports = (env, argv) => {
   const isDev = argv.mode === "development";
-  const serverAdditionalOptions = isDev ? {} : {
+  const isContainer = env?.container === "true";
+  const serverAdditionalOptions = !isContainer ? {} : {
     proxy: [
       {
         context: ["/api"],
@@ -50,7 +51,8 @@ module.exports = (env, argv) => {
         template: path.resolve(__dirname, "public", "index.html")
       }),
       new webpack.DefinePlugin({
-        __MODE__: JSON.stringify(argv.mode || "development")
+        __MODE__: JSON.stringify(argv.mode || "development"),
+        __CONTAINER__: JSON.stringify(env.container === "true")
       }),
       isDev && new ReactRefreshWebpackPlugin()
     ].filter(Boolean),

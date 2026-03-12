@@ -81,6 +81,7 @@ export default function OverlayInputFields() {
         appContext.on("chatFailed", cbError)
         appContext.on("newChat", cbMain);
         appContext.ChatSidebar.newChat({id: crypto.randomUUID(), mgrs: mgrsValue, timestamp: Date.now(), lat: 0, lon: 0});
+        if(questionInputRef.current) questionInputRef.current.value = "";
     }, [appContext]);
 
     const sendIfEnterPressed = useCallback((event: KeyboardEvent) => {
