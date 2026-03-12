@@ -5,10 +5,18 @@ WORKDIR /app
 COPY shared/ /tmp/shared
 RUN pip install /tmp/shared
 
+RUN apt-get update && apt-get install -y \
+    gdal-bin \
+    libgdal-dev \
+    libgeos-dev \
+    libproj-dev \
+    proj-data \
+    proj-bin \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy requirements FIRST (separate from your code)
 COPY data_collector/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-
 
 # Create directories that will be mounted as volumes
 RUN mkdir -p /app/webdata /app/logs

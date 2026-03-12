@@ -13,3 +13,5 @@ pandas
 mgrs
 packaging
 pypdf
+fiona
+geopandas

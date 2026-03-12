@@ -1,7 +1,7 @@
 from enum import Enum
 
 #This is not a perfect 1 to 1, but a best matchup. We could also 
-# redefin our schema potentially.
+# redefine our schema potentially.
 class HostilityType(Enum):
     PirateAssault = (1, "firing")
     Other = (2, "unknown")
@@ -13,10 +13,10 @@ class HostilityType(Enum):
     AttemptedBoarding2 = (8, "attempted_boarding")
     Other4 = (9, "unknown")
 
-    def __new__(cls, id: int, name: str):
+    def __new__(cls, id: int, label: str):
         obj = object.__new__(cls)
-        obj.value = id
-        obj.name = name
+        obj._value_ = id
+        obj.label = label
         return obj
 
     @classmethod
@@ -39,10 +39,10 @@ class VesselType(Enum):
     Unknown = (10, "unknown")
     Other = (11, "other")
 
-    def __new__(cls, id: int, name: str):
+    def __new__(cls, id: int, label: str):
         obj = object.__new__(cls)
-        obj.value = id
-        obj.name = name
+        obj._value_ = id
+        obj.label = label
         return obj
 
     @classmethod
