@@ -13,8 +13,8 @@ class BaseScraper(ABC):
         self.max_retries = max_retries 
         self.new_hash = None
         self.stored_hash = None
-        self.lat = "45.000"
-        self.lng = "-125.000"
+        self.lat = None
+        self.lng = None
         self.grid = None
         self.request_queue = queue.Queue()
         self.response_key = f"scraper.hash.{id(self)}"
@@ -54,9 +54,8 @@ class BaseScraper(ABC):
 
         site_data = None
         if self.grid is None:
-            grid = self.latlng_to_mgrs(self.lat, self.lng, 4)
-            self.logger.info(f'Grid was {self.get_grid()} setting grid to {grid}')
-            self.set_grid(grid)
+            self.logger.info('No grid set, skipping scrape')
+            return
         
         self.publish_hash_request()
 
@@ -78,13 +77,18 @@ class BaseScraper(ABC):
         if site_data is not None:
             items = site_data if isinstance(site_data, list) else [site_data]
 
+            self.on_batch_hash(items)
             for incident in items:
                 self.parse_content(incident)
             self.logger.info(f"Scraping completed.")
         else:
             self.logger.error(f"Failed to scrape {self.url} after {self.max_retries} attempts")
 
-    # Hashing helper functions
+    #hashes entire dataset as one blob needs logic in individual scraper (runs once)
+    def on_batch_hash(self, items):
+        pass
+
+# Hashing helper functions
     
     def hash_scraped_data(self, data: str):
         '''Hashes a string value and stores it in new_hashes'''
@@ -161,7 +165,7 @@ class BaseScraper(ABC):
     
     # RMQ producers   
     def publish_site_data(self, site_data: dict[str, Any]):
-        self.publisher.publish("rag.parse", site_data, priority=1)
+        self.publisher.publish("newdata.piracy", site_data)
 
     def publish_site_data_threat(self, site_data: dict[str, Any]):
         self.publisher.publish("rag.threat_classify", site_data, priority=1)
@@ -225,7 +229,8 @@ class BaseScraper(ABC):
                     # Connection dead, reconnect
                     self.logger.info("Reconnecting publisher before scheduled scrape")
                     self.publisher.connect()
-                self.scrape(None)
+                if self.grid is not None:
+                    self.scrape(None)
                 last_scheduled = time.time()
     
     def latlng_to_mgrs(self, latitude: float, longitude: float, precision: int = 4) -> str:

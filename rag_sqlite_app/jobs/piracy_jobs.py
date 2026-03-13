@@ -167,8 +167,6 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
             'parsed_data': parsed_data,
             'timestamp': time.time(),
         }
-        if request_id:
-            response_payload['request_id'] = request_id
 
         # Routing decision
         if not parsed_data.get('parse_error') and _needs_geo_estimation(parsed_data):

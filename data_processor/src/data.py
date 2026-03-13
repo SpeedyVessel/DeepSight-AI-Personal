@@ -160,22 +160,66 @@ def handle_wave_data(message_data):
         db_access.update_pending_request(request_id, False, True)
         check_pending_requests(request_id)
 
+def handle_piracy_data(message_data):
+    url = message_data.get('url')
+
+    source_id = db_access.get_source_id(url)
+    if source_id is None:
+        source_id = db_access.insert_data_source(url)
+
+    message_data['source_id'] = source_id
+    publisher.publish("rag.parse", message_data, priority=1)
+    logger.info(f"Piracy data forwarded to rag.parse with source_id: {source_id}")
+
+
 def handle_piracy_parsed(message_data):
     """Handle structured piracy data back from RAG consumer after Mistral parsing"""
+    import mgrs as mgrs_lib
     logger.info(f" [x] Receiving parsed piracy data from RAG")
 
-    grid = message_data.get('grid')
-    request_id = message_data.get('request_id')
+    grid = message_data.get('grid') #this should just come back as (GLOBAL_PIRACY)
     parsed_data = message_data.get('parsed_data', {})
+    source_id = parsed_data.get('source_id')
+    location = parsed_data.get('location',{})
+    lat = location.get('latitude')
+    long = location.get('longitude')
 
-    # TODO: Store structured piracy data in SQL (needs piracy_incidents table in db_access)
-    # db_access.insert_piracy_data(grid, parsed_data)
-    logger.info(f" [x] Parsed piracy data for {grid}: {parsed_data}")
+    # converting parsed coordinates into MGRS to use as location_id
+    incident_grid = None
+    if lat is not None and long is not None and (lat != 0.0 or long != 0.0):
+        try:
+            converter = mgrs_lib.MGRS()
+            incident_grid = converter.toMGRS(lat, long, MGRSPrecision = 4)
+        except Exception as e:
+            logger.warning(f"Could not convert lat/long to MGRS: {e}")
 
-    # Send structured piracy data to RAG for vectorization/indexing into Milvus
-    rag_data = build_rag_dataset(grid)
-    publisher.publish('rag.index', rag_data)
+    if incident_grid is None:
+        logger.warning(f"No coordinates for piracy incident in grid {grid}, skipping DB insert")
+        return
+
+    #location_id is the actual location of the piracy occurence
+    location_id = db_access.get_location_id(incident_grid)
+    if location_id is None:
+        location_id = db_access.insert_location(incident_grid)
+
+        # hash_id must come from the scraper's grid (GLOBAL_PIRACY), not the incident grid
+        # — that's where the hash was stored by the scraper
+    scraper_location_id = db_access.get_location_id(grid)
+    hash_result = db_access.get_hash_by_url_grid(source_id, scraper_location_id)
+    if not hash_result:
+        logger.warning(f"No hash found for source_id={source_id}, grid={grid} — skipping DB insert")
+        return
+    hash_id = hash_result[0]
+
+    db_access.insert_piracy_data(source_id, location_id, hash_id, parsed_data)
+    logger.info(f" [x] Piracy incident stored for {incident_grid}")
+
+    rag_data = build_piracy_rag_dataset(location_id)
+    if rag_data:
+        publisher.publish('rag.index', rag_data)
     logger.info(f" [x] Piracy data for {grid} sent to RAG for indexing")
+
+
 
 def handle_store_hash(message_data):
     """handle hash storage message"""
@@ -199,6 +243,7 @@ def handle_store_hash(message_data):
 
     except Exception as e:
             logger.error(f"Failed to store hash: {e}")
+            return
 
 
     hash_id = db_access.insert_or_updated_hash(source_id, location_id, new_hash)
@@ -300,7 +345,7 @@ def check_pending_requests(request_id):
     grid, prompt, weather_done, wave_done = db_access.get_pending_request(request_id)
 
     if wave_done and weather_done:
-        
+
         handle_existing_location(grid, prompt, request_id)
         db_access.delete_pending_request(request_id)
           
@@ -399,8 +444,6 @@ def build_rag_dataset(grid):
     if wave_dict:
         combined_data.append(wave_dict)
 
-    # TODO: we will need to include the parsed piracy data for our rag dataset
-
     if not combined_data:
         logger.info(f"No records found matching '{grid}'.")
     else:
@@ -408,6 +451,14 @@ def build_rag_dataset(grid):
         logger.info(f"Data being sent to RAG: {combined_data}")
 
     return combined_data
+
+def build_piracy_rag_dataset(location_id):
+    """Fetch piracy incidents for a location to send to RAG"""
+    results, columns = db_access.get_piracy_data(location_id)
+    if not results or not columns:
+        return []
+    return [dict(zip(columns, convert_decimals(row))) for row in results]
+
 
 # ------------------------------------------------- Main Method --------------------------------------------- #
 
@@ -422,6 +473,7 @@ def main():
         "newdata.weather": handle_weather_data,
         "newdata.wave": handle_wave_data,
         "piracy.parsed": handle_piracy_parsed,
+        "newdata.piracy": handle_piracy_data,
         "hash.store": handle_store_hash,
         "hash.request": handle_get_hash
     }
@@ -434,6 +486,7 @@ def main():
         "weather_data": "newdata.weather",
         "wave_data": "newdata.wave",
         "piracy_parsed": "piracy.parsed",
+        "piracy_data": "newdata.piracy",
         "new_hashes": "hash.store",
         "hash_request": "hash.request"
     }
