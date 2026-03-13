@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from playwright.sync_api import sync_playwright, Playwright
 from ..base_scraper import BaseScraper
 from ..mappings.convert_nga_to_schema import convert_nga_to_schema
+import hashlib
 
 class Scraper_piracy(BaseScraper):
     def __init__(self, publisher):
@@ -91,13 +92,20 @@ class Scraper_piracy(BaseScraper):
         if self.is_new_hash():
             normalized = convert_nga_to_schema(data)
 
-            normalized['grid'] = self.grid
-            normalized['url'] = self.url
-            normalized['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+            normalized["source_id"] = self.get_stored_hash()
+            hash_description = hashlib.sha256(data["properties"]["description"])
+            normalized["hash_id"] = hash_description.hexdigest()
+
+            publish_data = []
+            publish_data['grid'] = self.grid
+            publish_data['url'] = self.url #idk if we need this
+            publish_data['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+            publish_data['parsed_data'] = normalized
+            publish_data['description'] = data["properties"]["description"]
 
             # Publish raw piracy data to data_processor
-            self.publish_site_data(normalized)
-            self.save_scraped_data(normalized, "piracy_report")
+            self.publish_site_data_threat(publish_data)
+            self.save_scraped_data(publish_data, "piracy_report")
 
-            return normalized
+            return publish_data
         return
