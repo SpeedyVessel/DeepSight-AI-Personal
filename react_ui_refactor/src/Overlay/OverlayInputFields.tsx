@@ -1,6 +1,8 @@
 import { Box, Button, FormHelperText, SxProps, TextField } from "@mui/material";
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, KeyboardEvent } from 'react';
 import { isValidMGRS } from "../Helpers";
+import { useAppContext } from "../App/AppContext";
+import { ChatFailedEvent, ChatMessageSource, NewChatEvent } from "../App";
 
 const OverlayInputFieldsStyle: SxProps = {
     display: 'grid',
@@ -22,6 +24,7 @@ export default function OverlayInputFields() {
     const [questionInputError, setQuestionInputError] = useState(QuestionInputError.None);
     const mgrsInputRef = useRef<HTMLInputElement>(null);
     const questionInputRef = useRef<HTMLInputElement>(null);
+    const appContext = useAppContext();
 
     const onGoClicked = useCallback(() => {
         const mgrsValue = mgrsInputRef.current?.value || '';
@@ -64,7 +67,26 @@ export default function OverlayInputFields() {
         }
 
         // TODO pan to mgrs value and ask questionValue in the context of that location
-    }, []);
+        const cbMain = (event: NewChatEvent) => {
+            appContext.off('newChat', cbMain);
+            appContext.off('chatFailed', cbError)
+            appContext.ChatSidebar.newChatMessage(event.chat.id, questionValue, ChatMessageSource.User);
+            appContext.ChatSidebar.focusChatInSidebar(event.chat.id);
+            appContext.ChatSidebar.openSidebar();
+        };
+        const cbError = (_event: ChatFailedEvent) => {
+            appContext.off('newChat', cbMain);
+            appContext.off('chatFailed', cbError)
+        };
+        appContext.on("chatFailed", cbError)
+        appContext.on("newChat", cbMain);
+        appContext.ChatSidebar.newChat({id: crypto.randomUUID(), mgrs: mgrsValue, timestamp: Date.now(), lat: 0, lon: 0});
+        if(questionInputRef.current) questionInputRef.current.value = "";
+    }, [appContext]);
+
+    const sendIfEnterPressed = useCallback((event: KeyboardEvent) => {
+        if(event.key === 'Enter') return onGoClicked();
+    }, [onGoClicked]);
 
     const currentQuestionHasInputError = questionInputError !== QuestionInputError.None;
 
@@ -75,13 +97,15 @@ export default function OverlayInputFields() {
                         variant="filled" 
                         label="MGRS Coordinate" 
                         error={mgrsInputHasError}
-                        sx={{backgroundColor: 'black', borderRadius: 1}} />
+                        sx={{backgroundColor: 'black', borderRadius: 1}}
+                        onKeyUp={sendIfEnterPressed} />
             <TextField  inputRef={questionInputRef} 
                         autoComplete="off" 
                         variant="filled" 
                         label="Ask a question about this location" 
                         error={currentQuestionHasInputError}
-                        sx={{backgroundColor: 'black', borderRadius: 1}} />
+                        sx={{backgroundColor: 'black', borderRadius: 1}}
+                        onKeyUp={sendIfEnterPressed} />
             <Button variant="contained" color="primary" onClick={onGoClicked} sx={{justifySelf: 'center'}}>Go</Button>
             <FormHelperText error={mgrsInputHasError}>{mgrsInputHasError ? InvalidMRGSCoordinateErrorMessage : undefined}</FormHelperText>
             <FormHelperText error={currentQuestionHasInputError}>{currentQuestionHasInputError ? questionInputError : undefined}</FormHelperText>

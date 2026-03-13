@@ -60,6 +60,31 @@ Provide ONLY a JSON response with latitude and longitude:
 }}
 """
 
+PIRACY_THREAT_CLASSIFY_TEMPLATE = """You are a maritime security analyst assigning threat and violence ratings to a piracy incident.
+
+Incident description:
+{description}
+
+Based on the description above, assign BOTH of the following ratings.
+
+threat_level — overall danger posed by this incident:
+  "low"      : suspicious approach, surveillance, or minor opportunistic theft with no confrontation
+  "moderate" : boarding or robbery with some intimidation, weapons present but not discharged
+  "high"     : weapons discharged, crew threatened at gunpoint, vessel taken temporarily, or kidnap
+  "critical" : fatalities, prolonged hijack, vessel seized, or coordinated armed assault
+
+violence_level — actual physical harm or credible physical force used:
+  "none"      : no direct confrontation, no weapons shown
+  "threatened": weapons shown or verbal threats made, no physical harm
+  "minor"     : physical restraint (tied up, held at knifepoint), minor injuries
+  "serious"   : shots fired, injuries requiring medical attention, or fatalities
+
+Return ONLY valid JSON with exactly these two fields:
+{{
+  "threat_level": "<low|moderate|high|critical>",
+  "violence_level": "<none|threatened|minor|serious>"
+}}"""
+
 ### Helpers ###
 
 def _needs_geo_estimation(parsed_data: dict) -> bool:
@@ -88,9 +113,9 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
     # Extract message data
     grid = message.get('grid')
     raw_text = message.get('raw_text', '')
-    #killed request ID, parsing isn't tied to a request.
-    url = message.get('url', 'unknown')
-    source_name = message.get('source_name', 'unknown')
+    request_id = message.get('request_id') # TODO: Decide if source_id is replacing this or something else.
+    url = message.get('url', 'unknown') # TODO: Might need changed to hash
+    source_name = message.get('source_name', 'unknown') # TODO: Do we need this?
     source_id = message.get('source_id')
     # There should always be a source ID
     if not source_id:
@@ -209,3 +234,85 @@ def handle_geo_estimate_request(message: dict, llm: Any, publisher: Any) -> None
     message['timestamp'] = time.time()
     publisher.publish("piracy.parsed", message)
     logging.info(f"--- Geo Estimate Complete for grid: {grid} ---")
+
+def handle_threat_classify_request(message: dict, llm: Any, publisher: Any) -> None:
+    """
+    Calls the LLM with only a relevant description. All relevant text and information should be condensed
+    a single description field. This will get added to the dictionary missing these field values.
+
+    Expected message keys:
+        mapped_data: dict of already mapped ParsedIncident fields (minus threat/violence)
+        description: str
+        source_id: str
+        grid: str
+    """
+    grid = message.get('grid')
+    mapped_data = message.get('mapped_data', {})
+    description = message.get('description')
+
+    source_id = message.get('source_id')
+    if not source_id:
+        logging.warning(f"Threat Classify: No source_id in message for grid: {grid}, up stream pipeline failure likely.")
+        # TODO: Do we want to skip here as well?
+
+    logging.info(f"\n--- Threat Classify Request Received for grid: {grid} ---")
+
+    if not mapped_data:
+        logging.warning("Threat Classify: Empty mapped_data received, skipping.")
+        return
+
+    if not description:
+        logging.warning("Threat Classify: No description provided, skipping.")
+        return
+
+    try:
+        formatted_prompt = PIRACY_THREAT_CLASSIFY_TEMPLATE.format(
+            description=description,
+        )
+
+        logging.info("Threat Classify: Invoking LLM...")
+        llm_response = llm.invoke(formatted_prompt)
+        logging.info("Threat Classify: LLM response received.")
+
+        try:
+            classification = json.loads(llm_response.strip())
+            threat_level = classification.get('threat_level', 'low')
+            violence_level = classification.get('violence_level', 'none')
+
+            # Validate against schema literals before merging
+            # TODO: When we get a more established pipeline, probably
+            # should replace these with Enums
+            valid_threat = {"low", "moderate", "high", "critical"}
+            valid_violence = {"none", "threatened", "minor", "serious"}
+
+            # TODO: Do we want to potentially add an "unassigned" value?
+            if threat_level not in valid_threat:
+                logging.warning(f"Threat Classify: Invalid threat_level '{threat_level}', defaulting to 'low'.")
+                threat_level = 'low'
+            if violence_level not in valid_violence:
+                logging.warning(f"Threat Classify: Invalid violence_level '{violence_level}', defaulting to 'none'.")
+                violence_level = 'none'
+
+            mapped_data['threat_level'] = threat_level
+            mapped_data['violence_level'] = violence_level
+            logging.info(f"Threat Classify: threat={threat_level}, violence={violence_level}")
+
+        except json.JSONDecodeError:
+            logging.warning(f"Threat Classify: LLM did not return valid JSON. Raw: {llm_response}")
+            # Still publish with safe defaults so the record isn't lost
+            # TODO: If above changed, change here as well to "unassigned"
+            mapped_data['threat_level'] = 'low'
+            mapped_data['violence_level'] = 'none'
+
+    except Exception as e:
+        logging.error(f"Threat Classify Error: {e}")
+        import traceback
+        traceback.print_exc()
+        # TODO: If above changed, change here as well to "unassigned"
+        mapped_data['threat_level'] = 'low'
+        mapped_data['violence_level'] = 'none'
+
+    message['parsed_data'] = mapped_data
+    message['timestamp'] = time.time()
+    publisher.publish("piracy.parsed", message)
+    logging.info(f"--- Threat Classify Complete for grid: {grid} ---")

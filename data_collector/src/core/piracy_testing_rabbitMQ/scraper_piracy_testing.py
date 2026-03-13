@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from playwright.sync_api import sync_playwright, Playwright
 from ..base_scraper import BaseScraper
 from ..mappings.convert_nga_to_schema import convert_nga_to_schema
+import hashlib
 
 class Scraper_piracy(BaseScraper):
     def __init__(self, publisher):
@@ -93,27 +94,20 @@ class Scraper_piracy(BaseScraper):
         if self.is_new_hash():
             normalized = convert_nga_to_schema(data)
 
-            raw_text = (f"Incident Date: {normalized.get('incident_date', 'Unknown')}\n"
-                      f"Report Date: {normalized.get('report_date', 'Unknown')}\n"
-                      f"Location: Latitude {normalized.get('latitude')}, Longitude {normalized.get('longitude')}\n"
-                      f"Nav Area: {normalized.get('nav_area', 'Unknown')}\n"
-                      f"Vessel Name: {normalized.get('vessel_name', 'Unknown')}\n"
-                      f"Vessel Type: {normalized.get('vessel_type', 'Unknown')}\n"
-                      f"Attack Type: {normalized.get('attack_type', 'Unknown')}\n"
-                      f"Deaths: {normalized.get('deaths', 0)}\n"
-                      f"Description: {normalized.get('description', '')}")
+            normalized["source_id"] = self.get_stored_hash()
+            hash_description = hashlib.sha256(data["properties"]["description"])
+            normalized["hash_id"] = hash_description.hexdigest()
 
-            message = {
-                'raw_text': raw_text,
-                'grid': self.grid,
-                'url': self.url,
-                'source_name': 'NGA',
-                'timestamp': datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
-            }
+            publish_data = []
+            publish_data['grid'] = self.grid
+            publish_data['url'] = self.url #idk if we need this
+            publish_data['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+            publish_data['mapped_data'] = normalized
+            publish_data['description'] = data["properties"]["description"]
 
             # Publish raw piracy data to data_processor
-            self.publish_site_data(message)
-            self.save_scraped_data(normalized, "piracy_report")
+            self.publish_site_data_threat(publish_data)
+            self.save_scraped_data(publish_data, "piracy_report")
 
-            return normalized
+            return publish_data
         return

@@ -163,7 +163,7 @@ export default function Sidebar({ children, onCloseRequested, sx, title, open, f
                 <Paper sx={resolveStyles(theme, from, currentZIndex, true, sx, open)} elevation={1}>
                     {title}
                     <Divider flexItem  sx={{ flex: '0 0 auto' }} />
-                    <Box id="content-container" sx={{flex: '1 1 auto'}}>
+                    <Box id="content-container" sx={{flex: '1 1 auto', minHeight: 0}}>
                         {children}
                     </Box>
                 </Paper>
