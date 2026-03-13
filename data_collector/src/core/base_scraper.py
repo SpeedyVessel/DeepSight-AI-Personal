@@ -99,7 +99,7 @@ class BaseScraper(ABC):
         self.logger.info(f'\nNew hash: {self.new_hash}\nOld hash: {self.stored_hash}')
         is_new = new != old
         self.logger.info(f"This is a new hash:\n{is_new}")
-        return is_new
+        return True
     
     def validate_hash(self, value: str) -> str:   
         self.logger.debug(f'Hash is a: {type(value)}')     
