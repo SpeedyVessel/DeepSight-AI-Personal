@@ -314,7 +314,7 @@ class DB_Access:
                 cur.close()
                 conn.close()
 
-    def insert_piracy_data(self, source_id, incident_id, parsed_data, parsed_at):
+    def insert_piracy_data(self, source_id, location_id, hash_id, incident_id, parsed_data, parsed_at):
         """ Insert piracy incident data parsed by AI from raw text. """
         with self.db_connection_lock:
             conn = self.get_db_connection()
@@ -347,7 +347,7 @@ class DB_Access:
                             ) VALUES (%s,%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                                 ON CONFLICT DO NOTHING;
                             """, (
-                                incident_id, random.randint(1, 1000000000), source_id, "38NNG2002445900".encode(),
+                                incident_id, hash_id, source_id, location_id,
                                 incident_date, report_date, latitude, longitude,
                                 attack_type, vessel_type, vessel_name,
                                 threat_level, violence_level,

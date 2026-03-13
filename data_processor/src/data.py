@@ -178,10 +178,15 @@ def handle_piracy_parsed(message_data):
     if source_id is None:
         source_id = db_access.insert_data_source(url)
 
-    #just made up a randum UUID.. part of our future DB rework.
+    location_id = db_access.get_location_id(grid)
+    if location_id is None:
+        location_id = db_access.insert_location(grid)
+
+    hash_id = db_access.insert_or_updated_hash(source_id, location_id, "")
+
     incident_id = str(uuid.uuid4())
     parsed_at = message_data.get('timestamp')
-    db_access.insert_piracy_data(source_id, incident_id, parsed_data, parsed_at)
+    db_access.insert_piracy_data(source_id, location_id, hash_id, incident_id, parsed_data, parsed_at)
     logger.info(f" [x] Piracy incident stored for {grid}")
 
     rag_data = build_piracy_rag_dataset(incident_id)
