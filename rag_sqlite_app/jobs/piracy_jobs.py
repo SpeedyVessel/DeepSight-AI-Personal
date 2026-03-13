@@ -314,7 +314,7 @@ def handle_threat_classify_request(message: dict, llm: Any, publisher: Any) -> N
         mapped_data['threat_level'] = 'low'
         mapped_data['violence_level'] = 'none'
 
-    message['mapped_data'] = mapped_data
+    message['parsed_data'] = mapped_data
     message['timestamp'] = time.time()
     publisher.publish("piracy.parsed", message)
     logging.info(f"--- Threat Classify Complete for grid: {grid} ---")
