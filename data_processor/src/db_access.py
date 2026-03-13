@@ -4,6 +4,8 @@ import json
 import psycopg2
 from datetime import datetime, timezone
 from dotenv import load_dotenv, find_dotenv
+import random
+
 
 # Load .env from repo root even when running from /src
 load_dotenv(find_dotenv())
@@ -336,16 +338,16 @@ class DB_Access:
 
                 cur.execute("""
                             INSERT INTO piracy_incidents (
-                                incident_id, source_id,
+                                incident_id, hash_id, source_id, location_id,
                                 incident_date, report_date, latitude, longitude,
                                 attack_type, vessel_type, vessel_name,
                                 threat_level, violence_level,
                                 deaths, injuries, description,
                                 parser_confidence, parsed_at
-                            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            ) VALUES (%s,%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                                 ON CONFLICT DO NOTHING;
                             """, (
-                                incident_id, source_id,
+                                incident_id, random.randint(1, 1000000000), source_id, "38NNG2002445900".encode(),
                                 incident_date, report_date, latitude, longitude,
                                 attack_type, vessel_type, vessel_name,
                                 threat_level, violence_level,
