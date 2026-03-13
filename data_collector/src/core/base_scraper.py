@@ -165,7 +165,7 @@ class BaseScraper(ABC):
     
     # RMQ producers   
     def publish_site_data(self, site_data: dict[str, Any]):
-        self.publisher.publish("newdata.piracy", site_data)
+        self.publisher.publish("rag.parse", site_data, priority=1)
 
     def publish_site_data_threat(self, site_data: dict[str, Any]):
         self.publisher.publish("rag.threat_classify", site_data, priority=1)

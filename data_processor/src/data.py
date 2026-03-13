@@ -160,17 +160,6 @@ def handle_wave_data(message_data):
         db_access.update_pending_request(request_id, False, True)
         check_pending_requests(request_id)
 
-def handle_piracy_data(message_data):
-    url = message_data.get('url')
-
-    source_id = db_access.get_source_id(url)
-    if source_id is None:
-        source_id = db_access.insert_data_source(url)
-
-    message_data['source_id'] = source_id
-    publisher.publish("rag.parse", message_data, priority=1)
-    logger.info(f"Piracy data forwarded to rag.parse with source_id: {source_id}")
-
 
 def handle_piracy_parsed(message_data):
     """Handle structured piracy data back from RAG consumer after Mistral parsing"""
@@ -473,7 +462,6 @@ def main():
         "newdata.weather": handle_weather_data,
         "newdata.wave": handle_wave_data,
         "piracy.parsed": handle_piracy_parsed,
-        "newdata.piracy": handle_piracy_data,
         "hash.store": handle_store_hash,
         "hash.request": handle_get_hash
     }
@@ -486,7 +474,6 @@ def main():
         "weather_data": "newdata.weather",
         "wave_data": "newdata.wave",
         "piracy_parsed": "piracy.parsed",
-        "piracy_data": "newdata.piracy",
         "new_hashes": "hash.store",
         "hash_request": "hash.request"
     }
