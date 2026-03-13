@@ -6,6 +6,7 @@ import pika
 import pandas as pd
 import time
 import logging, signal, sys, threading
+import uuid
 from src.db_access import DB_Access
 
 # ------------------------------------------------- Logging ------------------------------------------------------------ #
@@ -173,23 +174,21 @@ def handle_piracy_parsed(message_data):
         logger.warning("handle_piracy_parsed: empty parsed_data, skipping.")
         return
 
-    # Resolve source_id from URL — same pattern as weather/wave
     source_id = db_access.get_source_id(url)
     if source_id is None:
         source_id = db_access.insert_data_source(url)
 
-    # Location is the scraper's grid (real MGRS now)
-    location_id = db_access.get_location_id(grid)
-    if location_id is None:
-        location_id = db_access.insert_location(grid)
-
-    db_access.insert_piracy_data(source_id, location_id, parsed_data)
+    #just made up a randum UUID.. part of our future DB rework.
+    incident_id = str(uuid.uuid4())
+    parsed_at = message_data.get('timestamp')
+    db_access.insert_piracy_data(source_id, incident_id, parsed_data, parsed_at)
     logger.info(f" [x] Piracy incident stored for {grid}")
 
-    rag_data = build_piracy_rag_dataset(location_id)
+    rag_data = build_piracy_rag_dataset(incident_id)
     if rag_data:
         publisher.publish('rag.index', rag_data)
     logger.info(f" [x] Piracy data for {grid} sent to RAG for indexing")
+
 
 
 
@@ -330,6 +329,8 @@ def convert_decimals(data):
         return tuple(convert_decimals(item) for item in data)
     elif isinstance(data, Decimal):
         return float(data)
+    elif isinstance(data, datetime):
+        return data.isoformat()
     return data
 
 def publish_rag_request(grid, prompt, request_id):
@@ -425,9 +426,9 @@ def build_rag_dataset(grid):
 
     return combined_data
 
-def build_piracy_rag_dataset(location_id):
+def build_piracy_rag_dataset(incident_id):
     """Fetch piracy incidents for a location to send to RAG"""
-    results, columns = db_access.get_piracy_data(location_id)
+    results, columns = db_access.get_piracy_data(incident_id)
     if not results or not columns:
         return []
     return [dict(zip(columns, convert_decimals(row))) for row in results]

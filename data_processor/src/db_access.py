@@ -2,6 +2,7 @@ import os, threading, sys, logging
 from decimal import Decimal
 import json
 import psycopg2
+from datetime import datetime, timezone
 from dotenv import load_dotenv, find_dotenv
 
 # Load .env from repo root even when running from /src
@@ -310,58 +311,58 @@ class DB_Access:
             finally:
                 cur.close()
                 conn.close()
-                
-    def insert_piracy_data(self, source_id, location_id, hash_id, parsed_data):
-        """
-                Insert piracy incident data parsed by AI from raw text.
-                """
+
+    def insert_piracy_data(self, source_id, incident_id, parsed_data, parsed_at):
+        """ Insert piracy incident data parsed by AI from raw text. """
         with self.db_connection_lock:
             conn = self.get_db_connection()
             cur = conn.cursor()
             try:
-                incident_date = self.get_value_safely("incident_date", parsed_data)
-                report_date = self.get_value_safely("report_date", parsed_data)
-                latitude = self.get_value_safely("latitude", parsed_data)
-                longitude = self.get_value_safely("longitude", parsed_data)
-                attack_type = self.get_value_safely("attack_type", parsed_data)
-                vessel_type = self.get_value_safely("vessel_type", parsed_data)
-                vessel_name = self.get_value_safely("vessel_name", parsed_data)
-                threat_level = self.get_value_safely("threat_level", parsed_data)
-                violence_level = self.get_value_safely("violence_level", parsed_data)
-                deaths = self.get_value_safely("deaths", parsed_data)
-                injuries = self.get_value_safely("injuries", parsed_data)
-                description = self.get_value_safely("description", parsed_data)
-                parser_confidence = self.get_value_safely("parser_confidence", parsed_data)
-                parsed_at = self.get_value_safely("parsed_at", parsed_data)
+                location = parsed_data.get('location', {})
+                incident_date = parsed_data.get('incident_date')
+                report_date = parsed_data.get('report_date')
+                latitude = location.get('latitude')
+                longitude = location.get('longitude')
+                attack_type = parsed_data.get('attack_type')
+                vessel_type = parsed_data.get('vessel_type')
+                vessel_name = parsed_data.get('vessel_name')
+                threat_level = parsed_data.get('threat_level')
+                violence_level = parsed_data.get('violence_level')
+                deaths = parsed_data.get('deaths', 0)
+                injuries = parsed_data.get('injuries', 0)
+                description = parsed_data.get('description', 'No description provided')
+                parser_confidence = parsed_data.get('parser_confidence', 0.0)
+                parsed_at_dt = datetime.fromtimestamp(parsed_at, tz=timezone.utc) if parsed_at else datetime.now(timezone.utc)
 
                 cur.execute("""
-                    INSERT INTO piracy_incidents (
-                        source_id, hash_id, location_id,
-                        incident_date, report_date, latitude, longitude,
-                        attack_type, vessel_type, vessel_name,
-                        threat_level, violence_level,
-                        deaths, injuries, description,
-                        parser_confidence, parsed_at
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT DO NOTHING;
-                """, (
-                    source_id, hash_id, location_id,
-                    incident_date, report_date, latitude, longitude,
-                    attack_type, vessel_type, vessel_name,
-                    threat_level, violence_level,
-                    deaths, injuries, description,
-                    parser_confidence, parsed_at
-                ))
+                            INSERT INTO piracy_incidents (
+                                incident_id, source_id,
+                                incident_date, report_date, latitude, longitude,
+                                attack_type, vessel_type, vessel_name,
+                                threat_level, violence_level,
+                                deaths, injuries, description,
+                                parser_confidence, parsed_at
+                            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                ON CONFLICT DO NOTHING;
+                            """, (
+                                incident_id, source_id,
+                                incident_date, report_date, latitude, longitude,
+                                attack_type, vessel_type, vessel_name,
+                                threat_level, violence_level,
+                                deaths, injuries, description,
+                                parser_confidence, parsed_at_dt
+                            ))
                 conn.commit()
-                self.logger.info(f"Successfully inserted piracy incidents")
+                self.logger.info(f"Successfully inserted piracy incident {incident_id}")
             except Exception as e:
-                self.logger.error(f"Failed to insert new piracy incident: {e}")
+                self.logger.error(f"Failed to insert piracy incident: {e}")
                 import traceback
                 traceback.print_exc()
                 raise
             finally:
                 cur.close()
                 conn.close()
+
 
     def insert_llm_response(self, grid, prompt, answer, request_id):
         """Insert a new llm response"""
@@ -523,7 +524,6 @@ class DB_Access:
             cur.execute("""
                 SELECT COUNT(*) FROM piracy_incidents WHERE location_id = %s
             """, (location_id,))
-            piracy_count = cur.fetchone()[0]
             self.logger.info(f'Weather count: {weather_count}')
             self.logger.info(f'Wave count: {wave_count}')
             self.logger.info(f'Piracy incident count: {piracy_count}')
@@ -653,37 +653,33 @@ class DB_Access:
 
         return results, columns
 
-    def get_piracy_data(self, location_id):
-        """Fetch all piracy rows for a location"""
+    def get_piracy_data(self, incident_id):
+        """Fetch all piracy rows for a source"""
         conn = self.get_db_connection()
         cur = conn.cursor()
         results = None
         columns = None
 
-        self.logger.info(f"Getting piracy incident data for: {location_id}.")
+        self.logger.info(f"Getting piracy incident data for source: {incident_id}.")
         try:
             cur.execute("""
-                SELECT s.url, l.grid,
-                    wr.incident_date, wr.latitude, wr.longitude, wr.nav_area,
-                    wr.attack_type, wr.target_type, wr.target_name,
-                    wr.deaths, wr.injuries, wr.incident_description
-                FROM piracy_incidents pi
-                JOIN locations l ON pi.location_id = l.location_id
-                JOIN sources s ON pi.source_id = s.source_id
-                
-                WHERE pi.location_id = %s;
-            """, (location_id,))
+                        SELECT incident_id, source_id, incident_date, report_date,
+                               latitude, longitude, attack_type, vessel_type, vessel_name,
+                               threat_level, violence_level, deaths, injuries, description,
+                               parser_confidence, parsed_at
+                        FROM piracy_incidents
+                        WHERE incident_id = %s;
+                        """, (str(incident_id),))
             results = cur.fetchall()
             columns = [desc[0] for desc in cur.description]
-
             self.logger.info(f"Found piracy incident data: \nData Type:{type(results)}\nData: {results}.")
-            self.logger.info(f"Found piracy incident data: \nData Type:{type(columns)}\nData: {columns}.")
         except Exception as e:
             self.logger.warning(f"Error reading piracy incident data \n {e}")
         finally:
             cur.close()
             conn.close()
         return results, columns
+
 
     def get_pending_request(self, request_id):
         """Fetch pending request record"""
