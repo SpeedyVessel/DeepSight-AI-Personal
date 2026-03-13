@@ -103,10 +103,9 @@ CREATE TABLE IF NOT EXISTS wave_readings (
 -- maybe later create separate tables for piracy sources and source_hashes
 CREATE TABLE IF NOT EXISTS piracy_incidents (
     incident_id VARCHAR(40) PRIMARY KEY,
-    --hash_id INT NOT NULL REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
-    --source_id INT NOT NULL REFERENCES sources(source_id) ON DELETE CASCADE,
-    location_id TEXT DEFAULT "38NNG2002445900"
-    source_id TEXT,
+    hash_id INT NOT NULL REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
+    source_id INT NOT NULL REFERENCES sources(source_id) ON DELETE CASCADE,
+    location_id INT NOT NULL REFERENCES locations(location_id) ON DELETE CASCADE,
     incident_date TIMESTAMPTZ NOT NULL, -- date of incident
     report_date TIMESTAMPTZ, -- date incident was reported
     latitude DECIMAL(7, 4) CHECK (latitude BETWEEN -90 AND 90),

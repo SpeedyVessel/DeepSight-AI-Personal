@@ -105,7 +105,7 @@ class BaseScraper(ABC):
         self.logger.info(f"This is a new hash:\n{is_new}")
         # TODO should be 'return is_new' but I think we need to depend on the RAG module when we spin up
         # because our first message is ignored.
-        return True
+        return is_new
     
     def validate_hash(self, value: str) -> str:   
         self.logger.debug(f'Hash is a: {type(value)}')     
