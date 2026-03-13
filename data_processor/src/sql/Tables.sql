@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS sources (
     first_seen_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS locations (
+CREATE TABLE IF NOT EXISTS locatio ns (
     location_id SERIAL PRIMARY KEY,
     grid VARCHAR(50) UNIQUE NOT NULL
 );

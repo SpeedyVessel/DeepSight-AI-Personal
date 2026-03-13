@@ -6,7 +6,7 @@ from ..base_scraper import BaseScraper
 class Scraper_piracy(BaseScraper):
     def __init__(self, publisher):
         super().__init__("https://fake-piracy-demo.local/incident", publisher)
-        self.grid = "GLOBAL_PIRACY"
+        self.grid = "38NNG2002445900"
 
     def scrape_website(self) -> dict:
         return {
@@ -43,6 +43,7 @@ class Scraper_piracy(BaseScraper):
             data['grid'] = self.grid
             data['url'] = self.url
             data['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+            data['source_id'] = self.url
 
             self.publish_site_data(data)
             self.save_scraped_data(data, "piracy_report")

@@ -163,50 +163,34 @@ def handle_wave_data(message_data):
 
 def handle_piracy_parsed(message_data):
     """Handle structured piracy data back from RAG consumer after Mistral parsing"""
-    import mgrs as mgrs_lib
     logger.info(f" [x] Receiving parsed piracy data from RAG")
 
-    grid = message_data.get('grid') #this should just come back as (GLOBAL_PIRACY)
+    grid = message_data.get('grid')
+    url = message_data.get('url', 'unknown_source')
     parsed_data = message_data.get('parsed_data', {})
-    source_id = parsed_data.get('source_id')
-    location = parsed_data.get('location',{})
-    lat = location.get('latitude')
-    long = location.get('longitude')
 
-    # converting parsed coordinates into MGRS to use as location_id
-    incident_grid = None
-    if lat is not None and long is not None and (lat != 0.0 or long != 0.0):
-        try:
-            converter = mgrs_lib.MGRS()
-            incident_grid = converter.toMGRS(lat, long, MGRSPrecision = 4)
-        except Exception as e:
-            logger.warning(f"Could not convert lat/long to MGRS: {e}")
-
-    if incident_grid is None:
-        logger.warning(f"No coordinates for piracy incident in grid {grid}, skipping DB insert")
+    if not parsed_data:
+        logger.warning("handle_piracy_parsed: empty parsed_data, skipping.")
         return
 
-    #location_id is the actual location of the piracy occurence
-    location_id = db_access.get_location_id(incident_grid)
+    # Resolve source_id from URL — same pattern as weather/wave
+    source_id = db_access.get_source_id(url)
+    if source_id is None:
+        source_id = db_access.insert_data_source(url)
+
+    # Location is the scraper's grid (real MGRS now)
+    location_id = db_access.get_location_id(grid)
     if location_id is None:
-        location_id = db_access.insert_location(incident_grid)
+        location_id = db_access.insert_location(grid)
 
-        # hash_id must come from the scraper's grid (GLOBAL_PIRACY), not the incident grid
-        # — that's where the hash was stored by the scraper
-    scraper_location_id = db_access.get_location_id(grid)
-    hash_result = db_access.get_hash_by_url_grid(source_id, scraper_location_id)
-    if not hash_result:
-        logger.warning(f"No hash found for source_id={source_id}, grid={grid} — skipping DB insert")
-        return
-    hash_id = hash_result[0]
-
-    db_access.insert_piracy_data(source_id, location_id, hash_id, parsed_data)
-    logger.info(f" [x] Piracy incident stored for {incident_grid}")
+    db_access.insert_piracy_data(source_id, location_id, parsed_data)
+    logger.info(f" [x] Piracy incident stored for {grid}")
 
     rag_data = build_piracy_rag_dataset(location_id)
     if rag_data:
         publisher.publish('rag.index', rag_data)
     logger.info(f" [x] Piracy data for {grid} sent to RAG for indexing")
+
 
 
 
