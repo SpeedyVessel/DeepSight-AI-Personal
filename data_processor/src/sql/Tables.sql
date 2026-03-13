@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS sources (
 
 CREATE TABLE IF NOT EXISTS locations (
     location_id SERIAL PRIMARY KEY,
-    grid VARCHAR(50) UNIQUE NOT NULL  
+    grid VARCHAR(50) UNIQUE NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS source_hashes (
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS cyclone_fix (
     fix_time VARCHAR(50),
     dvorak_t_number TEXT,
     imagery_source TEXT,
-    air_pressure_mb INT, 
+    air_pressure_mb INT,
     raw_json_data JSONB
 );
 
@@ -100,11 +100,13 @@ CREATE TABLE IF NOT EXISTS wave_readings (
 
 -- piracy data source URLs and hashes will saved in SOURCES and SOURCE_HASHES tables
 -- this table just stores specifics about each piracy incident
+-- maybe later create separate tables for piracy sources and source_hashes
 CREATE TABLE IF NOT EXISTS piracy_incidents (
-    incident_id SERIAL PRIMARY KEY, --
-    hash_id INT NOT NULL REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
-    source_id INT NOT NULL REFERENCES sources(source_id) ON DELETE CASCADE,
-    location_id INT NOT NULL REFERENCES locations(location_id) ON DELETE CASCADE,
+    incident_id VARCHAR(40) PRIMARY KEY,
+    --hash_id INT NOT NULL REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
+    --source_id INT NOT NULL REFERENCES sources(source_id) ON DELETE CASCADE,
+    --location_id INT NOT NULL REFERENCES locations(location_id) ON DELETE CASCADE,
+    source_id TEXT,
     incident_date TIMESTAMPTZ NOT NULL, -- date of incident
     report_date TIMESTAMPTZ, -- date incident was reported
     latitude DECIMAL(7, 4) CHECK (latitude BETWEEN -90 AND 90),
@@ -112,8 +114,8 @@ CREATE TABLE IF NOT EXISTS piracy_incidents (
     attack_type TEXT, -- ex. boarding, hijacking, suspicious approach
     vessel_type TEXT, -- ex. cargo, tanker, yacht
     vessel_name TEXT, -- target vessel name
-    threat_level TEXT DEFAULT "None", -- determined by LLM
-    violence_level TEXT DEFAULT "None", -- determined by LLM
+    threat_level TEXT DEFAULT 'None', -- determined by LLM
+    violence_level TEXT DEFAULT 'None', -- determined by LLM
     deaths INT DEFAULT 0,
     injuries INT DEFAULT 0,
     description TEXT NOT NULL, -- description of incident
@@ -132,14 +134,14 @@ CREATE TABLE IF NOT EXISTS llm_responses(
 
 CREATE TABLE IF NOT EXISTS request_tracker (
     request_id UUID PRIMARY KEY, -- unique ID for each user request, shared across all handlers
-    grid VARCHAR(50) REFERENCES locations(grid) ON DELETE CASCADE,                               
+    grid VARCHAR(50) REFERENCES locations(grid) ON DELETE CASCADE,
     prompt TEXT,
     weather_done BOOLEAN DEFAULT FALSE,
     wave_done BOOLEAN DEFAULT FALSE,
-    --source_type VARCHAR(50),                              
-    status VARCHAR(50) DEFAULT 'pending',                 
-    created_at TIMESTAMPTZ DEFAULT NOW(),                 
-    updated_at TIMESTAMPTZ DEFAULT NOW(),                 
-    completed_at TIMESTAMPTZ      
-           
+    --source_type VARCHAR(50),
+    status VARCHAR(50) DEFAULT 'pending',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    completed_at TIMESTAMPTZ
+
 );

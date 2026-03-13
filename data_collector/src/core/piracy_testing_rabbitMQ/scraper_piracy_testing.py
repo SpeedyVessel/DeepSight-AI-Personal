@@ -100,7 +100,7 @@ class Scraper_piracy(BaseScraper):
             publish_data['grid'] = self.grid
             publish_data['url'] = self.url #idk if we need this
             publish_data['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
-            publish_data['parsed_data'] = normalized
+            publish_data['mapped_data'] = normalized
             publish_data['description'] = data["properties"]["description"]
 
             # Publish raw piracy data to data_processor
