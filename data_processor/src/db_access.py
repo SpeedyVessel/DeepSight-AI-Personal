@@ -524,6 +524,7 @@ class DB_Access:
             cur.execute("""
                 SELECT COUNT(*) FROM piracy_incidents WHERE location_id = %s
             """, (location_id,))
+            piracy_count = cur.fetchone()[0]
             self.logger.info(f'Weather count: {weather_count}')
             self.logger.info(f'Wave count: {wave_count}')
             self.logger.info(f'Piracy incident count: {piracy_count}')
