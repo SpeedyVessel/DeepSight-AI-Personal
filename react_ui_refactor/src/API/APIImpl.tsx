@@ -73,7 +73,7 @@ export default function Initialize() {
                     const job_id = o.job_id
 
                     // 2. Poll for result
-                    const maxAttempts = 240 // 60 seconds at 500ms intervals
+                    const maxAttempts = 2400 // 60 seconds at 500ms intervals
                     let attempts = 0
 
                     while (attempts < maxAttempts) {
