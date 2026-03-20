@@ -79,6 +79,22 @@ services:
         condition: service_healthy
     command: ["pull", "nomic-embed-text"]
 
+    # This service pulls the 'phi3:mini' model for the main LLM. (Currently disabled)
+    # ollama-pull-phi3:
+    #   profiles: ["rag", "full", "ragdb"]
+    #   image: ollama/ollama:latest
+    #   environment:
+    #     - OLLAMA_HOST=http://ollama:11434
+    #   volumes:
+    #     - ollama_data:/root/.ollama
+    #   networks:
+    #     - app-network
+    #   depends_on:
+    #     ollama:
+    #       condition: service_healthy
+    #   command: ["pull", "phi3:mini"]
+
+
   ollama:
     container_name: ollama-dev
     volumes:
@@ -95,6 +111,7 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
+     # Development logging
     logging:
       driver: "json-file"
       options:
