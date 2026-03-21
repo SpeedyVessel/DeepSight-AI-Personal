@@ -13,7 +13,7 @@ logging.basicConfig(
     ]
 )
 # Import this after setting logging.basicConfig so that the loggers inside rmq_client will use our configuration
-from rmq_client import Rmq_Receiver, Rmq_Publisher
+from rmq_client import Rmq_Receiver, Rmq_Publisher, declare_rag_topology
 
 
 def main():
@@ -26,6 +26,9 @@ def main():
     weather_publisher = Rmq_Publisher(rmq_host, exchange_name)
     wave_publisher = Rmq_Publisher(rmq_host, exchange_name)
     piracy_publisher = Rmq_Publisher(rmq_host, exchange_name)
+
+    #create the rag.parse queue in case the rag container is slow
+    declare_rag_topology(piracy_publisher.channel)
 
     # Dictionaries of routing keys : handlers
     # Routing keys are messages you would like to receive.
