@@ -36,11 +36,10 @@ export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeM
         this.offEvent = this._bus.off.bind(this._bus);
         this.emitEvent = this._bus.emit.bind(this._bus);
         AppData ??= {} as unknown as IAppData;
-        if(__MODE__ === 'development') {
-            if(AppData[DefaultConstructedStateInterface.name as keyof IAppData]) {
-                console.warn(`DataStore ${DefaultConstructedStateInterface.name} was constructed twice! Data may be lost through overwriting!`);
-            }
+        if(AppData[DefaultConstructedStateInterface.name as keyof IAppData]) {
+            console.warn(`DataStore ${DefaultConstructedStateInterface.name} was constructed twice! Data may be lost through overwriting!`);
         }
+        
         (AppData[DefaultConstructedStateInterface.name as keyof IAppData] as any) = this; 
     }
 
@@ -54,8 +53,8 @@ export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeM
 
     protected emitEvent: EventBus<EventTypeMap>["emit"];
     protected setState = (newState: StateInterface) => {
-        if(__MODE__ === 'development') {
-            if(newState === this._state) console.warn("DataStore.setState called with same reference (state didn't actually change)!");
+        if(newState === this._state) {
+            console.warn(`${this._state.name}.(set|update)State called with same reference! React will likely ignore this call.`);
         }
         this._state = newState;
         this.notifyStateChange();
