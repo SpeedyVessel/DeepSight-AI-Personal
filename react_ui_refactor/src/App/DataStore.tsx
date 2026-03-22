@@ -1,0 +1,65 @@
+import { EventBus } from "../Helpers";
+
+//potential todo/bug avoidance thing- make a 'DeepReadonly' type modifier that makes all data of a type recursively readonly
+
+export type DataStoreListener = () => void;
+export interface StateInterfaceBase {
+    name: string;
+}
+
+// Base class for external data store that holds state for a specific domain (chat, map, navigation, etc)
+// There should only be one instance per domain, exposed globally on the AppData global object.
+// Subclasses should implement commands for state mutation and event emission.
+//  - Events are no longer strictly necessary anymore, since state changes are communicated through `useSyncExternalStore`,
+//      but they are needed when accurate side effects are needed. For instance, the chat data store will cause dependent components to update
+//      when a chat is added, removed, or otherwise changed, and those dependent components could just use a `useEffect` to react to a generic 
+//      change in the chat array. But if they need to know exactly if something was added, removed, or modified and which chat was actually modified,
+//      they would use `onEvent` instead. The alternative would be a bunch of ugly record keeping or deferred updates, which is not great.
+//  - Events should be emitted after the state change, if at all (after the call to setState or updateState).
+//  - Event callbacks should ideally be idempotent (they shouldn't cause changes to the data store), though it's fine if they aren't,
+//      just be careful about cycles in the event graph. This could be enforced with a control variable down the line if we really wanted to.
+//  - Commands for state mutation should create new, shallow-copied objects. React's compare-by-reference still applies since it renders directly
+//      based on state. This means that the `_state` object should always change references when it updates, as well as any children that change.
+//  - Commands still should only return whether or not the mutation was accepted; it shouldn't return the result of the mutation. This is to avoid 
+//      a double-notification for components that need to be aware of exact changes via events and may cause exact changes.
+//  - Use `setState` and `updateState` to interact with the state object in subclasses.
+//  - You can add getters for individual state fields that other components may be interested in, but make sure the result is immutable (readonly or better).
+// Dependent components should use the `subscribe` function with `useSyncExternalStore` for state sync, and
+// use events for accurate side effects. Remember to use a selector with `useSyncExternalStore` to retrieve parts of the
+// state as needed for efficient rendering. See existing usages for examples.
+export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeMap = {}> {
+    constructor(DefaultConstructedStateInterface: StateInterface) {
+        this._state = DefaultConstructedStateInterface;
+        this.onEvent = this._bus.on.bind(this._bus); 
+        this.offEvent = this._bus.off.bind(this._bus);
+        this.emitEvent = this._bus.emit.bind(this._bus);
+    }
+
+    onEvent: EventBus<EventTypeMap>["on"];
+    offEvent: EventBus<EventTypeMap>["off"];
+    subscribe = (listener: DataStoreListener) => {
+        this._listeners.add(listener); 
+        return () => this._listeners.delete(listener);
+    }
+    getState = (): Readonly<StateInterface> => { return this._state; }
+
+    protected emitEvent: EventBus<EventTypeMap>["emit"];
+    protected setState = (newState: StateInterface) => {
+        if(__MODE__ === 'development') {
+            if(newState === this._state) console.warn("DataStore.setState called with same reference (state didn't actually change)!");
+        }
+        this._state = newState;
+        this.NotifyStateChange();
+    }
+    protected updateState = (stateUpdateFn: (oldState: StateInterface) => StateInterface) => {
+        this.setState(stateUpdateFn(this._state));
+    }
+
+    private NotifyStateChange = () => {
+        this._listeners.forEach(L => L());
+    }
+
+    private _state: StateInterface;
+    private _bus = new EventBus<EventTypeMap>();
+    private _listeners = new Set<DataStoreListener>();
+}
