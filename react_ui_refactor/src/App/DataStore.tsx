@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { EventBus } from "../Helpers";
 
 //potential todo/bug avoidance thing- make a 'DeepReadonly' type modifier that makes all data of a type recursively readonly
@@ -11,7 +12,7 @@ export interface StateInterfaceBase {
 // There should only be one instance per domain. The subclass handles exposing it on the global AppData, just make sure it's typed such that
 // `AppData[DefaultConstructedStateInterface.name]` is the same type as the subclass.
 // Subclasses should implement commands for state mutation and event emission.
-//  - Events are no longer strictly necessary anymore, since state changes are communicated through `useSyncExternalStore`,
+//  - Events are no longer strictly necessary anymore, since state changes are communicated through `useSyncExternalStore` (or its associate `use` wrapper),
 //      but they are needed when accurate side effects are needed. For instance, the chat data store will cause dependent components to update
 //      when a chat is added, removed, or otherwise changed, and those dependent components could just use a `useEffect` to react to a generic 
 //      change in the chat array. But if they need to know exactly if something was added, removed, or modified and which chat was actually changed,
@@ -26,8 +27,8 @@ export interface StateInterfaceBase {
 //  - Use `setState` and `updateState` to interact with the state object in subclasses.
 //  - You can add getters for individual state fields that other components may be interested in, but make sure the result is immutable (readonly or better).
 //  - The StateInterface should only contain data, not functions.
-// Dependent components should use the `subscribe` function with `useSyncExternalStore` for state sync, and
-// use events for accurate side effects. Remember to use a selector with `useSyncExternalStore` to retrieve parts of the
+// Dependent components should use the `subscribe` function with `useSyncExternalStore` (or its associate `use` wrapper) for state sync, and
+// use events for accurate side effects. Remember to use a selector with `useSyncExternalStore` (or its associate `use` wrapper) to retrieve parts of the
 // state as needed for efficient rendering. See existing usages for examples.
 export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeMap = {}> {
     constructor(DefaultConstructedStateInterface: StateInterface) {
@@ -70,6 +71,12 @@ export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeM
     private _state: StateInterface;
     private _bus = new EventBus<EventTypeMap>();
     private _listeners = new Set<DataStoreListener>();
+}
+
+export type StateInterfaceType<StoreKey extends keyof IAppData> = ReturnType<IAppData[StoreKey]['getState']>;
+
+export function useDataStoreValue<StoreKey extends keyof IAppData, DataType>(key: StoreKey, selectorFn: (state: StateInterfaceType<StoreKey>) => DataType) {
+    return useSyncExternalStore(AppData[key].subscribe, () => selectorFn(AppData[key].getState() as StateInterfaceType<StoreKey>))
 }
 
 declare global {
