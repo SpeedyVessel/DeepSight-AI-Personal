@@ -13,17 +13,18 @@ export interface StateInterfaceBase {
 //  - Events are no longer strictly necessary anymore, since state changes are communicated through `useSyncExternalStore`,
 //      but they are needed when accurate side effects are needed. For instance, the chat data store will cause dependent components to update
 //      when a chat is added, removed, or otherwise changed, and those dependent components could just use a `useEffect` to react to a generic 
-//      change in the chat array. But if they need to know exactly if something was added, removed, or modified and which chat was actually modified,
+//      change in the chat array. But if they need to know exactly if something was added, removed, or modified and which chat was actually changed,
 //      they would use `onEvent` instead. The alternative would be a bunch of ugly record keeping or deferred updates, which is not great.
 //  - Events should be emitted after the state change, if at all (after the call to setState or updateState).
 //  - Event callbacks should ideally be idempotent (they shouldn't cause changes to the data store), though it's fine if they aren't,
 //      just be careful about cycles in the event graph. This could be enforced with a control variable down the line if we really wanted to.
 //  - Commands for state mutation should create new, shallow-copied objects. React's compare-by-reference still applies since it renders directly
-//      based on state. This means that the `_state` object should always change references when it updates, as well as any children that change.
+//      based on state. This means that the `_state` object should always change references when it updates, as well as any fields that change.
 //  - Commands still should only return whether or not the mutation was accepted; it shouldn't return the result of the mutation. This is to avoid 
 //      a double-notification for components that need to be aware of exact changes via events and may cause exact changes.
 //  - Use `setState` and `updateState` to interact with the state object in subclasses.
 //  - You can add getters for individual state fields that other components may be interested in, but make sure the result is immutable (readonly or better).
+//  - The StateInterface should only contain data, not functions.
 // Dependent components should use the `subscribe` function with `useSyncExternalStore` for state sync, and
 // use events for accurate side effects. Remember to use a selector with `useSyncExternalStore` to retrieve parts of the
 // state as needed for efficient rendering. See existing usages for examples.
@@ -49,13 +50,13 @@ export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeM
             if(newState === this._state) console.warn("DataStore.setState called with same reference (state didn't actually change)!");
         }
         this._state = newState;
-        this.NotifyStateChange();
+        this.notifyStateChange();
     }
     protected updateState = (stateUpdateFn: (oldState: StateInterface) => StateInterface) => {
         this.setState(stateUpdateFn(this._state));
     }
 
-    private NotifyStateChange = () => {
+    private notifyStateChange = () => {
         this._listeners.forEach(L => L());
     }
 
