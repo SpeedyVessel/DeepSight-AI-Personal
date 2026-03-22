@@ -8,7 +8,8 @@ export interface StateInterfaceBase {
 }
 
 // Base class for external data store that holds state for a specific domain (chat, map, navigation, etc)
-// There should only be one instance per domain, exposed globally on the AppData global object.
+// There should only be one instance per domain. The subclass handles exposing it on the global AppData, just make sure it's typed such that
+// `AppData[DefaultConstructedStateInterface.name]` is the same type as the subclass.
 // Subclasses should implement commands for state mutation and event emission.
 //  - Events are no longer strictly necessary anymore, since state changes are communicated through `useSyncExternalStore`,
 //      but they are needed when accurate side effects are needed. For instance, the chat data store will cause dependent components to update
@@ -31,9 +32,16 @@ export interface StateInterfaceBase {
 export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeMap = {}> {
     constructor(DefaultConstructedStateInterface: StateInterface) {
         this._state = DefaultConstructedStateInterface;
-        this.onEvent = this._bus.on.bind(this._bus); 
+        this.onEvent = this._bus.on.bind(this._bus);
         this.offEvent = this._bus.off.bind(this._bus);
         this.emitEvent = this._bus.emit.bind(this._bus);
+        AppData ??= {} as unknown as IAppData;
+        if(__MODE__ === 'development') {
+            if(AppData[DefaultConstructedStateInterface.name as keyof IAppData]) {
+                console.warn(`DataStore ${DefaultConstructedStateInterface.name} was constructed twice! Data may be lost through overwriting!`);
+            }
+        }
+        (AppData[DefaultConstructedStateInterface.name as keyof IAppData] as any) = this; 
     }
 
     onEvent: EventBus<EventTypeMap>["on"];
@@ -63,4 +71,10 @@ export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeM
     private _state: StateInterface;
     private _bus = new EventBus<EventTypeMap>();
     private _listeners = new Set<DataStoreListener>();
+}
+
+declare global {
+    interface IAppData {}
+
+    var AppData: IAppData;
 }
