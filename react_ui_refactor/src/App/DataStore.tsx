@@ -9,8 +9,8 @@ export interface StateInterfaceBase {
 }
 
 // Base class for external data store that holds state for a specific domain (chat, map, navigation, etc)
-// There should only be one instance per domain. The subclass handles exposing it on the global AppData, just make sure it's typed such that
-// `AppData[DefaultConstructedStateInterface.name]` is the same type as the subclass.
+// There should only be one instance per domain. A good pattern is that 'final' subclasses should have private constructors and a static
+//  'Initialize' function that passes an instance of itself to DataStoreBase, then call that function in App.tsx. It should be idempotent.
 // Subclasses should implement commands for state mutation and event emission.
 //  - Events are no longer strictly necessary anymore, since state changes are communicated through `useSyncExternalStore` (or its associate `use` wrapper),
 //      but they are needed when accurate side effects are needed. For instance, the chat data store will cause dependent components to update
@@ -22,7 +22,7 @@ export interface StateInterfaceBase {
 //      just be careful about cycles in the event graph. This could be enforced with a control variable down the line if we really wanted to.
 //  - Commands for state mutation should create new, shallow-copied objects. React's compare-by-reference still applies since it renders directly
 //      based on state. This means that the `_state` object should always change references when it updates, as well as any fields that change.
-//  - Commands still should only return whether or not the mutation was accepted; it shouldn't return the result of the mutation. This is to avoid 
+//  - Commands can return whether the mutation was accepted (like an error code or boolean); it shouldn't return the result of the mutation. This is to avoid 
 //      a double-notification for components that need to be aware of exact changes via events and may cause exact changes.
 //  - Use `setState` and `updateState` to interact with the state object in subclasses.
 //  - You can add getters for individual state fields that other components may be interested in, but make sure the result is immutable (readonly or better).
@@ -35,13 +35,7 @@ export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeM
         this._state = DefaultConstructedStateInterface;
         this.onEvent = this._bus.on.bind(this._bus);
         this.offEvent = this._bus.off.bind(this._bus);
-        this.emitEvent = this._bus.emit.bind(this._bus);
-        AppData ??= {} as unknown as IAppData;
-        if(AppData[DefaultConstructedStateInterface.name as keyof IAppData]) {
-            console.warn(`DataStore ${DefaultConstructedStateInterface.name} was constructed twice! Data may be lost through overwriting!`);
-        }
-        
-        (AppData[DefaultConstructedStateInterface.name as keyof IAppData] as any) = this; 
+        this.emitEvent = this._bus.emit.bind(this._bus); 
     }
 
     onEvent: EventBus<EventTypeMap>["on"];
@@ -64,6 +58,11 @@ export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeM
         this.setState(stateUpdateFn(this._state));
     }
 
+    protected static initialize<K extends keyof IAppState>(store: IAppState[K]) {
+        globalThis.AppState ??= {} as IAppState;
+        AppState[store._state.name as K] ??= store;
+    }
+
     private notifyStateChange = () => {
         this._listeners.forEach(L => L());
     }
@@ -73,14 +72,15 @@ export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeM
     private _listeners = new Set<DataStoreListener>();
 }
 
-export type StateInterfaceType<StoreKey extends keyof IAppData> = ReturnType<IAppData[StoreKey]['getState']>;
+export type StateInterfaceType<StoreKey extends keyof IAppState> = ReturnType<IAppState[StoreKey]['getState']>;
 
-export function useDataStoreValue<StoreKey extends keyof IAppData, DataType>(key: StoreKey, selectorFn: (state: StateInterfaceType<StoreKey>) => DataType) {
-    return useSyncExternalStore(AppData[key].subscribe, () => selectorFn(AppData[key].getState() as StateInterfaceType<StoreKey>))
+export function useDataStoreValue<StoreKey extends keyof IAppState, DataType>(key: StoreKey, selectorFn: (state: StateInterfaceType<StoreKey>) => DataType) {
+    if(!AppState[key]) throw new Error(`Can't call useDataStoreValue with store ${key} because it doesn't exist yet!`);
+    return useSyncExternalStore(AppState[key].subscribe, () => selectorFn(AppState[key].getState() as StateInterfaceType<StoreKey>))
 }
 
 declare global {
-    interface IAppData {}
+    interface IAppState {}
 
-    var AppData: IAppData;
+    var AppState: IAppState;
 }

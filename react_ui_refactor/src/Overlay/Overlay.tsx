@@ -22,7 +22,7 @@ export default function Overlay() {
     const ctx = useAppContext();
     return (
         <Box id="overlay-container" sx={OverlayContainerStyle}>
-            <Fab color="primary" id="overlay-open-nav-button" sx={{padding: '16px'}} onClick={() => ctx.NavigationSidebar.openSidebar()}>
+            <Fab color="primary" id="overlay-open-nav-button" sx={{padding: '16px'}} onClick={() => AppState.Navigation.openSidebar()}>
                 <MenuIcon />
             </Fab>
             <Box sx={{ justifySelf: 'stretch' }}> {/* needed as a workaround to make the grid not vertically stretch buttons */}
