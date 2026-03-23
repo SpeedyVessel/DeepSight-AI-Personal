@@ -2,7 +2,7 @@ import time, sys, logging, signal
 from src.config import Config
 from .core.metoc import Scraper_jtwc
 from .core.meteo import Meteo_api_weather, Meteo_api_wave
-from .core.piracy_demo import Scraper_piracy
+from .core.piracy_testing_rabbitMQ import ScraperPiracyNGA
 
 logging.basicConfig(
     level=logging.INFO,
@@ -35,7 +35,7 @@ def main():
     # handlers are any callable code (can be object, method, lambda etc)
     weather_scraper = Meteo_api_weather(weather_publisher)
     wave_scraper = Meteo_api_wave(wave_publisher)
-    piracy_scraper = Scraper_piracy(piracy_publisher)
+    piracy_scraper = ScraperPiracyNGA(piracy_publisher)
     
     scrapers = {
         "scrape.weather": weather_scraper,

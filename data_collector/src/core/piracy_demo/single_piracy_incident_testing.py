@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from ..base_scraper import BaseScraper
 
 
-class Scraper_piracy(BaseScraper):
+class ScraperPiracyDemo(BaseScraper):
     def __init__(self, publisher):
         super().__init__("https://fake-piracy-demo.local/incident", publisher)
         self.grid = "38NNG2002445900"

@@ -215,7 +215,7 @@ class BaseScraper(ABC):
         self.request_queue.put(message)
 
     def _run(self):
-        last_scheduled = time.time()
+        last_scheduled = time.time() - Config.SCRAPE_INTERVAL_SECONDS
 
         while True:
             time_until_next = (Config.SCRAPE_INTERVAL_SECONDS) - (time.time() - last_scheduled)

@@ -8,10 +8,10 @@ from ..base_scraper import BaseScraper
 from ..mappings.convert_nga_to_schema import convert_nga_to_schema
 import hashlib
 
-class Scraper_piracy(BaseScraper):
+class ScraperPiracyNGA(BaseScraper):
     def __init__(self, publisher):
         super().__init__("https://msi.nga.mil/Piracy", publisher)
-        # TODO we will need some sort of self.grid = "something" with current implementation
+        self.grid = "NGA_PIRACY_GLOBAL"
     # opens Chromium browser to home url specified by the calling function
     # might change to a different browser later if it works better than Chromium
     def start_browser(self, p, home_url):
@@ -84,7 +84,7 @@ class Scraper_piracy(BaseScraper):
 
         return gdb_features
 
-    def parse_content(self, data: dict) -> None: # CHAT: This method is only called for it's hashing/publishing features, so no return type needed
+    def parse_content(self, data: dict) -> None:
         """Processes scraped piracy data: hashes, checks for changes, publishes.
         The raw_text field is what Mistral will later parse into structured fields.
         Keep raw_text intact, adding metadata as needed.
@@ -94,12 +94,15 @@ class Scraper_piracy(BaseScraper):
             normalized = convert_nga_to_schema(data)
 
             normalized["source_id"] = self.get_stored_hash()
-            hash_description = hashlib.sha256(data["properties"]["description"])
-            normalized["hash_id"] = hash_description.hexdigest()
+            normalized["hash_id"] = hashlib.sha256(data["properties"]["description"].encode()).hexdigest()
 
-            publish_data = []
-            publish_data['grid'] = self.grid
-            publish_data['url'] = self.url #idk if we need this
+            lng = data["geometry"]["coordinates"][0]
+            lat = data["geometry"]["coordinates"][1]
+            piracy_grid = self.latlng_to_mgrs(lat, lng)
+
+            publish_data = {}
+            publish_data['grid'] = piracy_grid
+            publish_data['url'] = self.url
             publish_data['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
             publish_data['mapped_data'] = normalized
             publish_data['description'] = data["properties"]["description"]
