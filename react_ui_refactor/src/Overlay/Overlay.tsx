@@ -19,7 +19,6 @@ const OverlayContainerStyle: SxProps = {
 };
 
 export default function Overlay() {
-    const ctx = useAppContext();
     return (
         <Box id="overlay-container" sx={OverlayContainerStyle}>
             <Fab color="primary" id="overlay-open-nav-button" sx={{padding: '16px'}} onClick={() => AppState.Navigation.openSidebar()}>
@@ -28,7 +27,7 @@ export default function Overlay() {
             <Box sx={{ justifySelf: 'stretch' }}> {/* needed as a workaround to make the grid not vertically stretch buttons */}
                 <OverlayInputFields />  
             </Box>
-            <Fab color="primary" id="overlay-open-chat-button" sx={{padding: '16px'}} onClick={() => ctx.ChatSidebar.openSidebar()}>
+            <Fab color="primary" id="overlay-open-chat-button" sx={{padding: '16px'}} onClick={() => AppState.Chat.openSidebar()}>
                 <ChatIcon />
             </Fab>
         </Box>

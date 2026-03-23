@@ -21,8 +21,12 @@ export enum ChatErrorCode {
 }
 
 export interface ChatError {
-    msg: string;
-    code: ChatErrorCode;
+    readonly msg: string;
+    readonly code: ChatErrorCode;
+}
+
+export function IsChatError(obj: any): obj is ChatError {
+    return typeof obj['msg'] === 'string';
 }
 
 export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
@@ -49,7 +53,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         this.updateState(state => ({...state, isLoading: newLoading}));
     }
 
-    newChat = (marker: MarkerData, switchToChat: boolean = true) => {
+    newChat = (marker: MarkerData, switchToChat: boolean = true) => { // Note: Consumers expect this to never fail
         const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], marker: marker};
         const newIndex = switchToChat ? 0 : this.getState().chatIndex;
         this.updateState(state => ({...state, chatIndex: newIndex, chats: [newChat, ...state.chats]}));
@@ -126,6 +130,12 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
     unfocusChatInSidebar = () => {
         if(this.getState().chatIndex === -1) return;
         this.updateState(state => ({...state, chatIndex: -1}));
+    }
+
+    getSidebarFocusedChat = () => {
+        const state = this.getState();
+        if(state.chatIndex === -1) return null;
+        return state.chats[state.chatIndex] as Readonly<Chat>;
     }
 
     getChat = (chatId: string): Readonly<Chat> | null => {
