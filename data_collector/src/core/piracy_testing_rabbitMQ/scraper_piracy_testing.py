@@ -91,10 +91,20 @@ class ScraperPiracyNGA(BaseScraper):
         """
 
         if self.is_new_hash():
-            normalized = convert_nga_to_schema(data)
+            raw_description = data["properties"].get("description")
 
+            # Skip records with no usable description (NaN, None, non-string).
+            # A float/NaN description means the source had no incident text — not worth embedding.
+            if not isinstance(raw_description, str) or not raw_description.strip():
+                self.logger.warning(
+                    f"Skipping incident — description is not a valid string: "
+                    f"{repr(raw_description)} | Available property keys: {list(data['properties'].keys())}"
+                )
+                return None
+
+            normalized = convert_nga_to_schema(data)
             normalized["source_id"] = self.get_stored_hash()
-            normalized["hash_id"] = hashlib.sha256(data["properties"]["description"].encode()).hexdigest()
+            normalized["hash_id"] = hashlib.sha256(raw_description.encode()).hexdigest()
 
             lng = data["geometry"]["coordinates"][0]
             lat = data["geometry"]["coordinates"][1]
@@ -105,7 +115,12 @@ class ScraperPiracyNGA(BaseScraper):
             publish_data['url'] = self.url
             publish_data['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
             publish_data['mapped_data'] = normalized
-            publish_data['description'] = data["properties"]["description"]
+            publish_data['description'] = raw_description
+
+            self.logger.info(
+                f"Publishing piracy incident | MGRS: {piracy_grid} | "
+                f"Description: {raw_description[:120]}{'...' if len(raw_description) > 120 else ''}"
+            )
 
             # Publish raw piracy data to data_processor
             self.publish_site_data_threat(publish_data)
