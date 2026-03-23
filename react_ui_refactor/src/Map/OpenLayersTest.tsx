@@ -49,6 +49,7 @@ import { isMarkerFeature, isZoneFeature } from "./types";
 import { useAppContext } from "../App/AppContext";
 import type { LineData, MarkerData, ZoneData } from "../App/types";
 import MarkerPopup from "./components/MarkerPopup";
+import type { SidebarResponse } from "../API/API";
 
 //  Map / UI constants 
 // Keep these together so it is easy to tweak defaults without hunting through the file.
@@ -200,6 +201,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const [popupMarkerId, setPopupMarkerId] = useState<string | null>(null);
     const [popupPixel, setPopupPixel] = useState<{ x: number; y: number } | null>(null);
     const [popupTab, setPopupTab] = useState(0);
+    const [gridSectionsByMgrs, setGridSectionsByMgrs] = useState(new globalThis.Map<string, SidebarResponse>());
 
     const markersRef = useRef(markers);
     const zonesRef = useRef(zones);
@@ -208,6 +210,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const onInfoRef = useRef(onInfo);
     const onLastClickRef = useRef(onLastClick);
     const onMapEventRef = useRef(onMapEvent);
+    const gridSectionsByMgrsRef = useRef(gridSectionsByMgrs);
+    const gridSectionInFlightRef = useRef(new Set<string>());
 
     markersRef.current = markers;
     zonesRef.current = zones;
@@ -216,6 +220,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     onInfoRef.current = onInfo;
     onLastClickRef.current = onLastClick;
     onMapEventRef.current = onMapEvent;
+    gridSectionsByMgrsRef.current = gridSectionsByMgrs;
 
     const addMarkerData = useCallback((markerData: MarkerData, emitEvent: boolean) => {
         setMarkers((prev) => new globalThis.Map(prev).set(markerData.id, markerData));
@@ -335,6 +340,33 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         setPopupTab(0);
     }, []);
 
+    const maybeFetchGridSection = useCallback((mgrsText?: string | null) => {
+        if (!mgrsText || !global.Endpoint?.getGridSections) {
+            return;
+        }
+
+        if (gridSectionsByMgrsRef.current.has(mgrsText) || gridSectionInFlightRef.current.has(mgrsText)) {
+            return;
+        }
+
+        gridSectionInFlightRef.current.add(mgrsText);
+        void global.Endpoint.getGridSections(mgrsText)
+            .then((response) => {
+                const sidebar = response as SidebarResponse;
+                setGridSectionsByMgrs((prev) => {
+                    const next = new globalThis.Map(prev);
+                    next.set(mgrsText, sidebar);
+                    return next;
+                });
+            })
+            .catch(() => {
+                // Keep popup resilient if sections fetch fails.
+            })
+            .finally(() => {
+                gridSectionInFlightRef.current.delete(mgrsText);
+            });
+    }, []);
+
     const openMarkerPopup = useCallback((markerId: string) => {
         const marker = markersRef.current.get(markerId);
         const map = mapRef.current;
@@ -349,10 +381,11 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             return;
         }
 
+        maybeFetchGridSection(marker.mgrs);
         setPopupMarkerId(markerId);
         setPopupPixel({ x: pixel[0], y: pixel[1] });
         setPopupTab(0);
-    }, [closeMarkerPopup]);
+    }, [closeMarkerPopup, maybeFetchGridSection]);
 
     useEffect(() => {
         if (popupMarkerId && !markers.has(popupMarkerId)) {
@@ -800,6 +833,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     }, [goToRequest]);
 
     const popupMarker = popupMarkerId ? markers.get(popupMarkerId) : undefined;
+    const popupGridSections = popupMarker?.mgrs ? gridSectionsByMgrs.get(popupMarker.mgrs) : undefined;
+    const popupWeatherData = popupGridSections?.weather?.data;
 
     return (
         <div style={{ width: "100%", height: "100%", position: "relative" }}>
@@ -811,11 +846,19 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                     tab={popupTab}
                     onTabChange={setPopupTab}
                     onClose={closeMarkerPopup}
+                    weatherData={popupWeatherData}
+                    gridSections={popupGridSections}
                 />
             )}
         </div>
     );
 }
+
+
+
+
+
+
 
 
 
