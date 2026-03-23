@@ -14,19 +14,19 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         super({name: 'Navigation', sidebarOpen: false});
     }
 
-    openSidebar = (): boolean => {
+    openSidebar = () => {
+        if(this.getState().sidebarOpen) return;
         this.updateState(state => ({...state, sidebarOpen: true}));
         this.emitEvent({type: 'appSidebarVisibilityChanged', sidebar: AppSidebar.Navigation, visible: true});
-        return true;
     }
 
-    closeSidebar = (): boolean => {
+    closeSidebar = () => {
+        if(!this.getState().sidebarOpen) return;
         this.updateState(state => ({...state, sidebarOpen: false}));
         this.emitEvent({type: 'appSidebarVisibilityChanged', sidebar: AppSidebar.Navigation, visible: false});
-        return true;
     }
 
-    isOpen = (): boolean => { return this.getState().sidebarOpen; }
+    isSidebarOpen = (): boolean => { return this.getState().sidebarOpen; }
 
     static initialize() {
         super.initialize(new NavigationDataStore());
@@ -35,6 +35,6 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
 
 declare global {
     interface IAppState {
-        Navigation: NavigationDataStore;
+        readonly Navigation: NavigationDataStore;
     }
 }

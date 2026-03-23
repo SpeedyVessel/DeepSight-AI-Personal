@@ -22,8 +22,8 @@ export interface StateInterfaceBase {
 //      just be careful about cycles in the event graph. This could be enforced with a control variable down the line if we really wanted to.
 //  - Commands for state mutation should create new, shallow-copied objects. React's compare-by-reference still applies since it renders directly
 //      based on state. This means that the `_state` object should always change references when it updates, as well as any fields that change.
-//  - Commands can return whether the mutation was accepted (like an error code or boolean); it shouldn't return the result of the mutation. This is to avoid 
-//      a double-notification for components that need to be aware of exact changes via events and may cause exact changes.
+//  - Commands can return whether the mutation was accepted (like an error code or boolean), or nothing at all; it shouldn't return the result of the mutation. 
+//      This is to avoid a double-notification for components that need to be aware of exact changes via events and may cause exact changes.
 //  - Use `setState` and `updateState` to interact with the state object in subclasses.
 //  - You can add getters for individual state fields that other components may be interested in, but make sure the result is immutable (readonly or better).
 //  - The StateInterface should only contain data, not functions.
