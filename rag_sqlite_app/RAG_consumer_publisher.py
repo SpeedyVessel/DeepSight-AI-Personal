@@ -80,7 +80,7 @@ if __name__ == '__main__':
     # These are the queues you consume from, along with routing keys
     queue_bindings = {
         "rag_priority_queue": {
-            "routing_keys": ["rag.process", "rag.parse", "rag.geo_estimate"],
+            "routing_keys": ["rag.process", "rag.parse", "rag.geo_estimate", "rag.threat_classify"],
             "prefetch_count": 1,
             "max_priority": 10
         },

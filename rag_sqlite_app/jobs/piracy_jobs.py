@@ -88,6 +88,17 @@ Return ONLY valid JSON with exactly these two fields:
 
 ### Helpers ###
 
+def _strip_markdown_fences(text: str) -> str:
+    """Strip markdown code fences that Mistral sometimes wraps JSON responses in."""
+    text = text.strip()
+    if text.startswith("```"):
+        # Remove opening fence (```json or ``` etc.)
+        text = text[text.index("\n") + 1:] if "\n" in text else text
+        # Remove closing fence
+        if text.endswith("```"):
+            text = text[:-3].strip()
+    return text
+
 def _needs_geo_estimation(parsed_data: dict) -> bool:
     """
     Returns True if the parse result has geographic text but no coordinates.
@@ -137,7 +148,7 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
         logging.info("Parse: LLM response received.")
 
         try:
-            parsed_data = json.loads(llm_response.strip())
+            parsed_data = json.loads(_strip_markdown_fences(llm_response))
         except json.JSONDecodeError:
             logging.warning(f"Parse: LLM did not return valid JSON. Raw response: {llm_response}")
             parsed_data = {"raw_llm_response": llm_response.strip(), "parse_error": True}
@@ -210,7 +221,7 @@ def handle_geo_estimate_request(message: dict, llm: Any, publisher: Any) -> None
         logging.info("Geo Estimate: LLM response received.")
 
         try:
-            coords = json.loads(llm_response.strip())
+            coords = json.loads(_strip_markdown_fences(llm_response))
             lat = coords.get('latitude')
             lon = coords.get('longitude')
 
@@ -276,7 +287,7 @@ def handle_threat_classify_request(message: dict, llm: Any, publisher: Any) -> N
         logging.info("Threat Classify: LLM response received.")
 
         try:
-            classification = json.loads(llm_response.strip())
+            classification = json.loads(_strip_markdown_fences(llm_response))
             threat_level = classification.get('threat_level', 'low')
             violence_level = classification.get('violence_level', 'none')
 

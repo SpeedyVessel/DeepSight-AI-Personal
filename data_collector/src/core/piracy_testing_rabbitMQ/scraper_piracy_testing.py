@@ -117,6 +117,9 @@ class ScraperPiracyNGA(BaseScraper):
         publish_data['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
         publish_data['mapped_data'] = normalized
         publish_data['description'] = raw_description
+        # TODO: source_id lives in both mapped_data and top-level. Downstream handlers
+        # expect it at the top level; DB insertion uses it from mapped_data. Consolidate later.
+        publish_data['source_id'] = normalized['source_id']
 
         self.logger.info(
             f"Publishing piracy incident | MGRS: {piracy_grid} | "
