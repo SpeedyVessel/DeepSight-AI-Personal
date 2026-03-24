@@ -8,6 +8,9 @@
     - or simply `pip install -e shared` if you are already at the project root: `path/to/deepsight_ai>`
     - `-e` is an editable flag that will allow your code to see changes to this library without having to run pip install again. 
 
+## Updating the RAG_sqlite_app queues and bindings 
+- Need to update pre_declare_queue if the RAG priority queue is altered.
+
 ## Use
 ### RMQ Publisher
 - You will need to create a 'publisher' object in your code
