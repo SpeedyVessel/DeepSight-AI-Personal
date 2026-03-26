@@ -15,7 +15,7 @@ services:
     environment:
       - WEB_SCRAPER_DELAY_MIN=2  # Faster for dev
       - WEB_SCRAPER_DELAY_MAX=5
-      - SCRAPE_INTERVAL_SECONDS=120 # 1 minute between cycles for testing
+      - SCRAPE_INTERVAL_SECONDS=86400 # 1 day between cycles for testing (this is the value that gets passed!!!)
     volumes:
       - ./data_collector/dev_output/webscraper_data:/app/webdata
       - ./data_collector/dev_output/webscraper_logs:/app/logs

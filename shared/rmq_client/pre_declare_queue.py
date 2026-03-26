@@ -9,3 +9,8 @@ def declare_rag_topology(channel):
         exchange="events",
         routing_key="rag.parse"
         )
+    channel.queue_bind(
+        queue="rag_priority_queue",
+        exchange="events",
+        routing_key="rag.threat_classify"
+    )
