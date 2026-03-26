@@ -665,14 +665,20 @@ class DB_Access:
 
         self.logger.info(f"Getting piracy incident data for source: {incident_id}.")
         try:
+
+        #needed to have the joins for locations and sources or else grid wasn't being passed.
             cur.execute("""
-                        SELECT incident_id, source_id, incident_date, report_date,
-                               latitude, longitude, attack_type, vessel_type, vessel_name,
-                               threat_level, violence_level, deaths, injuries, description,
-                               parser_confidence, parsed_at
-                        FROM piracy_incidents
-                        WHERE incident_id = %s;
+                        SELECT pi.incident_id, pi.source_id, pi.incident_date, pi.report_date,
+                               pi.latitude, pi.longitude, pi.attack_type, pi.vessel_type, pi.vessel_name,
+                               pi.threat_level, pi.violence_level, pi.deaths, pi.injuries, pi.description,
+                               pi.parser_confidence, pi.parsed_at,
+                               l.grid, s.url
+                        FROM piracy_incidents pi
+                        JOIN locations l ON pi.location_id = l.location_id
+                        JOIN sources s ON pi.source_id = s.source_id
+                        WHERE pi.incident_id = %s;
                         """, (str(incident_id),))
+
             results = cur.fetchall()
             columns = [desc[0] for desc in cur.description]
             self.logger.info(f"Found piracy incident data: \nData Type:{type(results)}\nData: {results}.")
