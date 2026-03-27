@@ -3,6 +3,7 @@ import { useState, useRef, useCallback, KeyboardEvent } from 'react';
 import { isValidMGRS } from "../Helpers";
 import { useAppContext } from "../App/AppContext";
 import { ChatFailedEvent, ChatMessageSource, NewChatEvent } from "../App";
+import { IsChatError } from "../App/ChatSidebar/ChatDataStore";
 
 const OverlayInputFieldsStyle: SxProps = {
     display: 'grid',
@@ -16,7 +17,8 @@ const InvalidMRGSCoordinateErrorMessage: string = "Please enter a valid MGRS coo
 enum QuestionInputError {
     None = "",
     TooShort = "Please enter input > 3 characters.",
-    MissingCoords = "Please enter a valid MGRS coordinate before asking a question."
+    MissingCoords = "Please enter a valid MGRS coordinate before asking a question.",
+    FailedToFindCreatedChat = "Internal error: Failed to find created chat!"
 }
 
 export default function OverlayInputFields() {
@@ -24,7 +26,6 @@ export default function OverlayInputFields() {
     const [questionInputError, setQuestionInputError] = useState(QuestionInputError.None);
     const mgrsInputRef = useRef<HTMLInputElement>(null);
     const questionInputRef = useRef<HTMLInputElement>(null);
-    const appContext = useAppContext();
 
     const onGoClicked = useCallback(() => {
         const mgrsValue = mgrsInputRef.current?.value || '';
@@ -66,23 +67,22 @@ export default function OverlayInputFields() {
             return;
         }
 
-        // TODO pan to mgrs value and ask questionValue in the context of that location
-        const cbMain = (event: NewChatEvent) => {
-            appContext.off('newChat', cbMain);
-            appContext.off('chatFailed', cbError)
-            appContext.ChatSidebar.newChatMessage(event.chat.id, questionValue, ChatMessageSource.User);
-            appContext.ChatSidebar.focusChatInSidebar(event.chat.id);
-            appContext.ChatSidebar.openSidebar();
-        };
-        const cbError = (_event: ChatFailedEvent) => {
-            appContext.off('newChat', cbMain);
-            appContext.off('chatFailed', cbError)
-        };
-        appContext.on("chatFailed", cbError)
-        appContext.on("newChat", cbMain);
-        appContext.ChatSidebar.newChat({id: crypto.randomUUID(), mgrs: mgrsValue, timestamp: Date.now(), lat: 0, lon: 0});
-        if(questionInputRef.current) questionInputRef.current.value = "";
-    }, [appContext]);
+        // TODO pan to mgrs value/created marker
+        // todo use newMarker or whatever map api instead of inlining a non-rendered marker
+        AppState.Chat.newChat({id: crypto.randomUUID(), mgrs: mgrsValue, timestamp: Date.now(), lat: 0, lon: 0}, true);
+        const chat = AppState.Chat.getSidebarFocusedChat();
+        if(!chat) {
+            return setQuestionInputError(QuestionInputError.FailedToFindCreatedChat);
+        }
+        const newMessageResult = AppState.Chat.newChatMessage(chat.id, questionValue, ChatMessageSource.User);
+        if(newMessageResult instanceof Promise) {
+            if(questionInputRef.current) questionInputRef.current.value = "";
+        }
+        else if(IsChatError(newMessageResult)) {
+            setQuestionInputError(QuestionInputError.FailedToFindCreatedChat);
+        }
+        
+    }, []);
 
     const sendIfEnterPressed = useCallback((event: KeyboardEvent) => {
         if(event.key === 'Enter') return onGoClicked();

@@ -9,6 +9,8 @@ import { ChatSidebar } from "./ChatSidebar";
 import { AppContextProvider, useAppContext } from "./AppContext";
 import { MapView } from "../Map";
 import { InitializeAPI } from "../API";
+import { NavigationDataStore } from "./NavigationSidebar/NavigationDataStore";
+import { ChatDataStore } from "./ChatSidebar/ChatDataStore";
 
 const theme = createTheme({
   // use system color scheme
@@ -24,8 +26,12 @@ const theme = createTheme({
   }
 });
 
+InitializeAPI();
+NavigationDataStore.initialize();
+ChatDataStore.initialize();
+
 export default function App() {
-  InitializeAPI();
+  
   return (
     <ThemeProvider theme={theme}>
       <AppContextProvider>

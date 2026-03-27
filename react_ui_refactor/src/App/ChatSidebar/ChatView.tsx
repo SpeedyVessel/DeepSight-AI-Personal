@@ -3,13 +3,7 @@ import { Chat, ChatMessage, ChatMessageSource } from "../types";
 import { Send } from "@mui/icons-material";
 import { FormEvent, KeyboardEvent, KeyboardEventHandler, useCallback, useEffect, useRef, useState } from "react";
 import { styled } from '@mui/material/styles';
-
-export interface ChatViewProps {
-    onSendMessage: (message: string) => void; // callback for when the user sends a message
-    readonly disableInput?: boolean; // whether to disable user input
-    readonly showLoading?: boolean; // whether to show the shimmering loading text
-    readonly chat: Chat; // the chat that the ChatView renders.
-}
+import { useDataStoreValue } from "../DataStore";
 
 const UserMessageStyle: SxProps = {
     maxWidth: '75%',
@@ -56,17 +50,23 @@ function ChatLoading() {
 }
 
 // Renders a 'Chat' object. 
-export default function ChatView({onSendMessage, disableInput, chat, showLoading}: ChatViewProps) {
+export default function ChatView() {
     const [inputText, setInputText] = useState("");
+    const showLoading = useDataStoreValue('Chat', state => state.isLoading);
+    const chatIndex = useDataStoreValue('Chat', state => state.chatIndex);
+    const chats = useDataStoreValue('Chat', state => state.chats);
     const messageContainerRef = useRef<HTMLDivElement>()
+
+    if(chatIndex === -1) return;
+    const chat = chats[chatIndex];
 
     // Callback for when the user sends a message. Only triggers onSendMessage when not empty.
     const send = useCallback(() => {
         if(inputText) { 
-            onSendMessage(inputText); 
+            AppState.Chat.newChatMessage(chat.id, inputText, ChatMessageSource.User)
             setInputText(""); 
         }
-    }, [inputText, onSendMessage]);
+    }, [inputText, chat]);
 
     // Helper callback to send the message when the user hits the 'Enter' key.
     const sendIfEnterPressed = useCallback((event: KeyboardEvent) => {
@@ -96,7 +96,7 @@ export default function ChatView({onSendMessage, disableInput, chat, showLoading
                                 variant="outlined" 
                                 sx={{flexGrow: 1}} 
                                 onChange={(event) => { setInputText(event.target.value)}} 
-                                disabled={disableInput}
+                                disabled={showLoading}
                                 value={inputText}
                                 onKeyUp={sendIfEnterPressed}/>
                     <IconButton onClick={send}>

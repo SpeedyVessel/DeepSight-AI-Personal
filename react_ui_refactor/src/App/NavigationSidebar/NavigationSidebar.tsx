@@ -6,32 +6,13 @@ import { Check } from "@mui/icons-material";
 import { useAppContext } from "../AppContext";
 import { AppSidebar } from "../types";
 import { RoutePlanner } from "./RoutePlanner";
+import { useDataStoreValue } from "../DataStore";
 
 export default function NavigationSidebar() {
-    const [navSidebarOpen, setNavSidebarOpen] = useState(false);
-    const AppContext = useAppContext();
-
-    // Emits a visibility change event whenever the navSidebarOpen state changes
-    useEffect(() => 
-        AppContext.emit({type: 'appSidebarVisibilityChanged', sidebar: AppSidebar.Navigation, visible: navSidebarOpen}), 
-    [navSidebarOpen, AppContext]);
-
-    // Registers the command handlers
-    useEffect(() => {
-        return AppContext.NavigationSidebar.register({
-            openSidebar: () => {
-                setNavSidebarOpen(true);
-                return true;
-            },
-            closeSidebar: () => {
-                setNavSidebarOpen(false);
-                return true;
-            }
-        });
-    }, [AppContext]);
+    const navSidebarOpen = useDataStoreValue('Navigation', s => s.sidebarOpen);
 
     return (
-        <Sidebar open={navSidebarOpen} onCloseRequested={() => setNavSidebarOpen(false)} title="Navigation" from={SidebarDirection.Left}>
+        <Sidebar open={navSidebarOpen} onCloseRequested={() => AppState.Navigation.closeSidebar()} title="Navigation" from={SidebarDirection.Left}>
             <Box sx={{width: '20vw'}}>
                 <Accordion disableGutters>
                     <AccordionSummary expandIcon={<ExpandMoreIcon />}>
