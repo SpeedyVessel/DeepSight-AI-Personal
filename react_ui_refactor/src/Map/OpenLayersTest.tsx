@@ -2,7 +2,7 @@
  * OpenLayersTest
  *
  * This component owns the OpenLayers map instance and wires it up to React.
- * Map marker/zone state is owned here and registered into AppContext.MapData.
+ * Map marker/zone state is owned here and registered into AppState.MapData.
  *
  * Important: OpenLayers generally uses [lon, lat] coordinate order.
  */
@@ -46,7 +46,7 @@ import type {
 } from "./types";
 import { isMarkerFeature, isZoneFeature } from "./types";
 
-// Register map data implementation with app context
+// App event access (MapData is registered through AppState.MapDataStore)
 import { useAppContext } from "../App/AppContext";
 import type { LineData, MarkerData, ZoneData } from "../App/types";
 import MarkerPopup from "./components/MarkerPopup";
@@ -431,23 +431,33 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     }, [AppContext]);
 
     useEffect(() => {
-        return AppContext.MapData.register({
-            markers,
+        return AppState.MapData.registerImplementation({
+            get markers() {
+                return markersRef.current;
+            },
             addMarker,
             removeMarker,
             getMarker,
             getAllMarkers,
             clearMarkers,
-            zones,
+            get zones() {
+                return zonesRef.current;
+            },
             getZone,
             getAllZones,
-            lines,
+            get lines() {
+                return linesRef.current;
+            },
             connectMarkers,
             clearLines,
             getLine,
             getAllLines,
         });
-    }, [AppContext, markers, addMarker, removeMarker, getMarker, getAllMarkers, clearMarkers, zones, getZone, getAllZones, lines, connectMarkers, clearLines, getLine, getAllLines]);
+    }, [addMarker, removeMarker, getMarker, getAllMarkers, clearMarkers, getZone, getAllZones, connectMarkers, clearLines, getLine, getAllLines]);
+
+    useEffect(() => {
+        AppState.MapData.syncSnapshot(markers, zones, lines);
+    }, [markers, zones, lines]);
 
     const mapDivRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<OLMap | null>(null);
@@ -857,6 +867,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         </div>
     );
 }
+
+
 
 
 

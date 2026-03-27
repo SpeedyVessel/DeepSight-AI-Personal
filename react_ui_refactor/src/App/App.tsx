@@ -1,4 +1,4 @@
-import { Accordion, AccordionDetails, AccordionSummary, Box, Button, Checkbox, createTheme, CssBaseline, FormControlLabel, FormGroup, ThemeProvider, Typography } from "@mui/material";
+﻿import { Accordion, AccordionDetails, AccordionSummary, Box, Button, Checkbox, createTheme, CssBaseline, FormControlLabel, FormGroup, ThemeProvider, Typography } from "@mui/material";
 import Overlay from "../Overlay";
 import Sidebar, { SidebarDirection } from "../MiscElements/Sidebar";
 import { useState } from "react";
@@ -11,6 +11,7 @@ import { MapView } from "../Map";
 import { InitializeAPI } from "../API";
 import { NavigationDataStore } from "./NavigationSidebar/NavigationDataStore";
 import { ChatDataStore } from "./ChatSidebar/ChatDataStore";
+import { MapDataStore } from "../Map/MapDataStore";
 
 const theme = createTheme({
   // use system color scheme
@@ -29,6 +30,7 @@ const theme = createTheme({
 InitializeAPI();
 NavigationDataStore.initialize();
 ChatDataStore.initialize();
+MapDataStore.initialize();
 
 export default function App() {
   
@@ -49,3 +51,5 @@ export default function App() {
     </ThemeProvider>
   );
 }
+
+
