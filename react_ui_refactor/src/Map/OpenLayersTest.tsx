@@ -48,6 +48,8 @@ import { isMarkerFeature, isZoneFeature } from "./types";
 // Register map data implementation with app context
 import { useAppContext } from "../App/AppContext";
 import type { LineData, MarkerData, ZoneData } from "../App/types";
+import MarkerPopup from "./components/MarkerPopup";
+import type { SidebarResponse } from "../API/API";
 
 //  Map / UI constants 
 // Keep these together so it is easy to tweak defaults without hunting through the file.
@@ -165,18 +167,6 @@ function makeHeatPoint(id: string, lon: number, lat: number, weight: number, nam
 // ---- Popup HTML generators ----
 // We build simple HTML strings for the OL Overlay. This keeps the overlay lightweight.
 // Popup HTML Generators
-function createMarkerPopupHTML(marker: MarkerFeature, markerData: { mgrs: string; timestamp: number }): string {
-    const lonLat = marker.lonLat;
-    return `
-    <div style="font-weight:800; margin-bottom:6px;">${marker.name}</div>
-    <div style="opacity:.9; margin-bottom:4px;">
-      Lat/Lon: <b>${lonLat[1].toFixed(5)}, ${lonLat[0].toFixed(5)}</b>
-    </div>
-    <div style="opacity:.9; margin-bottom:6px;">MGRS: <b>${markerData.mgrs}</b></div>
-    <div style="opacity:.7;">Right-click to delete</div>
-  `;
-}
-
 function createZonePopupHTML(zone: ZoneFeature): string {
     return `
     <div style="font-weight:800; margin-bottom:6px;">${zone.name}</div>
@@ -208,13 +198,29 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const [markers, setMarkers] = useState(new globalThis.Map<string, MarkerData>());
     const [zones] = useState(new globalThis.Map<string, ZoneData>());
     const [lines, setLines] = useState(new globalThis.Map<string, LineData>());
+    const [popupMarkerId, setPopupMarkerId] = useState<string | null>(null);
+    const [popupPixel, setPopupPixel] = useState<{ x: number; y: number } | null>(null);
+    const [popupTab, setPopupTab] = useState(0);
+    const [gridSectionsByMgrs, setGridSectionsByMgrs] = useState(new globalThis.Map<string, SidebarResponse>());
 
     const markersRef = useRef(markers);
     const zonesRef = useRef(zones);
     const linesRef = useRef(lines);
+    const popupMarkerIdRef = useRef<string | null>(popupMarkerId);
+    const onInfoRef = useRef(onInfo);
+    const onLastClickRef = useRef(onLastClick);
+    const onMapEventRef = useRef(onMapEvent);
+    const gridSectionsByMgrsRef = useRef(gridSectionsByMgrs);
+    const gridSectionInFlightRef = useRef(new Set<string>());
+
     markersRef.current = markers;
     zonesRef.current = zones;
     linesRef.current = lines;
+    popupMarkerIdRef.current = popupMarkerId;
+    onInfoRef.current = onInfo;
+    onLastClickRef.current = onLastClick;
+    onMapEventRef.current = onMapEvent;
+    gridSectionsByMgrsRef.current = gridSectionsByMgrs;
 
     const addMarkerData = useCallback((markerData: MarkerData, emitEvent: boolean) => {
         setMarkers((prev) => new globalThis.Map(prev).set(markerData.id, markerData));
@@ -327,6 +333,65 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const getAllLines = useCallback(() => {
         return Array.from(linesRef.current.values());
     }, []);
+
+    const closeMarkerPopup = useCallback(() => {
+        setPopupMarkerId(null);
+        setPopupPixel(null);
+        setPopupTab(0);
+    }, []);
+
+    const maybeFetchGridSection = useCallback((mgrsText?: string | null) => {
+        if (!mgrsText || !global.Endpoint?.getGridSections) {
+            return;
+        }
+
+        if (gridSectionsByMgrsRef.current.has(mgrsText) || gridSectionInFlightRef.current.has(mgrsText)) {
+            return;
+        }
+
+        gridSectionInFlightRef.current.add(mgrsText);
+        void global.Endpoint.getGridSections(mgrsText)
+            .then((response) => {
+                const sidebar = response as SidebarResponse;
+                setGridSectionsByMgrs((prev) => {
+                    const next = new globalThis.Map(prev);
+                    next.set(mgrsText, sidebar);
+                    return next;
+                });
+            })
+            .catch(() => {
+                // Keep popup resilient if sections fetch fails.
+            })
+            .finally(() => {
+                gridSectionInFlightRef.current.delete(mgrsText);
+            });
+    }, []);
+
+    const openMarkerPopup = useCallback((markerId: string) => {
+        const marker = markersRef.current.get(markerId);
+        const map = mapRef.current;
+        if (!marker || !map) {
+            closeMarkerPopup();
+            return;
+        }
+
+        const pixel = map.getPixelFromCoordinate(fromLonLat([marker.lon, marker.lat]));
+        if (!pixel) {
+            closeMarkerPopup();
+            return;
+        }
+
+        maybeFetchGridSection(marker.mgrs);
+        setPopupMarkerId(markerId);
+        setPopupPixel({ x: pixel[0], y: pixel[1] });
+        setPopupTab(0);
+    }, [closeMarkerPopup, maybeFetchGridSection]);
+
+    useEffect(() => {
+        if (popupMarkerId && !markers.has(popupMarkerId)) {
+            closeMarkerPopup();
+        }
+    }, [markers, popupMarkerId, closeMarkerPopup]);
 
     const connectMarkers = useCallback((markerIds: readonly string[]) => {
         if (markerIds.length < 2) {
@@ -510,7 +575,18 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             const center = toLonLat(view.getCenter() ?? fromLonLat(DEFAULT_CENTER)) as LonLat;
             const centerLatLon: LatLon = [center[1], center[0]];
 
-            onInfo?.({ zoom, centerLatLon });
+            onInfoRef.current?.({ zoom, centerLatLon });
+
+            const activePopupMarkerId = popupMarkerIdRef.current;
+            if (activePopupMarkerId) {
+                const popupMarker = markersRef.current.get(activePopupMarkerId);
+                if (popupMarker) {
+                    const pixel = map.getPixelFromCoordinate(fromLonLat([popupMarker.lon, popupMarker.lat]));
+                    if (pixel) {
+                        setPopupPixel({ x: pixel[0], y: pixel[1] });
+                    }
+                }
+            }
         };
 
         map.on("moveend", updateInfo);
@@ -523,7 +599,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         const clickHandler = (evt: MapBrowserEvent<UIEvent>) => {
             const lonLat = toLonLat(evt.coordinate) as LonLat;
             const latLon: LatLon = [lonLat[1], lonLat[0]];
-            onLastClick?.(latLon);
+            onLastClickRef.current?.(latLon);
 
             const clickedFeature = map.forEachFeatureAtPixel(evt.pixel, (f) => f) as Feature | undefined;
 
@@ -531,7 +607,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 const props = clickedFeature.getProperties() as FeatureProperties;
 
                 // Dispatch feature clicked event (lightweight - just coordinates and ID)
-                onMapEvent?.({
+                onMapEventRef.current?.({
                     type: "featureClicked",
                     featureType: props.type,
                     featureId: props.id,
@@ -539,29 +615,14 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 });
 
                 if (isMarkerFeature(props)) {
-                    // For popup, we need the data from store
-                    // Use setTimeout to wait for state update (or better: keep MGRS in feature props)
-                    const markerData = getMarker(props.id);
-                    if (markerData) {
-                        popupElRef.current.innerHTML = createMarkerPopupHTML(props, markerData);
-                    } else {
-                        // Fallback if data not in store yet - use props
-                        popupElRef.current.innerHTML = `
-              <div style="font-weight:800; margin-bottom:6px;">${props.name}</div>
-              <div style="opacity:.9; margin-bottom:4px;">
-                Lat/Lon: <b>${props.lonLat[1].toFixed(5)}, ${props.lonLat[0].toFixed(5)}</b>
-              </div>
-              ${props.mgrs ? `<div style="opacity:.9; margin-bottom:6px;">MGRS: <b>${props.mgrs}</b></div>` : ""}
-              <div style="opacity:.7;">Right-click to delete</div>
-            `;
-                    }
-                    popupOverlayRef.current.setPosition(evt.coordinate);
+                    popupOverlayRef.current.setPosition(undefined);
+                    openMarkerPopup(props.id);
                     return;
                 }
 
                 if (isZoneFeature(props)) {
                     // Dispatch zone clicked event (lightweight)
-                    onMapEvent?.({
+                    onMapEventRef.current?.({
                         type: "zoneClicked",
                         zoneId: props.id,
                         coordinates: latLon,
@@ -569,10 +630,12 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
                     popupElRef.current.innerHTML = createZonePopupHTML(props);
                     popupOverlayRef.current.setPosition(evt.coordinate);
+                    closeMarkerPopup();
                     return;
                 }
             } else {
                 popupOverlayRef.current?.setPosition(undefined);
+                closeMarkerPopup();
             }
 
             // Drop marker only if markers layer is visible
@@ -609,7 +672,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             markersSourceRef.current.addFeature(marker);
 
             // Dispatch lightweight event
-            onMapEvent?.({
+            onMapEventRef.current?.({
                 type: "markerAdded",
                 coordinates: latLon,
                 markerId,
@@ -641,9 +704,12 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             // Remove from map
             markersSourceRef.current.removeFeature(clickedFeature);
             popupOverlayRef.current?.setPosition(undefined);
+            if (popupMarkerId === markerId) {
+                closeMarkerPopup();
+            }
 
             // Dispatch lightweight event
-            onMapEvent?.({
+            onMapEventRef.current?.({
                 type: "markerRemoved",
                 markerId,
                 coordinates: latLon,
@@ -707,7 +773,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         // Clear from map
         markersSourceRef.current.clear();
         popupOverlayRef.current?.setPosition(undefined);
-    }, [requestClearMarkers, clearMarkers]);
+        closeMarkerPopup();
+    }, [requestClearMarkers, clearMarkers, closeMarkerPopup]);
 
     // "Go to" request: pan/zoom to a location, optionally dropping a marker.
     // Go to request effect
@@ -757,7 +824,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             markersSourceRef.current.addFeature(marker);
 
             // Dispatch lightweight event
-            onMapEvent?.({
+            onMapEventRef.current?.({
                 type: "markerAdded",
                 coordinates: [lat, lon],
                 markerId,
@@ -765,5 +832,43 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         }
     }, [goToRequest]);
 
-    return <div ref={mapDivRef} style={{ width: "100%", height: "100%" }} />;
+    const popupMarker = popupMarkerId ? markers.get(popupMarkerId) : undefined;
+    const popupGridSections = popupMarker?.mgrs ? gridSectionsByMgrs.get(popupMarker.mgrs) : undefined;
+    const popupWeatherData = popupGridSections?.weather?.data;
+
+    return (
+        <div style={{ width: "100%", height: "100%", position: "relative" }}>
+            <div ref={mapDivRef} style={{ width: "100%", height: "100%" }} />
+            {popupMarker && popupPixel && (
+                <MarkerPopup
+                    marker={popupMarker}
+                    pixel={popupPixel}
+                    tab={popupTab}
+                    onTabChange={setPopupTab}
+                    onClose={closeMarkerPopup}
+                    weatherData={popupWeatherData}
+                    gridSections={popupGridSections}
+                />
+            )}
+        </div>
+    );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
