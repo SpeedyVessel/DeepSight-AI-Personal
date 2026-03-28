@@ -51,10 +51,12 @@ def main():
         "hash_response_weather": weather_scraper.response_key,
         "wave_queue": "scrape.wave",
         "hash_response_wave": wave_scraper.response_key,
-        "hash_response_piracy": [
-            nga_piracy_scraper.response_key,
-            maritime_exec_piracy_scraper.response_key
-        ]
+        "hash_response_piracy": {
+            "routing_keys": [
+                nga_piracy_scraper.response_key,
+                maritime_exec_piracy_scraper.response_key
+            ]
+        }
         # "oni_queue": "site.oni",
     }
 

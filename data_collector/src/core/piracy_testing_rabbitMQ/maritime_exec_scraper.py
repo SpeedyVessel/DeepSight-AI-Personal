@@ -80,7 +80,7 @@ class ScraperPiracyMaritimeExec(BaseScraper):
         publish_data['raw_text'] = data['raw_text'] + ' ' + data['report_date'] + '.'
 
         self.logger.info(
-            f"Publishing piracy incident | source: {data["source_name"]} | "
+            f"Publishing piracy incident | source: {data['source_name']} | "
             f"Description: {data['raw_text'][:120]}{'...' if len(data['raw_text']) > 120 else ''}"
         )
 
