@@ -1,4 +1,4 @@
-/**
+﻿/**
  * MapView
  *
  * Thin wrapper that hosts the OpenLayers map and translates map events into
@@ -27,7 +27,7 @@ export interface MapViewProps {
     onMarkersCount?: (count: number) => void;
     onMapEvent?: (event: MapEvent) => void;
 
-    // Specific event handlers 
+    // Specific event handlers
     onMarkerAdded?: (marker: { id: string; lat: number; lon: number; mgrs: string }) => void;
     onMarkerRemoved?: (markerId: string) => void;
     onZoneClicked?: (zoneId: string) => void;
@@ -55,11 +55,7 @@ export default function MapView(props: MapViewProps) {
         style,
     } = props;
 
-    // Access centralized data store.
-    //
-    // We only need `getMarker()` here so we can enrich certain events (like markerAdded)
-    // with the full marker payload for convenience.
-    const { getMarker } = useMapData();
+    const markers = useMapData((state) => state.markers);
 
     // Handle map events and notify parent
     const handleMapEvent = useCallback((event: MapEvent) => {
@@ -67,18 +63,12 @@ export default function MapView(props: MapViewProps) {
         onMapEvent?.(event);
 
         // Notify specific handlers.
-        // Keeping these separate makes it easy for consumers to subscribe to either
-        // the generic stream (`onMapEvent`) or specific events.
         switch (event.type) {
             case "markerAdded": {
-                // Small delay: the OpenLayers component may emit the event before React state
-                // finishes updating; waiting a tick ensures `getMarker()` sees the new marker.
-                setTimeout(() => {
-                    const marker = getMarker(event.markerId);
-                    if (marker) {
-                        onMarkerAdded?.(marker);
-                    }
-                }, 50);
+                const marker = markers.get(event.markerId);
+                if (marker) {
+                    onMarkerAdded?.(marker);
+                }
                 break;
             }
             case "markerRemoved": {
@@ -90,7 +80,7 @@ export default function MapView(props: MapViewProps) {
                 break;
             }
         }
-    }, [getMarker, onMarkerAdded, onMarkerRemoved, onZoneClicked, onMapEvent]);
+    }, [markers, onMarkerAdded, onMarkerRemoved, onZoneClicked, onMapEvent]);
 
     return (
         <div className={className} style={style || { width: "100%", height: "100%" }}>

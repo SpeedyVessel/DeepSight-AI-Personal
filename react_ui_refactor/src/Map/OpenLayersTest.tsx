@@ -48,6 +48,7 @@ import { isMarkerFeature, isZoneFeature } from "./types";
 
 // App event access (MapData is registered through AppState.MapDataStore)
 import { useAppContext } from "../App/AppContext";
+import { useDataStoreValue } from "../App/DataStore";
 import type { LineData, MarkerData, ZoneData } from "../App/types";
 import MarkerPopup from "./components/MarkerPopup";
 import type { SidebarResponse } from "../API/API";
@@ -196,9 +197,9 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     } = props;
 
     const AppContext = useAppContext();
-    const [markers, setMarkers] = useState(new globalThis.Map<string, MarkerData>());
-    const [zones] = useState(new globalThis.Map<string, ZoneData>());
-    const [lines, setLines] = useState(new globalThis.Map<string, LineData>());
+    const markers = useDataStoreValue("MapData", (state) => state.markers);
+    const zones = useDataStoreValue("MapData", (state) => state.zones);
+    const lines = useDataStoreValue("MapData", (state) => state.lines);
     const [popupMarkerId, setPopupMarkerId] = useState<string | null>(null);
     const [popupTab, setPopupTab] = useState(0);
     const [gridSectionsByMgrs, setGridSectionsByMgrs] = useState(new globalThis.Map<string, SidebarResponse>());
@@ -228,7 +229,10 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     gridSectionsByMgrsRef.current = gridSectionsByMgrs;
 
     const addMarkerData = useCallback((markerData: MarkerData, emitEvent: boolean) => {
-        setMarkers((prev) => new globalThis.Map(prev).set(markerData.id, markerData));
+        const markerAdded = AppState.MapData.addMarkerData(markerData);
+        if (!markerAdded) {
+            return false;
+        }
         if (emitEvent) {
             AppContext.emit({
                 type: "markerAdded",
@@ -257,11 +261,10 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             return false;
         }
 
-        setLines((prev) => {
-            const next = new globalThis.Map(prev);
-            next.delete(lineId);
-            return next;
-        });
+        const removed = AppState.MapData.removeLine(lineId);
+        if (!removed) {
+            return false;
+        }
 
         const lineFeature = linesSourceRef.current.getFeatureById(lineId);
         if (lineFeature) {
@@ -280,35 +283,41 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             return false;
         }
 
-        setMarkers((prev) => {
-            const next = new globalThis.Map(prev);
-            next.delete(id);
-            return next;
-        });
+        const lineIdsToRemove = Array.from(linesRef.current.values())
+            .filter((line) => line.markerIds.includes(id))
+            .map((line) => line.id);
+
+        const removed = AppState.MapData.removeMarker(id);
+        if (!removed) {
+            return false;
+        }
 
         AppContext.emit({
             type: "markerRemoved",
             markerId: id,
             coordinates: [marker.lat, marker.lon],
         });
-        const lineIdsToRemove = Array.from(linesRef.current.values())
-            .filter((line) => line.markerIds.includes(id))
-            .map((line) => line.id);
-        lineIdsToRemove.forEach((lineId) => removeLineById(lineId, true));
+        lineIdsToRemove.forEach((lineId) => AppContext.emit({ type: "lineRemoved", lineId }));
         return true;
-    }, [AppContext, removeLineById]);
+    }, [AppContext]);
 
     const getMarker = useCallback((id: string) => {
-        return markersRef.current.get(id);
+        return AppState.MapData.getMarker(id);
     }, []);
 
     const getAllMarkers = useCallback(() => {
-        return Array.from(markersRef.current.values());
+        return AppState.MapData.getAllMarkers();
     }, []);
 
     const clearMarkers = useCallback(() => {
         const markersToClear = Array.from(markersRef.current.values());
-        setMarkers(new globalThis.Map());
+        const lineIdsToRemove = Array.from(linesRef.current.keys());
+
+        const cleared = AppState.MapData.clearMarkers();
+        if (!cleared) {
+            return false;
+        }
+
         markersToClear.forEach((marker) => {
             AppContext.emit({
                 type: "markerRemoved",
@@ -316,27 +325,25 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 coordinates: [marker.lat, marker.lon],
             });
         });
-        const lineIdsToRemove = Array.from(linesRef.current.keys());
-        setLines(new globalThis.Map());
         linesSourceRef.current.clear();
         lineIdsToRemove.forEach((lineId) => AppContext.emit({ type: "lineRemoved", lineId }));
         return true;
     }, [AppContext]);
 
     const getZone = useCallback((id: string) => {
-        return zonesRef.current.get(id);
+        return AppState.MapData.getZone(id);
     }, []);
 
     const getAllZones = useCallback(() => {
-        return Array.from(zonesRef.current.values());
+        return AppState.MapData.getAllZones();
     }, []);
 
     const getLine = useCallback((id: string) => {
-        return linesRef.current.get(id);
+        return AppState.MapData.getLine(id);
     }, []);
 
     const getAllLines = useCallback(() => {
-        return Array.from(linesRef.current.values());
+        return AppState.MapData.getAllLines();
     }, []);
 
     const closeMarkerPopup = useCallback(() => {
@@ -409,7 +416,10 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
         const lineId = generateId();
         const lineData: LineData = { id: lineId, markerIds: [...markerIds] };
-        setLines((prev) => new globalThis.Map(prev).set(lineId, lineData));
+        const lineAdded = AppState.MapData.addLineData(lineData);
+        if (!lineAdded) {
+            return false;
+        }
 
         const lineFeature = new Feature({ geometry: new LineString(coordinates.map((coord) => fromLonLat(coord))) });
         const lineProps: LineFeature = { id: lineId, type: "line", markerIds: [...markerIds] };
@@ -424,41 +434,14 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
     const clearLines = useCallback(() => {
         const lineIds = Array.from(linesRef.current.keys());
-        setLines(new globalThis.Map());
+        const cleared = AppState.MapData.clearLines();
+        if (!cleared) {
+            return false;
+        }
         linesSourceRef.current.clear();
         lineIds.forEach((lineId) => AppContext.emit({ type: "lineRemoved", lineId }));
         return true;
     }, [AppContext]);
-
-    useEffect(() => {
-        return AppState.MapData.registerImplementation({
-            get markers() {
-                return markersRef.current;
-            },
-            addMarker,
-            removeMarker,
-            getMarker,
-            getAllMarkers,
-            clearMarkers,
-            get zones() {
-                return zonesRef.current;
-            },
-            getZone,
-            getAllZones,
-            get lines() {
-                return linesRef.current;
-            },
-            connectMarkers,
-            clearLines,
-            getLine,
-            getAllLines,
-        });
-    }, [addMarker, removeMarker, getMarker, getAllMarkers, clearMarkers, getZone, getAllZones, connectMarkers, clearLines, getLine, getAllLines]);
-
-    useEffect(() => {
-        AppState.MapData.syncSnapshot(markers, zones, lines);
-    }, [markers, zones, lines]);
-
     const mapDivRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<OLMap | null>(null);
 
@@ -554,6 +537,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             },
         ];
 
+        const seededZones = new globalThis.Map<string, ZoneData>();
         zonesToSeed.forEach((zone, index) => {
             const id = `zone-${index}`;
             const feature = new Feature(
@@ -570,11 +554,21 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 coordinates: zone.coordinates,
             };
 
+            seededZones.set(id, {
+                id,
+                name: zone.name,
+                coordinates: zone.coordinates,
+                riskScore: zone.riskScore,
+                reason: zone.reason,
+                owner: zone.owner,
+            });
+
             feature.setId(id);
             feature.setProperties(zoneProps);
             feature.setStyle(polygonRiskStyle(zone.name, zone.riskScore));
             zonesSourceRef.current.addFeature(feature);
         });
+        AppState.MapData.setZones(seededZones);
 
         // Seed heat points (use props or default)
         const heatPointsToSeed = seedHeatPoints ?? [
@@ -867,6 +861,10 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         </div>
     );
 }
+
+
+
+
 
 
 
