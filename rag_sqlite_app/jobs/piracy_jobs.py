@@ -148,10 +148,10 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
     source_id = message.get('source_id')
     # There should always be a source ID
     if not source_id:
-        logging.warning(f"Parse: No source_id in message for grid: {grid}, up stream pipeline failure likely.")
+        logging.warning(f"Parse: No source_id in message for source: {source_id}, up stream pipeline failure likely.")
         # TODO: Do we want to skip here as well?
 
-    logging.info(f"\n--- Piracy Parse Request Received for grid: {grid} ---")
+    logging.info(f"\n--- Piracy Parse Request Received for source: {source_id} ---")
 
     if not raw_text:
         logging.warning("Parse: Empty raw_text received, skipping.")
@@ -203,6 +203,7 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
                          f"(region: {parsed_data['location'].get('location_description')})")
         else:
             response_payload['grid'] = _latlng_to_mgrs(parsed_data['location'])
+            logging.info(f"Parsed Grid: {response_payload['grid']}")
             publisher.publish("piracy.parsed", response_payload)
             logging.info(f"--- Parse Complete for grid: {grid} ---")
 
@@ -260,6 +261,7 @@ def handle_geo_estimate_request(message: dict, llm: Any, publisher: Any) -> None
 
     # Always publish to piracy.parsed regardless of estimation success
     message['grid'] = _latlng_to_mgrs(parsed_data['location'])
+    logging.info(f"Parsed Geo Est. Grid: {message['grid']}")
     message['parsed_data'] = parsed_data
     message['timestamp'] = time.time()
     publisher.publish("piracy.parsed", message)
