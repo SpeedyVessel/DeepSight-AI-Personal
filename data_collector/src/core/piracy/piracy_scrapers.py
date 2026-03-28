@@ -396,7 +396,7 @@ def maritime_exec_scrape(p: Playwright):
 
         article_page.close()
 
-    print(piracy_news_articles)
+    # print(piracy_news_articles)
 
     return piracy_news_articles
 

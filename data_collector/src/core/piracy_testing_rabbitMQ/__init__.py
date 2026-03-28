@@ -1,1 +1,2 @@
-from .scraper_piracy_testing import ScraperPiracyNGA
+from .nga_scraper import ScraperPiracyNGA
+from .maritime_exec_scraper import ScraperPiracyMaritimeExec
