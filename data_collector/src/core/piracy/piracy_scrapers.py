@@ -12,7 +12,7 @@ downloads_dir = base_dir / "Downloads"
 # opens Chromium browser to home url specified by the calling function
 # might change to a different browser later if it works better than Chromium
 def start_browser(p, home_url):
-    browser = p.chromium.launch(headless=False)
+    browser = p.chromium.launch(headless=True)
     context = browser.new_context(accept_downloads=True)
     page = context.new_page()
     page.goto(home_url)
@@ -358,13 +358,65 @@ def msci_scrape(p: Playwright):
         json.dump(alert_results, f, indent=2, ensure_ascii=False)
 
 
+def maritime_exec_scrape(p: Playwright):
+    base_url = "https://maritime-executive.com/piracy-news"
+    browser, context, page = start_browser(p, base_url)
+
+    # Uncomment line below if connection is slow and no text being returned/scraper not working
+    #page.wait_for_selector("div.no-padding h1 a") # wait for links to load
+
+    # collect all links to articles on this page
+    links = page.locator("div.no-padding h1 a")
+    urls = []
+    for i in range(links.count()):
+        urls.append(links.nth(i).get_attribute("href"))
+
+    piracy_news_articles = []
+
+    # opens each article in a new tab
+    for url in urls:
+        article_page = context.new_page()
+        article_page.goto(url)
+
+        # Grab date published
+        report_date = article_page.locator(".image p").inner_text()
+
+        # Grab text from paragraphs
+        paragraphs = article_page.locator("#article-container p")
+        article_text = "\n".join(paragraphs.all_inner_texts())
+
+        raw_article = {
+            "raw_text": article_text,
+            "source_name": url,
+            "report_date": report_date
+        }
+
+        # add each article's dict to list of all article dicts
+        piracy_news_articles.append(raw_article)
+
+        article_page.close()
+
+    print(piracy_news_articles)
+
+    return piracy_news_articles
+
+
+
+
 def main():
     with sync_playwright() as p:
-        nga_piracy_scrape(p)
+        #nga_piracy_scrape(p)
         #oni_scrape(p)
         #nga_nav_warnings_scrape(p)
         #imo_scrape(p)
         #msci_scrape(p)
+        articles = maritime_exec_scrape(p)  # returns a list of dicts
+
+        for article in articles:
+            print("Source:", article["source_name"])
+            print("Date:", article["report_date"])
+            print("Text snippet:", article["raw_text"][:200])  # first 200 chars
+            print("-" * 40)  # separator between articles
         #pass
 
 
