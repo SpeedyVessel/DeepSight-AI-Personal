@@ -229,7 +229,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     gridSectionsByMgrsRef.current = gridSectionsByMgrs;
 
     const addMarkerData = useCallback((markerData: MarkerData, emitEvent: boolean) => {
-        const markerAdded = AppState.MapData.addMarkerData(markerData);
+        const markerAdded = AppState.MapData.addMarker(markerData.lat, markerData.lon, markerData.mgrs, markerData.id, markerData.timestamp);
         if (!markerAdded) {
             return false;
         }
@@ -416,7 +416,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
         const lineId = generateId();
         const lineData: LineData = { id: lineId, markerIds: [...markerIds] };
-        const lineAdded = AppState.MapData.addLineData(lineData);
+        const lineAdded = AppState.MapData.connectMarkers(markerIds, lineId);
         if (!lineAdded) {
             return false;
         }
@@ -861,6 +861,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         </div>
     );
 }
+
 
 
 

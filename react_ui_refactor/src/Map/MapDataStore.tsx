@@ -7,38 +7,60 @@ export interface MapDataState extends StateInterfaceBase {
     lines: ReadonlyMap<string, LineData>;
 }
 
+export interface MapMarkerAddedEvent {
+    type: "markerAdded";
+    marker: MarkerData;
+}
+
+export interface MapMarkerRemovedEvent {
+    type: "markerRemoved";
+    marker: MarkerData;
+}
+
+export interface MapMarkersClearedEvent {
+    type: "markersCleared";
+    markerIds: readonly string[];
+}
+
+export interface MapDataEventMap {
+    markerAdded: MapMarkerAddedEvent;
+    markerRemoved: MapMarkerRemovedEvent;
+    markersCleared: MapMarkersClearedEvent;
+}
+
 const EMPTY_MARKERS: ReadonlyMap<string, MarkerData> = new Map();
 const EMPTY_ZONES: ReadonlyMap<string, ZoneData> = new Map();
 const EMPTY_LINES: ReadonlyMap<string, LineData> = new Map();
 
-export class MapDataStore extends DataStoreBase<MapDataState> {
+export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     private constructor() {
         super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES });
     }
 
-    // Internal helper used by map implementation when it already has the full marker payload.
-    addMarkerData = (markerData: MarkerData): boolean => {
+    private addMarkerData = (markerData: MarkerData): boolean => {
         const state = this.getState();
         const nextMarkers = new globalThis.Map(state.markers);
         nextMarkers.set(markerData.id, markerData);
         this.setState({ ...state, markers: nextMarkers });
+        this.emitEvent({ type: "markerAdded", marker: markerData });
         return true;
     };
 
-    addMarker = (lat: number, lon: number, mgrsText?: string): boolean => {
+    addMarker = (lat: number, lon: number, mgrsText?: string, markerId?: string, timestamp?: number): boolean => {
         const markerData: MarkerData = {
-            id: crypto.randomUUID(),
+            id: markerId ?? crypto.randomUUID(),
             lat,
             lon,
             mgrs: mgrsText ?? "",
-            timestamp: Date.now(),
+            timestamp: timestamp ?? Date.now(),
         };
         return this.addMarkerData(markerData);
     };
 
     removeMarker = (id: string): boolean => {
         const state = this.getState();
-        if (!state.markers.has(id)) {
+        const marker = state.markers.get(id);
+        if (!marker) {
             return false;
         }
 
@@ -53,6 +75,7 @@ export class MapDataStore extends DataStoreBase<MapDataState> {
         }
 
         this.setState({ ...state, markers: nextMarkers, lines: nextLines });
+        this.emitEvent({ type: "markerRemoved", marker });
         return true;
     };
 
@@ -66,7 +89,9 @@ export class MapDataStore extends DataStoreBase<MapDataState> {
 
     clearMarkers = (): boolean => {
         const state = this.getState();
+        const markerIds = Array.from(state.markers.keys());
         this.setState({ ...state, markers: EMPTY_MARKERS, lines: EMPTY_LINES });
+        this.emitEvent({ type: "markersCleared", markerIds });
         return true;
     };
 
@@ -125,8 +150,8 @@ export class MapDataStore extends DataStoreBase<MapDataState> {
         return true;
     };
 
-    connectMarkers = (markerIds: readonly string[]): boolean => {
-        const lineData: LineData = { id: crypto.randomUUID(), markerIds: [...markerIds] };
+    connectMarkers = (markerIds: readonly string[], lineId?: string): boolean => {
+        const lineData: LineData = { id: lineId ?? crypto.randomUUID(), markerIds: [...markerIds] };
         return this.addLineData(lineData);
     };
 
@@ -158,6 +183,3 @@ declare global {
         readonly MapData: MapDataStore;
     }
 }
-
-
-
