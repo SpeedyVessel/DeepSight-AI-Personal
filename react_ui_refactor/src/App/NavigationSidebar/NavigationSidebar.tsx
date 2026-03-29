@@ -14,31 +14,13 @@ export default function NavigationSidebar() {
     return (
         <Sidebar open={navSidebarOpen} onCloseRequested={() => AppState.Navigation.closeSidebar()} title="Navigation" from={SidebarDirection.Left}>
             <Box sx={{width: '20vw'}}>
-                <Accordion disableGutters>
-                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                    <Typography component="span">Overlays</Typography>
-                    </AccordionSummary>
-                    <AccordionDetails>
-                        <FormGroup>
-                            <FormControlLabel control={<Checkbox />} label="Grid" />
-                            <FormControlLabel control={<Checkbox />} label="Weather" />
-                            <FormControlLabel control={<Checkbox />} label="Risk" />
-                        </FormGroup>
-                    </AccordionDetails>
-                </Accordion>
+                {/*Can add more accordions for settings/user accounts, grid/weather/risk overlays, etc*/}
                 <Accordion disableGutters>
                     <AccordionSummary expandIcon={<ExpandMoreIcon />}>
                     <Typography component="span">Route Planning</Typography>
                     </AccordionSummary>
                     <AccordionDetails>
                         <RoutePlanner />
-                    </AccordionDetails>
-                </Accordion>
-                <Accordion disableGutters>
-                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                    <Typography component="span">Account</Typography>
-                    </AccordionSummary>
-                    <AccordionDetails>
                     </AccordionDetails>
                 </Accordion>
             </Box>

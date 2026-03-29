@@ -1,17 +1,44 @@
 import { DataStoreBase, StateInterfaceBase } from "../DataStore";
-import { AppSidebar, AppSidebarVisibilityChangedEvent } from "../types";
+import { AppEventBase, AppSidebar, AppSidebarVisibilityChangedEvent, MarkerData } from "../types";
+
+export interface Route {
+    routeName: string;
+    routeId: string;
+}
 
 export interface NavigationState extends StateInterfaceBase {
     sidebarOpen: boolean;
+    newRouteDialogOpen: boolean;
+    routes: Route[];
+    openRouteIndex: number;
+}
+
+export interface NewRouteEvent extends AppEventBase<'newRoute'>{
+    route: Route;
+}
+
+export interface RemoveRouteEvent extends AppEventBase<'removeRoute'>{
+    routeId: string;
 }
 
 export interface NavigationEventMap {
-    'appSidebarVisibilityChanged': AppSidebarVisibilityChangedEvent
+    'appSidebarVisibilityChanged': AppSidebarVisibilityChangedEvent;
+    'newRoute': NewRouteEvent;
+    'removeRoute': RemoveRouteEvent;
+}
+
+export enum AddRouteError {
+    BlankName = "Route name can't be blank!",
+    DuplicateName = "Route with name already exists!"
+}
+
+export enum RemoveRouteError {
+    UnknownRoute = "Route with given ID doesn't exist!"
 }
 
 export class NavigationDataStore extends DataStoreBase<NavigationState, NavigationEventMap> {
     private constructor() {
-        super({name: 'Navigation', sidebarOpen: false});
+        super({name: 'Navigation', sidebarOpen: false, newRouteDialogOpen: false, routes: [], openRouteIndex: -1});
     }
 
     openSidebar = () => {
@@ -27,6 +54,37 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
     }
 
     isSidebarOpen = (): boolean => { return this.getState().sidebarOpen; }
+
+    getActiveRoute = (): Route | null => {
+        if(this.getState().openRouteIndex === -1) return null;
+        return this.getState().routes[this.getState().openRouteIndex];
+    }
+
+    doesRouteWithNameExist = (name: string): boolean => {
+        return this.getState().routes.some(r => r.routeName === name);
+    }
+
+    addRoute = (routeName: string, makeActive = true): AddRouteError | void => {
+        if(!routeName) return AddRouteError.BlankName;
+        if(this.doesRouteWithNameExist(routeName)) return AddRouteError.DuplicateName;
+        const newRoute: Route = {
+            routeName,
+            routeId: crypto.randomUUID()
+        }
+        this.updateState(state => ({...state, routes: [...state.routes, newRoute], openRouteIndex: makeActive ? state.routes.length : state.openRouteIndex}));
+        this.emitEvent({type: 'newRoute', route: newRoute});
+    }
+
+    removeRoute = (routeId: string): RemoveRouteError | void => {
+        const routeIndex = this.getState().routes.findIndex(r => r.routeId === routeId);
+        if(routeIndex === -1) return RemoveRouteError.UnknownRoute;
+        this.updateState(state => {
+            const newRoutes = [...state.routes];
+            newRoutes.splice(routeIndex, 1);
+            return {...state, routes: newRoutes, openRouteIndex: state.openRouteIndex === routeIndex ? -1 : state.openRouteIndex > routeIndex ? state.openRouteIndex - 1 : state.openRouteIndex};
+        });
+        this.emitEvent({type: 'removeRoute', routeId});
+    }
 
     static initialize() {
         super.initialize(new NavigationDataStore());

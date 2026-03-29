@@ -32,7 +32,7 @@ export default function RoutePlanner() {
         setRoutes([...routes, testRoute]);
         setOpenIndex(newIndex);
         return setNrDialogOpen(false);
-    }, [nrDialogOpen, routes, openIndex]);
+    }, [routes]);
 
     return (
         <Stack spacing={1}>
