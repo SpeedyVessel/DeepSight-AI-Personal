@@ -29,7 +29,7 @@ export interface MapDataEventMap {
     markersCleared: MapMarkersClearedEvent;
 }
 
-const EMPTY_MARKERS: ReadonlyMap<string, MarkerData> = new Map();
+const EMPTY_MARKERS: ReadonlyMap<string, MarkerData> = new Map(); // potential optimization: multimap or Map<routeId, MarkerData[]> if we lookup by routeId more often than markerId
 const EMPTY_ZONES: ReadonlyMap<string, ZoneData> = new Map();
 const EMPTY_LINES: ReadonlyMap<string, LineData> = new Map();
 
@@ -40,7 +40,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     private addMarkerData = (markerData: MarkerData): boolean => {
         const state = this.getState();
-        const nextMarkers = new globalThis.Map(state.markers);
+        const nextMarkers = new Map(state.markers);
         nextMarkers.set(markerData.id, markerData);
         this.setState({ ...state, markers: nextMarkers });
         this.emitEvent({ type: "markerAdded", marker: markerData });
