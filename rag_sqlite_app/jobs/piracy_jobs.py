@@ -45,6 +45,10 @@ LOCATION INSTRUCTIONS:
   * Set precision_rating="region"
 - Reserve latitude=0.0, longitude=0.0, precision_rating="unknown" ONLY when absolutely no location is mentioned
 
+DATE INSTRUCTIONS:
+- If an exact day is not provided, project a day from context roughly in at that time
+- Do not use non-numerals in the dates
+
 CRITICAL: If any geographic name appears (ocean, sea, gulf, country, island, port, strait), provide coordinate
 estimates using your knowledge of world geography. Do not default to unknown.
 
