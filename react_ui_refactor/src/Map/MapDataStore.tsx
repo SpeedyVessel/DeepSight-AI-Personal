@@ -1,5 +1,6 @@
 ﻿import { DataStoreBase, StateInterfaceBase } from "../App/DataStore";
 import type { LineData, MarkerData, ZoneData } from "../App/types";
+import * as mgrs from "mgrs";
 
 export interface MapDataState extends StateInterfaceBase {
     markers: ReadonlyMap<string, MarkerData>;
@@ -46,12 +47,14 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return true;
     };
 
-    addMarker = (lat: number, lon: number, mgrsText?: string, markerId?: string, timestamp?: number): boolean => {
+    addMarker = (lat: number, lon: number, ownerRouteId: string, name?: string, mgrsText?: string, markerId?: string, timestamp?: number): boolean => {
         const markerData: MarkerData = {
             id: markerId ?? crypto.randomUUID(),
             lat,
             lon,
-            mgrs: mgrsText ?? "",
+            mgrs: mgrsText ?? mgrs.forward([lon, lat], 5),
+            ownerRouteId,
+            name: name ?? "",
             timestamp: timestamp ?? Date.now(),
         };
         return this.addMarkerData(markerData);

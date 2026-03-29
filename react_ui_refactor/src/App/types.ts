@@ -65,6 +65,8 @@ export interface MarkerData {
     lon: number;
     mgrs: string;
     timestamp: number;
+    ownerRouteId: string;
+    name?: string;
 }
 
 export interface ZoneData {

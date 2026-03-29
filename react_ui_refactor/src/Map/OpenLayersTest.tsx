@@ -656,6 +656,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 lon: latLon[1],
                 mgrs: markerMgrs,
                 timestamp: Date.now(),
+                name: "",
+                ownerRouteId: AppState.Navigation.getActiveRouteId(),
             }, true);
             if (!markerAdded) {
                 return;
@@ -809,6 +811,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 lon,
                 mgrs: markerMgrs,
                 timestamp: Date.now(),
+                name: "",
+                ownerRouteId: AppState.Navigation.getActiveRouteId(),
             }, true);
             if (!markerAdded) {
                 return;
