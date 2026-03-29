@@ -1,9 +1,9 @@
-import { useAppContext } from "../App/AppContext";
-import type { MapDataContextType, MarkerData, ZoneData } from "../App/types";
+﻿import type { MarkerData, ZoneData } from "../App/types";
+import { useDataStoreValue } from "../App/DataStore";
+import type { MapDataState } from "./MapDataStore";
 
-export type { MapDataContextType, MarkerData, ZoneData };
+export type { MarkerData, ZoneData };
 
-export function useMapData(): MapDataContextType {
-    return useAppContext().MapData;
+export function useMapData<DataType>(selector: (state: MapDataState) => DataType): DataType {
+    return useDataStoreValue("MapData", selector);
 }
-

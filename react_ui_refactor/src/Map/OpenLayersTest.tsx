@@ -1,13 +1,14 @@
-/**
+﻿/**
  * OpenLayersTest
  *
  * This component owns the OpenLayers map instance and wires it up to React.
- * Map marker/zone state is owned here and registered into AppContext.MapData.
+ * Map marker/zone state is owned here and registered into AppState.MapData.
  *
  * Important: OpenLayers generally uses [lon, lat] coordinate order.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import * as mgrs from "mgrs";
 
 import OLMap from "ol/Map.js";
@@ -45,8 +46,9 @@ import type {
 } from "./types";
 import { isMarkerFeature, isZoneFeature } from "./types";
 
-// Register map data implementation with app context
+// App event access (MapData is registered through AppState.MapDataStore)
 import { useAppContext } from "../App/AppContext";
+import { useDataStoreValue } from "../App/DataStore";
 import type { LineData, MarkerData, ZoneData } from "../App/types";
 import MarkerPopup from "./components/MarkerPopup";
 import type { SidebarResponse } from "../API/API";
@@ -195,13 +197,17 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     } = props;
 
     const AppContext = useAppContext();
-    const [markers, setMarkers] = useState(new globalThis.Map<string, MarkerData>());
-    const [zones] = useState(new globalThis.Map<string, ZoneData>());
-    const [lines, setLines] = useState(new globalThis.Map<string, LineData>());
+    const markers = useDataStoreValue("MapData", (state) => state.markers);
+    const zones = useDataStoreValue("MapData", (state) => state.zones);
+    const lines = useDataStoreValue("MapData", (state) => state.lines);
     const [popupMarkerId, setPopupMarkerId] = useState<string | null>(null);
-    const [popupPixel, setPopupPixel] = useState<{ x: number; y: number } | null>(null);
     const [popupTab, setPopupTab] = useState(0);
     const [gridSectionsByMgrs, setGridSectionsByMgrs] = useState(new globalThis.Map<string, SidebarResponse>());
+
+    const zonePopupElRef = useRef<HTMLDivElement | null>(null);
+    const zonePopupOverlayRef = useRef<Overlay | null>(null);
+    const markerPopupHostRef = useRef<HTMLDivElement | null>(null);
+    const markerPopupOverlayRef = useRef<Overlay | null>(null);
 
     const markersRef = useRef(markers);
     const zonesRef = useRef(zones);
@@ -223,7 +229,10 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     gridSectionsByMgrsRef.current = gridSectionsByMgrs;
 
     const addMarkerData = useCallback((markerData: MarkerData, emitEvent: boolean) => {
-        setMarkers((prev) => new globalThis.Map(prev).set(markerData.id, markerData));
+        const markerAdded = AppState.MapData.addMarker(markerData.lat, markerData.lon, markerData.mgrs, markerData.id, markerData.timestamp);
+        if (!markerAdded) {
+            return false;
+        }
         if (emitEvent) {
             AppContext.emit({
                 type: "markerAdded",
@@ -252,11 +261,10 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             return false;
         }
 
-        setLines((prev) => {
-            const next = new globalThis.Map(prev);
-            next.delete(lineId);
-            return next;
-        });
+        const removed = AppState.MapData.removeLine(lineId);
+        if (!removed) {
+            return false;
+        }
 
         const lineFeature = linesSourceRef.current.getFeatureById(lineId);
         if (lineFeature) {
@@ -275,35 +283,41 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             return false;
         }
 
-        setMarkers((prev) => {
-            const next = new globalThis.Map(prev);
-            next.delete(id);
-            return next;
-        });
+        const lineIdsToRemove = Array.from(linesRef.current.values())
+            .filter((line) => line.markerIds.includes(id))
+            .map((line) => line.id);
+
+        const removed = AppState.MapData.removeMarker(id);
+        if (!removed) {
+            return false;
+        }
 
         AppContext.emit({
             type: "markerRemoved",
             markerId: id,
             coordinates: [marker.lat, marker.lon],
         });
-        const lineIdsToRemove = Array.from(linesRef.current.values())
-            .filter((line) => line.markerIds.includes(id))
-            .map((line) => line.id);
-        lineIdsToRemove.forEach((lineId) => removeLineById(lineId, true));
+        lineIdsToRemove.forEach((lineId) => AppContext.emit({ type: "lineRemoved", lineId }));
         return true;
-    }, [AppContext, removeLineById]);
+    }, [AppContext]);
 
     const getMarker = useCallback((id: string) => {
-        return markersRef.current.get(id);
+        return AppState.MapData.getMarker(id);
     }, []);
 
     const getAllMarkers = useCallback(() => {
-        return Array.from(markersRef.current.values());
+        return AppState.MapData.getAllMarkers();
     }, []);
 
     const clearMarkers = useCallback(() => {
         const markersToClear = Array.from(markersRef.current.values());
-        setMarkers(new globalThis.Map());
+        const lineIdsToRemove = Array.from(linesRef.current.keys());
+
+        const cleared = AppState.MapData.clearMarkers();
+        if (!cleared) {
+            return false;
+        }
+
         markersToClear.forEach((marker) => {
             AppContext.emit({
                 type: "markerRemoved",
@@ -311,33 +325,31 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 coordinates: [marker.lat, marker.lon],
             });
         });
-        const lineIdsToRemove = Array.from(linesRef.current.keys());
-        setLines(new globalThis.Map());
         linesSourceRef.current.clear();
         lineIdsToRemove.forEach((lineId) => AppContext.emit({ type: "lineRemoved", lineId }));
         return true;
     }, [AppContext]);
 
     const getZone = useCallback((id: string) => {
-        return zonesRef.current.get(id);
+        return AppState.MapData.getZone(id);
     }, []);
 
     const getAllZones = useCallback(() => {
-        return Array.from(zonesRef.current.values());
+        return AppState.MapData.getAllZones();
     }, []);
 
     const getLine = useCallback((id: string) => {
-        return linesRef.current.get(id);
+        return AppState.MapData.getLine(id);
     }, []);
 
     const getAllLines = useCallback(() => {
-        return Array.from(linesRef.current.values());
+        return AppState.MapData.getAllLines();
     }, []);
 
     const closeMarkerPopup = useCallback(() => {
         setPopupMarkerId(null);
-        setPopupPixel(null);
         setPopupTab(0);
+        markerPopupOverlayRef.current?.setPosition(undefined);
     }, []);
 
     const maybeFetchGridSection = useCallback((mgrsText?: string | null) => {
@@ -369,21 +381,16 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
     const openMarkerPopup = useCallback((markerId: string) => {
         const marker = markersRef.current.get(markerId);
-        const map = mapRef.current;
-        if (!marker || !map) {
+        if (!marker) {
             closeMarkerPopup();
             return;
         }
 
-        const pixel = map.getPixelFromCoordinate(fromLonLat([marker.lon, marker.lat]));
-        if (!pixel) {
-            closeMarkerPopup();
-            return;
-        }
-
+        const markerCoordinate = fromLonLat([marker.lon, marker.lat]);
+        zonePopupOverlayRef.current?.setPosition(undefined);
+        markerPopupOverlayRef.current?.setPosition(markerCoordinate);
         maybeFetchGridSection(marker.mgrs);
         setPopupMarkerId(markerId);
-        setPopupPixel({ x: pixel[0], y: pixel[1] });
         setPopupTab(0);
     }, [closeMarkerPopup, maybeFetchGridSection]);
 
@@ -409,7 +416,10 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
         const lineId = generateId();
         const lineData: LineData = { id: lineId, markerIds: [...markerIds] };
-        setLines((prev) => new globalThis.Map(prev).set(lineId, lineData));
+        const lineAdded = AppState.MapData.connectMarkers(markerIds, lineId);
+        if (!lineAdded) {
+            return false;
+        }
 
         const lineFeature = new Feature({ geometry: new LineString(coordinates.map((coord) => fromLonLat(coord))) });
         const lineProps: LineFeature = { id: lineId, type: "line", markerIds: [...markerIds] };
@@ -424,31 +434,14 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
     const clearLines = useCallback(() => {
         const lineIds = Array.from(linesRef.current.keys());
-        setLines(new globalThis.Map());
+        const cleared = AppState.MapData.clearLines();
+        if (!cleared) {
+            return false;
+        }
         linesSourceRef.current.clear();
         lineIds.forEach((lineId) => AppContext.emit({ type: "lineRemoved", lineId }));
         return true;
     }, [AppContext]);
-
-    useEffect(() => {
-        return AppContext.MapData.register({
-            markers,
-            addMarker,
-            removeMarker,
-            getMarker,
-            getAllMarkers,
-            clearMarkers,
-            zones,
-            getZone,
-            getAllZones,
-            lines,
-            connectMarkers,
-            clearLines,
-            getLine,
-            getAllLines,
-        });
-    }, [AppContext, markers, addMarker, removeMarker, getMarker, getAllMarkers, clearMarkers, zones, getZone, getAllZones, lines, connectMarkers, clearLines, getLine, getAllLines]);
-
     const mapDivRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<OLMap | null>(null);
 
@@ -474,9 +467,6 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
     // Popup overlay is a DOM element managed by OpenLayers (not React) for performance.
     // Popup overlay
-    const popupElRef = useRef<HTMLDivElement | null>(null);
-    const popupOverlayRef = useRef<Overlay | null>(null);
-
     // Map initialization runs once (or when seeding inputs change) and sets up event handlers.
     // Initialize map
     useEffect(() => {
@@ -501,20 +491,35 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             view,
         });
 
-        // Create and configure popup overlay
-        const popupEl = document.createElement("div");
-        Object.assign(popupEl.style, POPUP_STYLE);
+        // Create and configure zone popup overlay (plain HTML)
+        const zonePopupEl = document.createElement("div");
+        Object.assign(zonePopupEl.style, POPUP_STYLE);
 
-        const popup = new Overlay({
-            element: popupEl,
+        const zonePopup = new Overlay({
+            element: zonePopupEl,
             positioning: "bottom-center",
             stopEvent: true,
             offset: [0, -14],
         });
 
-        map.addOverlay(popup);
-        popupElRef.current = popupEl;
-        popupOverlayRef.current = popup;
+        map.addOverlay(zonePopup);
+        zonePopupElRef.current = zonePopupEl;
+        zonePopupOverlayRef.current = zonePopup;
+
+        // Create and configure marker popup overlay (React portal host)
+        const markerPopupHost = document.createElement("div");
+        markerPopupHost.style.pointerEvents = "auto";
+
+        const markerPopup = new Overlay({
+            element: markerPopupHost,
+            positioning: "bottom-center",
+            stopEvent: true,
+            offset: [0, -14],
+        });
+
+        map.addOverlay(markerPopup);
+        markerPopupHostRef.current = markerPopupHost;
+        markerPopupOverlayRef.current = markerPopup;
 
         // Seed zones (use props or default)
         const zonesToSeed = seedZones ?? [
@@ -532,6 +537,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             },
         ];
 
+        const seededZones = new globalThis.Map<string, ZoneData>();
         zonesToSeed.forEach((zone, index) => {
             const id = `zone-${index}`;
             const feature = new Feature(
@@ -548,11 +554,21 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 coordinates: zone.coordinates,
             };
 
+            seededZones.set(id, {
+                id,
+                name: zone.name,
+                coordinates: zone.coordinates,
+                riskScore: zone.riskScore,
+                reason: zone.reason,
+                owner: zone.owner,
+            });
+
             feature.setId(id);
             feature.setProperties(zoneProps);
             feature.setStyle(polygonRiskStyle(zone.name, zone.riskScore));
             zonesSourceRef.current.addFeature(feature);
         });
+        AppState.MapData.setZones(seededZones);
 
         // Seed heat points (use props or default)
         const heatPointsToSeed = seedHeatPoints ?? [
@@ -577,16 +593,6 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
             onInfoRef.current?.({ zoom, centerLatLon });
 
-            const activePopupMarkerId = popupMarkerIdRef.current;
-            if (activePopupMarkerId) {
-                const popupMarker = markersRef.current.get(activePopupMarkerId);
-                if (popupMarker) {
-                    const pixel = map.getPixelFromCoordinate(fromLonLat([popupMarker.lon, popupMarker.lat]));
-                    if (pixel) {
-                        setPopupPixel({ x: pixel[0], y: pixel[1] });
-                    }
-                }
-            }
         };
 
         map.on("moveend", updateInfo);
@@ -603,7 +609,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
             const clickedFeature = map.forEachFeatureAtPixel(evt.pixel, (f) => f) as Feature | undefined;
 
-            if (clickedFeature && popupElRef.current && popupOverlayRef.current) {
+            if (clickedFeature) {
                 const props = clickedFeature.getProperties() as FeatureProperties;
 
                 // Dispatch feature clicked event (lightweight - just coordinates and ID)
@@ -615,7 +621,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 });
 
                 if (isMarkerFeature(props)) {
-                    popupOverlayRef.current.setPosition(undefined);
+                    zonePopupOverlayRef.current?.setPosition(undefined);
                     openMarkerPopup(props.id);
                     return;
                 }
@@ -628,13 +634,13 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                         coordinates: latLon,
                     });
 
-                    popupElRef.current.innerHTML = createZonePopupHTML(props);
-                    popupOverlayRef.current.setPosition(evt.coordinate);
+                    if (zonePopupElRef.current) { zonePopupElRef.current.innerHTML = createZonePopupHTML(props); }
+                    zonePopupOverlayRef.current?.setPosition(evt.coordinate);
                     closeMarkerPopup();
                     return;
                 }
             } else {
-                popupOverlayRef.current?.setPosition(undefined);
+                zonePopupOverlayRef.current?.setPosition(undefined);
                 closeMarkerPopup();
             }
 
@@ -703,7 +709,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
             // Remove from map
             markersSourceRef.current.removeFeature(clickedFeature);
-            popupOverlayRef.current?.setPosition(undefined);
+            zonePopupOverlayRef.current?.setPosition(undefined);
             if (popupMarkerId === markerId) {
                 closeMarkerPopup();
             }
@@ -729,8 +735,10 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             mapDiv.removeEventListener("contextmenu", preventContextMenu);
             map.setTarget(undefined);
             mapRef.current = null;
-            popupElRef.current = null;
-            popupOverlayRef.current = null;
+            zonePopupElRef.current = null;
+            zonePopupOverlayRef.current = null;
+            markerPopupHostRef.current = null;
+            markerPopupOverlayRef.current = null;
         };
     }, [seedZones, seedHeatPoints]);
 
@@ -772,7 +780,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
         // Clear from map
         markersSourceRef.current.clear();
-        popupOverlayRef.current?.setPosition(undefined);
+        zonePopupOverlayRef.current?.setPosition(undefined);
         closeMarkerPopup();
     }, [requestClearMarkers, clearMarkers, closeMarkerPopup]);
 
@@ -839,20 +847,38 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     return (
         <div style={{ width: "100%", height: "100%", position: "relative" }}>
             <div ref={mapDivRef} style={{ width: "100%", height: "100%" }} />
-            {popupMarker && popupPixel && (
+            {popupMarker && markerPopupHostRef.current && createPortal(
                 <MarkerPopup
                     marker={popupMarker}
-                    pixel={popupPixel}
+                    anchored
                     tab={popupTab}
                     onTabChange={setPopupTab}
                     onClose={closeMarkerPopup}
                     weatherData={popupWeatherData}
-                    gridSections={popupGridSections}
-                />
+                />,
+                markerPopupHostRef.current
             )}
         </div>
     );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
