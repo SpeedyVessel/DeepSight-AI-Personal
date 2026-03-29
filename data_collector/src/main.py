@@ -73,7 +73,7 @@ def main():
     # Start webscrapers
     for scraper in scrapers.values():
         scraper.start()
-    nga_piracy_scraper.start()
+    # nga_piracy_scraper.start()
     maritime_exec_piracy_scraper.start()
     logger.info("All services running. Press CTRL+C to stop.")
 

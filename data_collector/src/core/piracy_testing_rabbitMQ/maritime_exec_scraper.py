@@ -48,7 +48,12 @@ class ScraperPiracyMaritimeExec(BaseScraper):
                 article_page.goto(url)
 
                 # Grab date published
-                report_date = article_page.locator(".image p").inner_text()
+                # TODO: verify .image p selector against live site — times out if element is missing
+                try:
+                    report_date = article_page.locator(".image p").inner_text(timeout=5000)
+                except Exception:
+                    report_date = ""
+                    self.logger.warning(f"Failed to get report date for {url}.")
 
                 # Grab text from paragraphs
                 paragraphs = article_page.locator("#article-container p")

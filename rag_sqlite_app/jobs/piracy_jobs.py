@@ -202,7 +202,7 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
             logging.info(f"Parse: Routed to geo estimation for grid: {grid} "
                          f"(region: {parsed_data['location'].get('location_description')})")
         else:
-            response_payload['grid'] = _latlng_to_mgrs(parsed_data['location'])
+            response_payload['grid'] = _latlng_to_mgrs(parsed_data)
             logging.info(f"Parsed Grid: {response_payload['grid']}")
             publisher.publish("piracy.parsed", response_payload)
             logging.info(f"--- Parse Complete for grid: {grid} ---")
