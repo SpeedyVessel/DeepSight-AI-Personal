@@ -81,7 +81,7 @@ class ScraperPiracyMaritimeExec(BaseScraper):
         publish_data = {}
         publish_data['grid'] = ''
         publish_data['url'] = data["source_name"]
-        publish_data['source_id'] = self.url
+        publish_data['source_id'] = self.get_stored_hash()
         publish_data['timestamp'] = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
         publish_data['raw_text'] = data['raw_text'] + ' ' + data['report_date'] + '.'
 
