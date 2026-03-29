@@ -14,7 +14,7 @@ const BtnStyle: SxProps = { flex: '0 1 auto' }
 export default function RPMarker({marker, onRequestRemove}: RPMarkerProps) {
     return (
         <Box sx={ContainerStyle}>
-            <Typography variant="subtitle1" sx={TextStyle}>{marker.name}</Typography>
+            <Typography variant="subtitle1" sx={TextStyle}>{marker.name || marker.mgrs}</Typography>
             <IconButton size="small" sx={BtnStyle}>
                 <GpsFixed />
             </IconButton>

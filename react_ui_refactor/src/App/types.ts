@@ -162,3 +162,12 @@ export interface IAppContext {
     off<EventType extends keyof AppEvents>(eventType: EventType, callback: (event: AppEvents[EventType]) => void): void;
     emit<EventType extends keyof AppEvents>(event: AppEvents[EventType]): void;
 }
+
+// From Gemini, better version of Readonly that works recursively.
+export type DeepReadonly<T> = T extends (infer R)[]
+  ? ReadonlyArray<DeepReadonly<R>> // Handle arrays
+  : T extends Function
+  ? T // Keep functions as is
+  : T extends object
+  ? { readonly [P in keyof T]: DeepReadonly<T[P]> } // Handle objects recursively
+  : T; // Handle primitives

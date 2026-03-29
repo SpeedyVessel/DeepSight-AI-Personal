@@ -67,10 +67,10 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             return false;
         }
 
-        const nextMarkers = new globalThis.Map(state.markers);
+        const nextMarkers = new Map(state.markers);
         nextMarkers.delete(id);
 
-        const nextLines = new globalThis.Map(state.lines);
+        const nextLines = new Map(state.lines);
         for (const [lineId, line] of state.lines.entries()) {
             if (line.markerIds.includes(id)) {
                 nextLines.delete(lineId);
@@ -135,7 +135,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             }
         }
 
-        const nextLines = new globalThis.Map(state.lines);
+        const nextLines = new Map(state.lines);
         nextLines.set(lineData.id, lineData);
         this.setState({ ...state, lines: nextLines });
         return true;
@@ -147,7 +147,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             return false;
         }
 
-        const nextLines = new globalThis.Map(state.lines);
+        const nextLines = new Map(state.lines);
         nextLines.delete(lineId);
         this.setState({ ...state, lines: nextLines });
         return true;

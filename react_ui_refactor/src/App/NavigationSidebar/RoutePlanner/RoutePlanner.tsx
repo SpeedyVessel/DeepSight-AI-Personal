@@ -1,5 +1,5 @@
-import { Box, Button, Collapse, List, ListItem, ListSubheader, Stack } from "@mui/material";
-import { useCallback, useState } from "react";
+import { Box, Button, Collapse, List, ListItem, ListSubheader, Paper, Stack, Typography } from "@mui/material";
+import { useCallback, useMemo, useState } from "react";
 import NewRouteDialog, { NewRouteDialogEventSource } from "./NewRouteDialog";
 import RPMarker from "./RPMarker";
 import { useDataStoreValue } from "../../DataStore";
@@ -10,6 +10,8 @@ export default function RoutePlanner() {
     const openIndex = useDataStoreValue('Navigation', s => s.openRouteIndex);
     const markers = useDataStoreValue('MapData', m => m.markers);
 
+    const sortedMarkers = useMemo(() => Map.groupBy(markers,([,marker]) => marker.ownerRouteId), [markers])
+
     const onNrDialogClose = useCallback((source: NewRouteDialogEventSource, routeName?: string): string | void => {
         if(source === NewRouteDialogEventSource.Cancel) return AppState.Navigation.setNewRouteDialogOpen(false);
         const error = AppState.Navigation.addRoute(routeName ?? "", true);
@@ -17,43 +19,56 @@ export default function RoutePlanner() {
         return AppState.Navigation.setNewRouteDialogOpen(false)
     }, []);
 
+    const getMarkerListForRoute = useCallback((routeId: string) => {
+        const routeMarkers = sortedMarkers.get(routeId);
+        if(!routeMarkers || routeMarkers.length === 0) return (
+            <ListItem sx={{pl: 4}} dense>
+                <Typography sx={{pl: 4, fontStyle: 'italic'}}>No markers for this route yet!</Typography>
+            </ListItem>
+        );
+
+        return routeMarkers.map(([, marker], index) => (
+            <ListItem sx={{pl: 4}} dense key={index}>
+                <RPMarker marker={marker} onRequestRemove={(m) => { 
+                        console.log("Requesting removal of marker with id " + m.id);
+                        AppState.MapData.removeMarker(m.id);
+                    }} />
+            </ListItem>
+        ));
+    }, [sortedMarkers]);
+
     return (
-        <Stack spacing={1}>
-            <Stack direction={"row"} justifyContent={"space-around"}>
-                <Button>Collapse All</Button>
-                <Button variant="contained" onClick={() => AppState.Navigation.setNewRouteDialogOpen(true)}>New Route</Button>
-                { nrDialogOpen && <NewRouteDialog onAction={onNrDialogClose}/> }
+        <Paper elevation={4} sx={{width: '100%', height: '100%', padding: 2}}>
+            <Stack spacing={1}>
+                <Stack direction={"row"} justifyContent={"space-around"}>
+                    <Button variant="contained" onClick={() => AppState.Navigation.setNewRouteDialogOpen(true)}>New Route</Button>
+                    { nrDialogOpen && <NewRouteDialog onAction={onNrDialogClose}/> }
+                </Stack>
+                <Paper elevation={5} sx={{width: '100%', height: '100%'}}>
+                    <List sx={{width: '100%', maxHeight: '80vh'}} dense>
+                        {routes.flatMap((route, routeIndex) => {
+                            return [
+                                (
+                                    <ListSubheader key={-routeIndex - 1} sx={{cursor: 'default', backgroundColor: 'inherit'}} onClick={() => AppState.Navigation.toggleActiveRoute(route.routeId)}>
+                                        {route.routeName}
+                                    </ListSubheader>
+                                ),
+                                (
+                                    <Collapse key={routeIndex + 1} in={routeIndex === openIndex}>
+                                        <List disablePadding dense>
+                                            {
+                                                // fundamental assumption: insertion order is preserved
+                                                // optimization: keying by ownerRouteId in MapData would speed this up
+                                                getMarkerListForRoute(route.routeId)
+                                            }
+                                        </List>
+                                    </Collapse>
+                                )
+                            ];
+                        })}
+                    </List>
+                </Paper>
             </Stack>
-            <List sx={{width: '100%', maxHeight: '80vh'}} dense>
-                {routes.flatMap((route, routeIndex) => {
-                    return [
-                        (
-                            <ListSubheader key={routeIndex} sx={{cursor: 'default'}} onClick={() => AppState.Navigation.toggleActiveRoute(route.routeId)}>
-                                {route.routeName}
-                            </ListSubheader>
-                        ),
-                        (<Collapse key={routeIndex} in={routeIndex === openIndex}>
-                            <List disablePadding dense>
-                                {
-                                    // fundamental assumption: insertion order is preserved
-                                    // optimization: keying by ownerRouteId in MapData would speed this up
-                                    // doing a temporary Map.groupBy is another approach
-                                    Array.from(markers, ([, marker]) => { 
-                                        if(marker.ownerRouteId !== route.routeId) return null;
-                                        return (
-                                            <ListItem sx={{pl: 4}} dense>
-                                                <RPMarker marker={marker} onRequestRemove={(m) => {
-                                                    AppState.MapData.removeMarker(m.id);
-                                                }}></RPMarker>
-                                            </ListItem>
-                                        )
-                                    })
-                                }
-                            </List>
-                        </Collapse>)
-                    ];
-                })}
-            </List>
-        </Stack>
+        </Paper>
     )
 }
