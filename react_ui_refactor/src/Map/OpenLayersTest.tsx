@@ -229,7 +229,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     gridSectionsByMgrsRef.current = gridSectionsByMgrs;
 
     const addMarkerData = useCallback((markerData: MarkerData, emitEvent: boolean) => {
-        const markerAdded = AppState.MapData.addMarker(markerData.lat, markerData.lon, markerData.mgrs, markerData.id, markerData.timestamp);
+        const markerAdded = AppState.MapData.addMarker(markerData.lat, markerData.lon, markerData.ownerRouteId, markerData.name, markerData.mgrs, markerData.id, markerData.timestamp);
         if (!markerAdded) {
             return false;
         }
@@ -251,6 +251,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             lon,
             mgrs: markerMgrs,
             timestamp: Date.now(),
+            ownerRouteId: AppState.Navigation.getActiveRouteId(),
         };
         return addMarkerData(markerData, true);
     }, [addMarkerData]);
