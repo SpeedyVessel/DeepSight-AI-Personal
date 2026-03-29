@@ -123,8 +123,8 @@ def _latlng_to_mgrs(parsed_data: dict, precision: int = 4) -> str:
     Converts lat/lon to MGRS.
     """
     location = parsed_data.get('location', {})
-    latitude = location.get('latitude')
-    longitude = location.get('longitude')
+    latitude = location.get('latitude') or 0.0
+    longitude = location.get('longitude') or 0.0
     converter = mgrs.MGRS()
     mgrs_string = converter.toMGRS(latitude, longitude, MGRSPrecision=precision)
 
@@ -197,7 +197,7 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
         }
 
         # Routing decision
-        if not parsed_data.get('parse_error') and _needs_geo_estimation(parsed_data):
+        if not parsed_data.get('parse_error') and _needs_geo_estimation(parsed_data.get('location', {})):
             publisher.publish("piracy.geo_estimate", response_payload)
             logging.info(f"Parse: Routed to geo estimation for grid: {grid} "
                          f"(region: {parsed_data['location'].get('location_description')})")
