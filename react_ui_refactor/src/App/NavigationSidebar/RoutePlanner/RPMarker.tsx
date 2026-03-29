@@ -1,10 +1,10 @@
 import { Box, IconButton, SxProps, Typography } from "@mui/material";
-import { MarkerFeature } from "../../../Map";
 import { Delete, GpsFixed } from "@mui/icons-material";
+import { MarkerData } from "../../types";
 
 export interface RPMarkerProps {
-    readonly marker: MarkerFeature;
-    onRequestRemove: (marker: Readonly<MarkerFeature>) => void;
+    readonly marker: MarkerData;
+    onRequestRemove: (marker: Readonly<MarkerData>) => void;
 }
 
 const ContainerStyle: SxProps = {display: 'flex', gap: '2px', alignItems: 'center', flexDirection: 'row', width: '100%'}

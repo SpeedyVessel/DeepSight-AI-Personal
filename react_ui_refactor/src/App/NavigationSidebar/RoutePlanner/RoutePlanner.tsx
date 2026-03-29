@@ -1,61 +1,54 @@
 import { Box, Button, Collapse, List, ListItem, ListSubheader, Stack } from "@mui/material";
 import { useCallback, useState } from "react";
 import NewRouteDialog, { NewRouteDialogEventSource } from "./NewRouteDialog";
-import { MarkerFeature } from "../../../Map";
 import RPMarker from "./RPMarker";
-
-interface Route {
-    routeName: string;
-    markers: MarkerFeature[];
-}
+import { useDataStoreValue } from "../../DataStore";
 
 export default function RoutePlanner() {
-    const [nrDialogOpen, setNrDialogOpen] = useState(false);
-    const [routes, setRoutes] = useState<Route[]>([])
-    const [openIndex, setOpenIndex] = useState(-1);
+    const nrDialogOpen = useDataStoreValue('Navigation', s => s.newRouteDialogOpen);
+    const routes = useDataStoreValue('Navigation', s => s.routes);
+    const openIndex = useDataStoreValue('Navigation', s => s.openRouteIndex);
+    const markers = useDataStoreValue('MapData', m => m.markers);
 
     const onNrDialogClose = useCallback((source: NewRouteDialogEventSource, routeName?: string): string | void => {
-        if(source === NewRouteDialogEventSource.Cancel) return setNrDialogOpen(false);
-        if(!routeName) return "Route name can't be blank!";
-
-        if(routes.find(v => v.routeName === routeName)) return "Route with name already exists!";
-        
-        const newIndex = routes.length;
-        const testRoute: Route = {
-            routeName: routeName,
-            markers: [
-                {id: "anid", lonLat: [0,0], mgrs: 'asdf', name: 'Marker 0', type: 'marker'},
-                {id: "anid2", lonLat: [0,0], mgrs: 'asdf', name: 'Marker 1', type: 'marker'},
-                {id: "anid3", lonLat: [0,0], mgrs: 'asdf', name: 'Marker 2', type: 'marker'}
-            ]
-        }
-        setRoutes([...routes, testRoute]);
-        setOpenIndex(newIndex);
-        return setNrDialogOpen(false);
-    }, [routes]);
+        if(source === NewRouteDialogEventSource.Cancel) return AppState.Navigation.setNewRouteDialogOpen(false);
+        const error = AppState.Navigation.addRoute(routeName ?? "", true);
+        if(error) return error as string;
+        return AppState.Navigation.setNewRouteDialogOpen(false)
+    }, []);
 
     return (
         <Stack spacing={1}>
             <Stack direction={"row"} justifyContent={"space-around"}>
                 <Button>Collapse All</Button>
-                <Button variant="contained" onClick={() => setNrDialogOpen(true)}>New Route</Button>
+                <Button variant="contained" onClick={() => AppState.Navigation.setNewRouteDialogOpen(true)}>New Route</Button>
                 { nrDialogOpen && <NewRouteDialog onAction={onNrDialogClose}/> }
             </Stack>
             <List sx={{width: '100%', maxHeight: '80vh'}} dense>
                 {routes.flatMap((route, routeIndex) => {
                     return [
-                        (<ListSubheader key={routeIndex} sx={{cursor: 'default'}} onClick={() => setOpenIndex(routeIndex === openIndex ? -1 : routeIndex)}>{route.routeName}</ListSubheader>),
+                        (
+                            <ListSubheader key={routeIndex} sx={{cursor: 'default'}} onClick={() => AppState.Navigation.toggleActiveRoute(route.routeId)}>
+                                {route.routeName}
+                            </ListSubheader>
+                        ),
                         (<Collapse key={routeIndex} in={routeIndex === openIndex}>
                             <List disablePadding dense>
-                                { route.markers.map((marker, markerIndex) => {
-                                    return (
-                                        <ListItem sx={{pl: 4}} dense>
-                                            <RPMarker marker={marker} onRequestRemove={(m) => {
-                                                route.markers.splice(markerIndex, 1);
-                                                setRoutes([...routes]);
-                                            }}></RPMarker>
-                                        </ListItem>)
-                                })}
+                                {
+                                    // fundamental assumption: insertion order is preserved
+                                    // optimization: keying by ownerRouteId in MapData would speed this up
+                                    // doing a temporary Map.groupBy is another approach
+                                    Array.from(markers, ([, marker]) => { 
+                                        if(marker.ownerRouteId !== route.routeId) return null;
+                                        return (
+                                            <ListItem sx={{pl: 4}} dense>
+                                                <RPMarker marker={marker} onRequestRemove={(m) => {
+                                                    AppState.MapData.removeMarker(m.id);
+                                                }}></RPMarker>
+                                            </ListItem>
+                                        )
+                                    })
+                                }
                             </List>
                         </Collapse>)
                     ];

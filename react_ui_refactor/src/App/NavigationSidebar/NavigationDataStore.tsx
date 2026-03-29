@@ -36,6 +36,10 @@ export enum RemoveRouteError {
     UnknownRoute = "Route with given ID doesn't exist!"
 }
 
+export enum SetActiveRouteError {
+    UnknownRoute = "Route with given ID doesn't exist!"
+}
+
 export class NavigationDataStore extends DataStoreBase<NavigationState, NavigationEventMap> {
     private constructor() {
         super({name: 'Navigation', sidebarOpen: false, newRouteDialogOpen: false, routes: [], openRouteIndex: -1});
@@ -69,6 +73,10 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         return this.getState().routes.some(r => r.routeName === name);
     }
 
+    getNewRouteDialogOpen = (): boolean => {
+        return this.getState().newRouteDialogOpen;
+    }
+
     addRoute = (routeName: string, makeActive = true): AddRouteError | void => {
         if(!routeName) return AddRouteError.BlankName;
         if(this.doesRouteWithNameExist(routeName)) return AddRouteError.DuplicateName;
@@ -89,6 +97,22 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
             return {...state, routes: newRoutes, openRouteIndex: state.openRouteIndex === routeIndex ? -1 : state.openRouteIndex > routeIndex ? state.openRouteIndex - 1 : state.openRouteIndex};
         });
         this.emitEvent({type: 'removeRoute', routeId});
+    }
+
+    setNewRouteDialogOpen = (open: boolean) => {
+        this.updateState(state => ({...state, newRouteDialogOpen: open}));
+    }
+
+    setActiveRoute = (routeId: string): SetActiveRouteError | void => {
+        const routeIndex = this.getState().routes.findIndex(r => r.routeId === routeId);
+        if(routeIndex === -1) return SetActiveRouteError.UnknownRoute;
+        this.updateState(state => ({...state, openRouteIndex: routeIndex}));
+    }
+
+    toggleActiveRoute = (routeId: string): SetActiveRouteError | void => {
+        const routeIndex = this.getState().routes.findIndex(r => r.routeId === routeId);
+        if(routeIndex === -1) return SetActiveRouteError.UnknownRoute;
+        this.updateState(state => ({...state, openRouteIndex: state.openRouteIndex === routeIndex ? -1 : routeIndex}));
     }
 
     static initialize() {
