@@ -31,7 +31,7 @@ export interface StateInterfaceBase {
 // use events for accurate side effects. Remember to use a selector with `useSyncExternalStore` (or its associate `use` wrapper) to retrieve parts of the
 // state as needed for efficient rendering. See existing usages for examples.
 export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeMap = {}> {
-    constructor(DefaultConstructedStateInterface: StateInterface) {
+    protected constructor(DefaultConstructedStateInterface: StateInterface) {
         this._state = DefaultConstructedStateInterface;
         this.onEvent = this._bus.on.bind(this._bus);
         this.offEvent = this._bus.off.bind(this._bus);
