@@ -46,8 +46,10 @@ LOCATION INSTRUCTIONS:
 - Reserve latitude=0.0, longitude=0.0, precision_rating="unknown" ONLY when absolutely no location is mentioned
 
 DATE INSTRUCTIONS:
-- If an exact day is not provided, project a day from context roughly in at that time
-- Do not use non-numerals in the dates
+- When a day of the month is not specified and vague terms like Early, Mid, or Late are used:
+    - use 1 for Early
+    - use 15 for Mid
+    - use 28 for Late
 
 CRITICAL: If any geographic name appears (ocean, sea, gulf, country, island, port, strait), provide coordinate
 estimates using your knowledge of world geography. Do not default to unknown.
