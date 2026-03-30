@@ -1,5 +1,5 @@
 import { Box, Button, Collapse, List, ListItem, ListSubheader, Paper, Stack, Typography } from "@mui/material";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import NewRouteDialog, { NewRouteDialogEventSource } from "./NewRouteDialog";
 import RPMarker from "./RPMarker";
 import { useDataStoreValue } from "../../DataStore";
@@ -36,6 +36,18 @@ export default function RoutePlanner() {
             </ListItem>
         ));
     }, [sortedMarkers]);
+
+    useEffect(() => {
+        // todo: only draw lines on selected route, once we hide other markers
+        for(const markers of sortedMarkers.values()) {
+            markers.forEach(([, marker], index, array) => {
+                if(index === 0) return;
+                if(!AppState.MapData.connectMarkers([array[index -1][1].id, marker.id])) {
+                    console.log("Failed to connect markers with ids " + array[index -1][1].id + " and " + marker.id);
+                }
+            });
+        }
+    }, [sortedMarkers])
 
     return (
         <Paper elevation={4} sx={{width: '100%', height: '100%', padding: 2}}>

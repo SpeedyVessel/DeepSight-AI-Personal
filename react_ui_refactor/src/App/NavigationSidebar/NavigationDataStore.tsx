@@ -64,7 +64,7 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         return this.getState().routes[this.getState().openRouteIndex];
     }
 
-    getActiveRouteId = (): string => {
+    getActiveRouteId = (): "default" | string => {
         const activeRoute = this.getActiveRoute();
         return activeRoute ? activeRoute.routeId : "default";
     }
