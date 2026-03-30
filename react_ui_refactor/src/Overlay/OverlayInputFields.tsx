@@ -4,6 +4,8 @@ import { isValidMGRS } from "../Helpers";
 import { useAppContext } from "../App/AppContext";
 import { ChatFailedEvent, ChatMessageSource, NewChatEvent } from "../App";
 import { IsChatError } from "../App/ChatSidebar/ChatDataStore";
+import { useDataStoreValue } from "../App/DataStore";
+import * as mgrs from "mgrs";
 
 const OverlayInputFieldsStyle: SxProps = {
     display: 'grid',
@@ -26,6 +28,7 @@ export default function OverlayInputFields() {
     const [questionInputError, setQuestionInputError] = useState(QuestionInputError.None);
     const mgrsInputRef = useRef<HTMLInputElement>(null);
     const questionInputRef = useRef<HTMLInputElement>(null);
+    const markers = useDataStoreValue('MapData', m => m.markers);
 
     const onGoClicked = useCallback(() => {
         const mgrsValue = mgrsInputRef.current?.value || '';
@@ -69,7 +72,7 @@ export default function OverlayInputFields() {
 
         // TODO pan to mgrs value/created marker
         // todo use newMarker or whatever map api instead of inlining a non-rendered marker
-        AppState.Chat.newChat({id: crypto.randomUUID(), mgrs: mgrsValue, timestamp: Date.now(), lat: 0, lon: 0}, true);
+        AppState.Chat.newChat({id: crypto.randomUUID(), mgrs: mgrsValue, timestamp: Date.now(), lat: 0, lon: 0, ownerRouteId: 'default'}, true);
         const chat = AppState.Chat.getSidebarFocusedChat();
         if(!chat) {
             return setQuestionInputError(QuestionInputError.FailedToFindCreatedChat);
@@ -82,7 +85,7 @@ export default function OverlayInputFields() {
             setQuestionInputError(QuestionInputError.FailedToFindCreatedChat);
         }
         
-    }, []);
+    }, [markers]);
 
     const sendIfEnterPressed = useCallback((event: KeyboardEvent) => {
         if(event.key === 'Enter') return onGoClicked();
