@@ -78,24 +78,59 @@ def process_rag_query(message: dict, llm, publisher) -> None:
 
         logging.info(f"RAG Step 1 (Extraction): MGRS identified and normalized: {mgrs_query}")
 
-        # Step 2: Retrieve relevant documents with Milvus filter
-        search_kwargs = {"k": 11}
+        # Step 2A: Retrieve relevant weather documents (Precise)
+        retrieved_weather_docs = []
         if mgrs_query and mgrs_query != "UNKNOWN":
-            filter_expr = f'mgrs == "{mgrs_query}"'
-            search_kwargs['expr'] = filter_expr
-            logging.info(f"RAG Step 2 (Retrieval): Using filter: {filter_expr}")
+            weather_filter = f'mgrs == "{mgrs_query}" and record_type == "weather"'
+            weather_retriever = vector_store.as_retriever(search_kwargs={"k": 5, "expr": weather_filter})
+            retrieved_weather_docs = weather_retriever.invoke(question)
+            logging.info(f"RAG Step 2A (Weather): Retrieved {len(retrieved_weather_docs)} documents.")
 
-        retriever = vector_store.as_retriever(search_kwargs=search_kwargs)
-        retrieved_docs = retriever.invoke(question)
-        logging.info(f"RAG Step 2 (Retrieval): Retrieved {len(retrieved_docs)} documents.")
-        logging.info(f"Document retrieved for prompt: \n{retrieved_docs}")
+        # Step 2B: Retrieve relevant Piracy documents
+        retrieved_piracy_docs = []
+        if mgrs_query and mgrs_query != "UNKNOWN":
+            # 1. First, check for an exact match at this grid
+            exact_piracy_filter = f'mgrs == "{mgrs_query}" and record_type == "piracy"'
+            retriever_exact = vector_store.as_retriever(search_kwargs={"k": 6, "expr": exact_piracy_filter})
+            retrieved_piracy_docs = retriever_exact.invoke(question)
+
+            if retrieved_piracy_docs:
+                logging.info(f"RAG Step 2B (Piracy): Found {len(retrieved_piracy_docs)} exact matches.")
+            else:
+                # 2. No exact match? Expand search to 10KM or 100KM Grid
+                logging.info(f"RAG Step 2B (Piracy): No exact match. Expanding search...")
+                
+                if len(mgrs_query) >= 7:
+                    # 10KM grid (e.g., 38NNG 1XXX 2XXX)
+                    prefix = mgrs_query[:5]
+                    digits = mgrs_query[5:]
+                    half = len(digits) // 2
+                    e10k = digits[0]     # First digit of Easting (the '1')
+                    n10k = digits[half]  # First digit of Northing (the '2')
+                    h_minus_1 = half - 1
+                    
+                    # Pattern: ^PREFIX E_DIGIT [N digits] N_DIGIT [N digits] $
+                    # This ensures we match the 10KM block precisely at the correct digit positions.
+                    piracy_filter = f'mgrs regexp "^{prefix}{e10k}[0-9]{{{h_minus_1}}}{n10k}[0-9]{{{h_minus_1}}}$" and record_type == "piracy"'
+                    logging.info(f"RAG Step 2B (Piracy): Precise 10km filter: {piracy_filter}")
+                else:
+                    # Fallback to 100km if grid is too short
+                    broad_grid = mgrs_query[:5]
+                    piracy_filter = f'mgrs like "{broad_grid}%" and record_type == "piracy"'
+                    logging.info(f"RAG Step 2B (Piracy): Grid too short, using 100km filter: {broad_grid}")
+
+                piracy_retriever = vector_store.as_retriever(search_kwargs={"k": 6, "expr": piracy_filter})
+                retrieved_piracy_docs = piracy_retriever.invoke(question)
+                logging.info(f"RAG Step 2B (Piracy): Expanded search retrieved {len(retrieved_piracy_docs)} documents.")
+
+        combined_docs = retrieved_weather_docs + retrieved_piracy_docs
 
         # Step 3: Format prompt
         formatted_prompt = RAG_PROMPT_TEMPLATE.format(
             input=question,
             context='\n\n'.join([
                 f"{doc.page_content}\nSource URL:{doc.metadata.get('url', 'unknown')}"
-                for doc in retrieved_docs
+                for doc in combined_docs
             ])
         )
 
@@ -108,7 +143,7 @@ def process_rag_query(message: dict, llm, publisher) -> None:
             "request_id": request_id,
             "original_prompt": question,
             "grid": mgrs_query,
-            "retrieved_count": len(retrieved_docs),
+            "retrieved_count": len(combined_docs),
             "summary": llm_response_text.strip(),
             "timestamp": time.time()
         }
