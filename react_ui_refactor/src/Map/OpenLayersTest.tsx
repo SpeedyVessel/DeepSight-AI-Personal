@@ -758,6 +758,17 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             const featureId = feature.getId();
             if (typeof featureId === "string" && !markers.has(featureId)) {
                 source.removeFeature(feature);
+                zonePopupOverlayRef.current?.setPosition(undefined);
+                if (popupMarkerId === featureId) {
+                    closeMarkerPopup();
+                }
+
+                // Dispatch lightweight event
+                onMapEventRef.current?.({
+                    type: "markerRemoved",
+                    markerId: featureId,
+                    coordinates: [0,0], // todo these are dummy coordinates, but we may not need the event anyways
+                });
             }
         }
     }, [markers]);
