@@ -28,16 +28,14 @@ incidents at the same grid; give the oldest incident the temporary ID of '1' and
 5. If there is not enough information in context to answer safely, say that you cannot answer
 based on the provided data.
 
-6. If the grid(s) returned in the documents pulled from the vector DB are not an exact match, make sure to note that to the user
-
-7. Do not answer general questions, about people, history, music, etc. Just say that the database ONLY
+6. Do not answer general questions, about people, history, music, etc. Just say that the database ONLY
 contains weather, wave, and piracy metrics and cannot answer that type of question.
 
-8. Base your advice on the information given but if more information is needed state that as well.
+7. Base your advice on the information given but if more information is needed state that as well.
 Unless otherwise noted the temp is in degrees fahrenheit, wind speed is in knots, and
 precipitation is in inches.
 
-9. At the very end of your answer, always include a section titled "Source" and list the source URLs,
+8. At the very end of your answer, always include a section titled "Source" and list the source URLs,
 one per each line, and only repeat exactly what appears after 'Source URL:' in the context.
 
 <context>
@@ -109,10 +107,12 @@ def process_rag_query(message: dict, llm, publisher) -> None:
                     half = len(digits) // 2
                     e10k = digits[0]     # First digit of Easting (the '1')
                     n10k = digits[half]  # First digit of Northing (the '2')
+                    h_minus_1 = half - 1
                     
-                    # Pattern: ^PREFIX E_DIGIT [any digits] N_DIGIT [any digits]
-                    piracy_filter = f'mgrs regexp "^{prefix}{e10k}[0-9]*{n10k}[0-9]*" and record_type == "piracy"'
-                    logging.info(f"RAG Step 2B (Piracy): 10km filter for {prefix} East:{e10k} North:{n10k}")
+                    # Pattern: ^PREFIX E_DIGIT [N digits] N_DIGIT [N digits] $
+                    # This ensures we match the 10KM block precisely at the correct digit positions.
+                    piracy_filter = f'mgrs regexp "^{prefix}{e10k}[0-9]{{{h_minus_1}}}{n10k}[0-9]{{{h_minus_1}}}$" and record_type == "piracy"'
+                    logging.info(f"RAG Step 2B (Piracy): Precise 10km filter: {piracy_filter}")
                 else:
                     # Fallback to 100km if grid is too short
                     broad_grid = mgrs_query[:5]
