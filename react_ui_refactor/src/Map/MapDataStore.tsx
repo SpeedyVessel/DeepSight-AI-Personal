@@ -129,6 +129,12 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         this.updateState(state => ({ ...state, selectedMarkerId: markerId }));
     }
 
+    setMarkerName = (markerId: string, name: string): boolean => {
+        if(!name) return false;
+        this.updateState(state => ({...state, markers: new Map(state.markers).set(markerId, {...state.markers.get(markerId)!, name: name})}));
+        return true;
+    }
+
     addLineData = (lineData: LineData): boolean => {
         const state = this.getState();
 

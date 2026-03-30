@@ -186,7 +186,7 @@ export default function MarkerPopup(props: MarkerPopupProps) {
                 }}
             >
                 <Typography variant="h6" sx={{ fontSize: 30, fontWeight: 500 }}>
-                    Point ({marker.mgrs})
+                    {marker.name || `Point ${marker.mgrs}`}
                 </Typography>
                 <IconButton size="small" onClick={onClose} sx={{ color: "#f5f5f5", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 1 }}>
                     <CloseIcon fontSize="small" />
