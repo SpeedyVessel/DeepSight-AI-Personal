@@ -87,8 +87,6 @@ export interface GoToRequest {
   lat: number;
   lon: number;
   zoom?: number;
-  dropMarker?: boolean;
-  mgrs?: string;
 }
 
 // Seed data interfaces
@@ -112,7 +110,6 @@ export interface OpenLayersTestProps {
   showZones: boolean;
   showMarkers: boolean;
   showHeatIncidents: boolean;
-  goToRequest?: GoToRequest | null;
   onInfo?: (info: OLInfo) => void;
   onLastClick?: (latLon: LatLon | null) => void;
   onMarkersCount?: (count: number) => void;

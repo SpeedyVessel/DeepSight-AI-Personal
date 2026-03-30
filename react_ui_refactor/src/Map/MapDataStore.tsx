@@ -1,12 +1,14 @@
 ﻿import { DataStoreBase, StateInterfaceBase } from "../App/DataStore";
 import type { LineData, MarkerData, ZoneData } from "../App/types";
 import * as mgrs from "mgrs";
+import { GoToRequest } from "./types";
 
 export interface MapDataState extends StateInterfaceBase {
     markers: ReadonlyMap<string, MarkerData>;
     zones: ReadonlyMap<string, ZoneData>;
     lines: ReadonlyMap<string, LineData>;
     selectedMarkerId?: string;
+    goToRequest?: GoToRequest;
 }
 
 export interface MapMarkerAddedEvent {
@@ -36,7 +38,7 @@ const EMPTY_LINES: ReadonlyMap<string, LineData> = new Map();
 
 export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     private constructor() {
-        super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES, selectedMarkerId: undefined });
+        super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES });
     }
 
     private addMarkerData = (markerData: MarkerData): boolean => {
@@ -168,6 +170,10 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         this.setState({ ...state, lines: EMPTY_LINES });
         return true;
     };
+
+    goTo = (request: GoToRequest) => {
+        this.updateState(state => ({ ...state, goToRequest: request }));
+    }
 
     getLines = (): ReadonlyMap<string, LineData> => {
         return this.getState().lines;

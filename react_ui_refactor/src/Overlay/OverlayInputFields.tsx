@@ -1,9 +1,11 @@
-import { Box, Button, FormHelperText, SxProps, TextField } from "@mui/material";
+import { Box, Button, FormHelperText, IconButton, InputAdornment, SxProps, TextField } from "@mui/material";
 import { useState, useCallback, KeyboardEvent, useEffect } from 'react';
 import { isValidMGRS } from "../Helpers";
-import { ChatMessageSource } from "../App";
+import { ChatMessageSource, MarkerData } from "../App";
 import { IsChatError } from "../App/ChatSidebar/ChatDataStore";
 import { useDataStoreValue } from "../App/DataStore";
+import { GpsFixed } from "@mui/icons-material";
+import * as mgrs from "mgrs";
 
 const OverlayInputFieldsStyle: SxProps = {
     display: 'grid',
@@ -26,8 +28,31 @@ export default function OverlayInputFields() {
     const [questionInputError, setQuestionInputError] = useState(QuestionInputError.None);
     const [mgrsInputValue, setMgrsInputValue] = useState("");
     const [questionInputValue, setQuestionInputValue] = useState("");
+    const [mgrsShouldDropMarker, setMgrsShouldDropMarker] = useState(false);
     const markers = useDataStoreValue('MapData', m => m.markers);
     const selectedMarker = useDataStoreValue('MapData', m => m.selectedMarkerId);
+
+    const panToInputMGRS = useCallback((_event?: any, dropMarker?: boolean) => {
+        setMgrsInputHasError(false);
+        const mgrsValue = mgrsInputValue.trim();
+        if(!isValidMGRS(mgrsValue)) {
+            setMgrsInputHasError(true);
+            return false;
+        }
+        const [lon, lat] = mgrs.toPoint(mgrsValue);
+        dropMarker ??= mgrsShouldDropMarker;
+
+        console.log('Panning to MGRS:', mgrsValue, 'with coords:', lat, lon, 'dropMarker:', dropMarker);
+        AppState.MapData.goTo({lat, lon});
+        if(dropMarker) {
+            if(!AppState.MapData.addMarker(lat, lon, AppState.Navigation.getActiveRouteId(), "", mgrsValue)) {
+                console.error('Failed to add marker for MGRS coordinate:', mgrsValue);
+                return false;
+            }
+            setMgrsShouldDropMarker(false);
+        }
+        return true;
+    }, [mgrsInputValue, mgrsShouldDropMarker]);
 
     const onGoClicked = useCallback(() => {
         const mgrsValue = mgrsInputValue.trim();
@@ -42,12 +67,7 @@ export default function OverlayInputFields() {
 
         // if we have a mgrs but not a question, just pan to the coords
         if(mgrsValue && !questionValue) {
-            if(!isValidMGRS(mgrsValue)) { // there might be room for optimization with the isValidMGRS and parseMGRSParts usages
-                setMgrsInputHasError(true);
-                return;
-            }
-
-            // TODO pan to mgrs value
+            panToInputMGRS();
             return;
         }
 
@@ -69,9 +89,28 @@ export default function OverlayInputFields() {
             return;
         }
 
-        // TODO pan to mgrs value/created marker
-        // todo use newMarker or whatever map api instead of inlining a non-rendered marker
-        AppState.Chat.newChat({id: crypto.randomUUID(), mgrs: mgrsValue, timestamp: Date.now(), lat: 0, lon: 0, ownerRouteId: 'default'}, true);
+        let markerData: MarkerData | undefined;
+        const unregister = AppState.MapData.onEvent('markerAdded', ({ marker }) => { markerData = marker; });
+        const panSuccess = panToInputMGRS();
+        unregister();
+        if(!panSuccess) {
+            console.error('Failed to pan to MGRS coordinate on Go click:', mgrsValue);
+            return;
+        }
+
+        if(!markerData) {
+            if(!selectedMarker) {
+                console.error('Failed to find marker data for new marker added after panning to MGRS coordinate. This should not happen. MGRS:', mgrsValue);
+                return;
+            }
+            markerData = markers.get(selectedMarker);
+            if(!markerData) {
+                console.error('Failed to find marker data for selected marker after panning to MGRS coordinate. This should not happen. Selected marker id:', selectedMarker);
+                return;
+            }
+        }
+
+        AppState.Chat.newChat(markerData, true);
         const chat = AppState.Chat.getSidebarFocusedChat();
         if(!chat) {
             return setQuestionInputError(QuestionInputError.FailedToFindCreatedChat);
@@ -84,7 +123,7 @@ export default function OverlayInputFields() {
             setQuestionInputError(QuestionInputError.FailedToFindCreatedChat);
         }
         
-    }, [mgrsInputValue, questionInputValue]);
+    }, [mgrsInputValue, questionInputValue, panToInputMGRS, selectedMarker, markers]);
 
     const sendIfEnterPressed = useCallback((event: KeyboardEvent) => {
         if(event.key === 'Enter') return onGoClicked();
@@ -97,12 +136,16 @@ export default function OverlayInputFields() {
             const markerData = markers.get(selectedMarker);
             if(markerData) {
                 setMgrsInputValue(markerData.mgrs);
+                setMgrsInputHasError(false);
+                setMgrsShouldDropMarker(false);
             }
         }
     }, [selectedMarker, markers])
 
     useEffect(() => AppState.MapData.onEvent('markerAdded', ({ marker }) => {
         setMgrsInputValue(marker.mgrs);
+        setMgrsInputHasError(false);
+        setMgrsShouldDropMarker(false);
     }), []);
 
     return (
@@ -114,8 +157,18 @@ export default function OverlayInputFields() {
                         sx={{backgroundColor: 'black', borderRadius: 1}}
                         onKeyUp={sendIfEnterPressed}
                         value={mgrsInputValue}
-                        onChange={(e) => setMgrsInputValue(e.target.value)}
-                        slotProps={{inputLabel: {shrink: !!mgrsInputValue}}} />
+                        onChange={(e) => { setMgrsInputValue(e.target.value); setMgrsShouldDropMarker(true); }}
+                        slotProps={{
+                            inputLabel: {shrink: !!mgrsInputValue}, 
+                            input: {
+                                    endAdornment: (
+                                        <InputAdornment position="end">
+                                            <IconButton size="small" edge="end" onClick={panToInputMGRS}>
+                                                <GpsFixed />
+                                            </IconButton>
+                                        </InputAdornment>
+                                    )
+                                }}}/>
             <TextField  autoComplete="off" 
                         variant="filled" 
                         label="Ask a question about this location" 

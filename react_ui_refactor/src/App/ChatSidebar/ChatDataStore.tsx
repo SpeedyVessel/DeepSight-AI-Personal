@@ -52,7 +52,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         if(newLoading === this.getState().isLoading) return;
         this.updateState(state => ({...state, isLoading: newLoading}));
     }
-
+    // todo use id instead of marker?
     newChat = (marker: MarkerData, switchToChat: boolean = true) => { // Note: Consumers expect this to never fail
         const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], marker: marker};
         const newIndex = switchToChat ? 0 : this.getState().chatIndex;

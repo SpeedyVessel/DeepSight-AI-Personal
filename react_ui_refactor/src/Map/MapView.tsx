@@ -19,7 +19,6 @@ export interface MapViewProps {
 
     // Control tokens
     requestClearMarkers?: number;
-    goToRequest?: GoToRequest;
 
     // Event callbacks
     onInfo?: (info: OLInfo) => void;
@@ -43,7 +42,6 @@ export default function MapView(props: MapViewProps) {
         showMarkers = true,
         showHeatIncidents = true,
         requestClearMarkers,
-        goToRequest,
         onInfo,
         onLastClick,
         onMarkersCount,
@@ -89,7 +87,6 @@ export default function MapView(props: MapViewProps) {
                 showMarkers={showMarkers}
                 showHeatIncidents={showHeatIncidents}
                 requestClearMarkers={requestClearMarkers}
-                goToRequest={goToRequest}
                 onInfo={onInfo}
                 onLastClick={onLastClick}
                 onMarkersCount={onMarkersCount}
