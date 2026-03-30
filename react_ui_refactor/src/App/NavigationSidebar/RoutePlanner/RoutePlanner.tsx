@@ -39,8 +39,9 @@ export default function RoutePlanner() {
 
     useEffect(() => {
         // todo: only draw lines on selected route, once we hide other markers
-        for(const markers of sortedMarkers.values()) {
-            markers.forEach(([, marker], index, array) => {
+        for(const currentMarkers of sortedMarkers) {
+            if(currentMarkers[0] === 'default') continue;
+            currentMarkers[1].forEach(([, marker], index, array) => {
                 if(index === 0) return;
                 if(!AppState.MapData.connectMarkers([array[index -1][1].id, marker.id])) {
                     console.log("Failed to connect markers with ids " + array[index -1][1].id + " and " + marker.id);
