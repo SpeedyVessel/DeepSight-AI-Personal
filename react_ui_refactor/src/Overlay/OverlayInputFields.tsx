@@ -1,11 +1,9 @@
 import { Box, Button, FormHelperText, SxProps, TextField } from "@mui/material";
-import { useState, useRef, useCallback, KeyboardEvent, useEffect } from 'react';
+import { useState, useCallback, KeyboardEvent, useEffect } from 'react';
 import { isValidMGRS } from "../Helpers";
-import { useAppContext } from "../App/AppContext";
-import { ChatFailedEvent, ChatMessageSource, NewChatEvent } from "../App";
+import { ChatMessageSource } from "../App";
 import { IsChatError } from "../App/ChatSidebar/ChatDataStore";
 import { useDataStoreValue } from "../App/DataStore";
-import * as mgrs from "mgrs";
 
 const OverlayInputFieldsStyle: SxProps = {
     display: 'grid',
@@ -28,14 +26,12 @@ export default function OverlayInputFields() {
     const [questionInputError, setQuestionInputError] = useState(QuestionInputError.None);
     const [mgrsInputValue, setMgrsInputValue] = useState("");
     const [questionInputValue, setQuestionInputValue] = useState("");
-    const mgrsInputRef = useRef<HTMLInputElement>(null);
-    const questionInputRef = useRef<HTMLInputElement>(null);
     const markers = useDataStoreValue('MapData', m => m.markers);
     const selectedMarker = useDataStoreValue('MapData', m => m.selectedMarkerId);
 
     const onGoClicked = useCallback(() => {
-        const mgrsValue = mgrsInputRef.current?.value || '';
-        const questionValue = questionInputRef.current?.value || '';
+        const mgrsValue = mgrsInputValue.trim();
+        const questionValue = questionInputValue.trim();
         console.log('Go clicked with MGRS:', mgrsValue, 'and question:', questionValue);
         // reset error state
         setMgrsInputHasError(false);
@@ -82,13 +78,13 @@ export default function OverlayInputFields() {
         }
         const newMessageResult = AppState.Chat.newChatMessage(chat.id, questionValue, ChatMessageSource.User);
         if(newMessageResult instanceof Promise) {
-            if(questionInputRef.current) questionInputRef.current.value = "";
+            setQuestionInputValue("");
         }
         else if(IsChatError(newMessageResult)) {
             setQuestionInputError(QuestionInputError.FailedToFindCreatedChat);
         }
         
-    }, []);
+    }, [mgrsInputValue, questionInputValue]);
 
     const sendIfEnterPressed = useCallback((event: KeyboardEvent) => {
         if(event.key === 'Enter') return onGoClicked();
@@ -100,28 +96,35 @@ export default function OverlayInputFields() {
         if(selectedMarker) {
             const markerData = markers.get(selectedMarker);
             if(markerData) {
-                const mgrsString = markerData.mgrs;
-                if(mgrsInputRef.current) mgrsInputRef.current.value = mgrsString;
+                setMgrsInputValue(markerData.mgrs);
             }
         }
     }, [selectedMarker, markers])
 
+    useEffect(() => AppState.MapData.onEvent('markerAdded', ({ marker }) => {
+        setMgrsInputValue(marker.mgrs);
+    }), []);
+
     return (
         <Box sx={OverlayInputFieldsStyle}>
-            <TextField  inputRef={mgrsInputRef} 
-                        autoComplete="off" 
+            <TextField  autoComplete="off" 
                         variant="filled" 
                         label="MGRS Coordinate" 
                         error={mgrsInputHasError}
                         sx={{backgroundColor: 'black', borderRadius: 1}}
-                        onKeyUp={sendIfEnterPressed} />
-            <TextField  inputRef={questionInputRef} 
-                        autoComplete="off" 
+                        onKeyUp={sendIfEnterPressed}
+                        value={mgrsInputValue}
+                        onChange={(e) => setMgrsInputValue(e.target.value)}
+                        slotProps={{inputLabel: {shrink: !!mgrsInputValue}}} />
+            <TextField  autoComplete="off" 
                         variant="filled" 
                         label="Ask a question about this location" 
                         error={currentQuestionHasInputError}
                         sx={{backgroundColor: 'black', borderRadius: 1}}
-                        onKeyUp={sendIfEnterPressed} />
+                        onKeyUp={sendIfEnterPressed}
+                        value={questionInputValue}
+                        onChange={(e) => setQuestionInputValue(e.target.value)}
+                        slotProps={{inputLabel: {shrink: !!questionInputValue}}} />
             <Button variant="contained" color="primary" onClick={onGoClicked} sx={{justifySelf: 'center'}}>Go</Button>
             <FormHelperText error={mgrsInputHasError}>{mgrsInputHasError ? InvalidMRGSCoordinateErrorMessage : undefined}</FormHelperText>
             <FormHelperText error={currentQuestionHasInputError}>{currentQuestionHasInputError ? questionInputError : undefined}</FormHelperText>
