@@ -200,7 +200,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const markers = useDataStoreValue("MapData", (state) => state.markers);
     const zones = useDataStoreValue("MapData", (state) => state.zones);
     const lines = useDataStoreValue("MapData", (state) => state.lines);
-    const [popupMarkerId, setPopupMarkerId] = useState<string | null>(null);
+    //const [popupMarkerId, setPopupMarkerId] = useState<string | null>(null);
+    const popupMarkerId = useDataStoreValue("MapData", (state) => state.selectedMarkerId);
     const [popupTab, setPopupTab] = useState(0);
     const [gridSectionsByMgrs, setGridSectionsByMgrs] = useState(new globalThis.Map<string, SidebarResponse>());
 
@@ -212,7 +213,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const markersRef = useRef(markers);
     const zonesRef = useRef(zones);
     const linesRef = useRef(lines);
-    const popupMarkerIdRef = useRef<string | null>(popupMarkerId);
+    const popupMarkerIdRef = useRef<string | null>(popupMarkerId || null);
     const onInfoRef = useRef(onInfo);
     const onLastClickRef = useRef(onLastClick);
     const onMapEventRef = useRef(onMapEvent);
@@ -222,7 +223,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     markersRef.current = markers;
     zonesRef.current = zones;
     linesRef.current = lines;
-    popupMarkerIdRef.current = popupMarkerId;
+    popupMarkerIdRef.current = popupMarkerId || null;
     onInfoRef.current = onInfo;
     onLastClickRef.current = onLastClick;
     onMapEventRef.current = onMapEvent;
@@ -348,7 +349,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     }, []);
 
     const closeMarkerPopup = useCallback(() => {
-        setPopupMarkerId(null);
+        AppState.MapData.setSelectedMarkerId(undefined);
         setPopupTab(0);
         markerPopupOverlayRef.current?.setPosition(undefined);
     }, []);
@@ -391,7 +392,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         zonePopupOverlayRef.current?.setPosition(undefined);
         markerPopupOverlayRef.current?.setPosition(markerCoordinate);
         maybeFetchGridSection(marker.mgrs);
-        setPopupMarkerId(markerId);
+        AppState.MapData.setSelectedMarkerId(markerId);
         setPopupTab(0);
     }, [closeMarkerPopup, maybeFetchGridSection]);
 

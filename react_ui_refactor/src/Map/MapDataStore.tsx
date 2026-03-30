@@ -6,6 +6,7 @@ export interface MapDataState extends StateInterfaceBase {
     markers: ReadonlyMap<string, MarkerData>;
     zones: ReadonlyMap<string, ZoneData>;
     lines: ReadonlyMap<string, LineData>;
+    selectedMarkerId?: string;
 }
 
 export interface MapMarkerAddedEvent {
@@ -24,9 +25,9 @@ export interface MapMarkersClearedEvent {
 }
 
 export interface MapDataEventMap {
-    markerAdded: MapMarkerAddedEvent;
-    markerRemoved: MapMarkerRemovedEvent;
-    markersCleared: MapMarkersClearedEvent;
+    'markerAdded': MapMarkerAddedEvent;
+    'markerRemoved': MapMarkerRemovedEvent;
+    'markersCleared': MapMarkersClearedEvent;
 }
 
 const EMPTY_MARKERS: ReadonlyMap<string, MarkerData> = new Map(); // potential optimization: multimap or Map<routeId, MarkerData[]> if we lookup by routeId more often than markerId
@@ -35,7 +36,7 @@ const EMPTY_LINES: ReadonlyMap<string, LineData> = new Map();
 
 export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     private constructor() {
-        super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES });
+        super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES, selectedMarkerId: undefined });
     }
 
     private addMarkerData = (markerData: MarkerData): boolean => {
@@ -121,6 +122,10 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     getAllZones = (): readonly Readonly<ZoneData>[] => {
         return Array.from(this.getState().zones.values());
     };
+
+    setSelectedMarkerId = (markerId?: string) => {
+        this.updateState(state => ({ ...state, selectedMarkerId: markerId }));
+    }
 
     addLineData = (lineData: LineData): boolean => {
         const state = this.getState();

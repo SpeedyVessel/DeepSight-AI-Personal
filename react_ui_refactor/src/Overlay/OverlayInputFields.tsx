@@ -1,5 +1,5 @@
 import { Box, Button, FormHelperText, SxProps, TextField } from "@mui/material";
-import { useState, useRef, useCallback, KeyboardEvent } from 'react';
+import { useState, useRef, useCallback, KeyboardEvent, useEffect } from 'react';
 import { isValidMGRS } from "../Helpers";
 import { useAppContext } from "../App/AppContext";
 import { ChatFailedEvent, ChatMessageSource, NewChatEvent } from "../App";
@@ -26,9 +26,12 @@ enum QuestionInputError {
 export default function OverlayInputFields() {
     const [mgrsInputHasError, setMgrsInputHasError] = useState(false);        // we can build validators/use enums if validation gets more complex
     const [questionInputError, setQuestionInputError] = useState(QuestionInputError.None);
+    const [mgrsInputValue, setMgrsInputValue] = useState("");
+    const [questionInputValue, setQuestionInputValue] = useState("");
     const mgrsInputRef = useRef<HTMLInputElement>(null);
     const questionInputRef = useRef<HTMLInputElement>(null);
     const markers = useDataStoreValue('MapData', m => m.markers);
+    const selectedMarker = useDataStoreValue('MapData', m => m.selectedMarkerId);
 
     const onGoClicked = useCallback(() => {
         const mgrsValue = mgrsInputRef.current?.value || '';
@@ -85,13 +88,23 @@ export default function OverlayInputFields() {
             setQuestionInputError(QuestionInputError.FailedToFindCreatedChat);
         }
         
-    }, [markers]);
+    }, []);
 
     const sendIfEnterPressed = useCallback((event: KeyboardEvent) => {
         if(event.key === 'Enter') return onGoClicked();
     }, [onGoClicked]);
 
     const currentQuestionHasInputError = questionInputError !== QuestionInputError.None;
+
+    useEffect(() => {
+        if(selectedMarker) {
+            const markerData = markers.get(selectedMarker);
+            if(markerData) {
+                const mgrsString = markerData.mgrs;
+                if(mgrsInputRef.current) mgrsInputRef.current.value = mgrsString;
+            }
+        }
+    }, [selectedMarker, markers])
 
     return (
         <Box sx={OverlayInputFieldsStyle}>
