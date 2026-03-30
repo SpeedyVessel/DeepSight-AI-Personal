@@ -148,6 +148,12 @@ export default function OverlayInputFields() {
         setMgrsShouldDropMarker(false);
     }), []);
 
+    useEffect(() => AppState.MapData.onEvent('markerRemoved', ({ marker }) => {
+        if(marker.mgrs === mgrsInputValue) {
+            setMgrsShouldDropMarker(true);
+        }
+    }), [mgrsInputValue])
+
     return (
         <Box sx={OverlayInputFieldsStyle}>
             <TextField  autoComplete="off" 
@@ -157,7 +163,7 @@ export default function OverlayInputFields() {
                         sx={{backgroundColor: 'black', borderRadius: 1}}
                         onKeyUp={sendIfEnterPressed}
                         value={mgrsInputValue}
-                        onChange={(e) => { setMgrsInputValue(e.target.value); setMgrsShouldDropMarker(true); }}
+                        onChange={(e) => { setMgrsInputValue(e.target.value); setMgrsShouldDropMarker(true); setMgrsInputHasError(false); }}
                         slotProps={{
                             inputLabel: {shrink: !!mgrsInputValue}, 
                             input: {
@@ -169,14 +175,14 @@ export default function OverlayInputFields() {
                                         </InputAdornment>
                                     )
                                 }}}/>
-            <TextField  autoComplete="off" 
+            <TextField  autoComplete="off"
                         variant="filled" 
                         label="Ask a question about this location" 
                         error={currentQuestionHasInputError}
                         sx={{backgroundColor: 'black', borderRadius: 1}}
                         onKeyUp={sendIfEnterPressed}
                         value={questionInputValue}
-                        onChange={(e) => setQuestionInputValue(e.target.value)}
+                        onChange={(e) => { setQuestionInputValue(e.target.value); setQuestionInputError(QuestionInputError.None); }}
                         slotProps={{inputLabel: {shrink: !!questionInputValue}}} />
             <Button variant="contained" color="primary" onClick={onGoClicked} sx={{justifySelf: 'center'}}>Go</Button>
             <FormHelperText error={mgrsInputHasError}>{mgrsInputHasError ? InvalidMRGSCoordinateErrorMessage : undefined}</FormHelperText>
