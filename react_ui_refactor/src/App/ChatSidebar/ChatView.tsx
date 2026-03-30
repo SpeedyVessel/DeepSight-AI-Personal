@@ -10,13 +10,17 @@ const UserMessageStyle: SxProps = {
     position: 'relative',
     padding: 1,
     marginLeft: 'auto',
-    lineBreak: 'anywhere'
+    overflowWrap: 'break-word',
+    wordWrap: 'break-word',
+    hyphens: 'auto'
 }
 
 const SystemMessageStyle: SxProps = {
     width: '100%',
     position: 'relative',
-    lineBreak: 'anywhere'
+    overflowWrap: 'break-word',
+    wordWrap: 'break-word',
+    hyphens: 'auto'
 }
 
 // Applies a red text color to error messages.
