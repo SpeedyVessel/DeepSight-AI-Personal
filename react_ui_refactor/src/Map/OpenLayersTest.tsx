@@ -750,6 +750,43 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         onMarkersCount?.(markers.size);
     }, [markers.size, onMarkersCount]);
 
+    // AI Generated: Remove rendered marker features that no longer exist in the store.
+    useEffect(() => {
+        const source = markersSourceRef.current;
+
+        for (const feature of Array.from(source.getFeatures())) {
+            const featureId = feature.getId();
+            if (typeof featureId === "string" && !markers.has(featureId)) {
+                source.removeFeature(feature);
+            }
+        }
+    }, [markers]);
+
+    // AI Generated: `removeMarker` also removes connected lines in the store, so prune
+    // rendered line features that no longer exist there as well.
+    useEffect(() => {
+        const source = linesSourceRef.current;
+
+        for (const feature of Array.from(source.getFeatures())) {
+            const featureId = feature.getId();
+            if (typeof featureId === "string" && !lines.has(featureId)) {
+                source.removeFeature(feature);
+            }
+        }
+    }, [lines]);
+
+    // Similar fix as above for zones
+    useEffect(() => {
+        const source = zonesSourceRef.current;
+
+        for (const feature of Array.from(source.getFeatures())) {
+            const featureId = feature.getId();
+            if (typeof featureId === "string" && !zones.has(featureId)) {
+                source.removeFeature(feature);
+            }
+        }
+    }, [zones]);
+
     // Layer visibility is driven by props; OL keeps layers mounted and we toggle visibility.
     // Layer visibility effects
     useEffect(() => {
