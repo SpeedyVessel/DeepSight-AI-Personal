@@ -109,10 +109,12 @@ def process_rag_query(message: dict, llm, publisher) -> None:
                     n10k = digits[half]  # First digit of Northing (the '2')
                     h_minus_1 = half - 1
                     
-                    # Pattern: ^PREFIX E_DIGIT [N digits] N_DIGIT [N digits] $
-                    # This ensures we match the 10KM block precisely at the correct digit positions.
-                    piracy_filter = f'mgrs regexp "^{prefix}{e10k}[0-9]{{{h_minus_1}}}{n10k}[0-9]{{{h_minus_1}}}$" and record_type == "piracy"'
-                    logging.info(f"RAG Step 2B (Piracy): Precise 10km filter: {piracy_filter}")
+                    # Use LIKE with underscores (_) instead of REGEXP for better Milvus compatibility.
+                    # Each '_' matches exactly one character, ensuring we match the same resolution
+                    # within the target 10km grid square.
+                    fill = "_" * h_minus_1
+                    piracy_filter = f'mgrs like "{prefix}{e10k}{fill}{n10k}{fill}" and record_type == "piracy"'
+                    logging.info(f"RAG Step 2B (Piracy): Precise 10km filter (LIKE): {piracy_filter}")
                 else:
                     # Fallback to 100km if grid is too short
                     broad_grid = mgrs_query[:5]
