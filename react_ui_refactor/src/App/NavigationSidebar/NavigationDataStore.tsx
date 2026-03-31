@@ -40,6 +40,11 @@ export enum SetActiveRouteError {
     UnknownRoute = "Route with given ID doesn't exist!"
 }
 
+export enum SetRouteNameError {
+    BlankName = "Route name can't be blank!",
+    UnknownRoute = "Route with given ID doesn't exist!"
+}
+
 export class NavigationDataStore extends DataStoreBase<NavigationState, NavigationEventMap> {
     private constructor() {
         super({name: 'Navigation', sidebarOpen: false, newRouteDialogOpen: false, routes: [], openRouteIndex: -1});
@@ -115,6 +120,17 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         const routeIndex = this.getState().routes.findIndex(r => r.routeId === routeId);
         if(routeIndex === -1) return SetActiveRouteError.UnknownRoute;
         this.updateState(state => ({...state, openRouteIndex: state.openRouteIndex === routeIndex ? -1 : routeIndex}));
+    }
+
+    setRouteName = (routeId: string, newName: string): SetRouteNameError | void => {
+        if(!newName) return SetRouteNameError.BlankName;
+        const routeIndex = this.getState().routes.findIndex(r => r.routeId === routeId);
+        if(routeIndex === -1) return SetRouteNameError.UnknownRoute;
+        this.updateState(state => {
+            const newRoutes = [...state.routes];
+            newRoutes[routeIndex] = {...newRoutes[routeIndex], routeName: newName};
+            return {...state, routes: newRoutes};
+        });
     }
 
     static initialize() {

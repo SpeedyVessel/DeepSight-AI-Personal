@@ -53,6 +53,6 @@ export function EditableTypography(props: EditableTypographyProps) {
     const newProps: TypographyProps = {...props};
     delete (newProps as any).onTextChange;
     return (
-        <Typography title="Double-click to edit" {...newProps} sx={sx} ref={nameRef} contentEditable={contentEditable} onDoubleClick={onNameDoubleClick} onBlur={onNameBlur} onKeyDown={onEnterPressed} suppressContentEditableWarning={true}/>
+        <Typography className="hover-auto" title="Double-click to edit" {...newProps} sx={sx} ref={nameRef} contentEditable={contentEditable} onDoubleClick={onNameDoubleClick} onBlur={onNameBlur} onKeyDown={onEnterPressed} suppressContentEditableWarning={true}/>
     )
 }

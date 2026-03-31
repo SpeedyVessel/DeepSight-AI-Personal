@@ -30,9 +30,10 @@ export default function ChatList() {
         <Paper sx={{width: '100%'}} elevation={0}>
             <List sx={{width: '100%'}}>
                 {chats.map((chat, index) => (
-                    <ListItem  onClick={() => AppState.Chat.focusChatInSidebar(chat.id)} 
+                    <ListItem   onClick={() => AppState.Chat.focusChatInSidebar(chat.id)} 
                                 key={chat.id} 
-                                secondaryAction={<IconButton edge='end' onClick={(e) => {e.stopPropagation(); AppState.Chat.removeChat(chat.id)}}><Delete/></IconButton>}>
+                                secondaryAction={<IconButton edge='end' onClick={(e) => {e.stopPropagation(); AppState.Chat.removeChat(chat.id)}}><Delete/></IconButton>}
+                                className="hover-auto">
                         <ListItemIcon>
                             <KeyboardDoubleArrowRight />
                         </ListItemIcon>
