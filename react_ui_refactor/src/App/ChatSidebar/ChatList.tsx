@@ -3,7 +3,7 @@ import { Chat } from "../types";
 import { Delete, KeyboardDoubleArrowRight } from "@mui/icons-material";
 import { useDataStoreValue } from "../DataStore";
 import { useCallback } from "react";
-
+import { EditableTypography } from "../../MiscElements";
 
 export interface ChatListProps {
     chats: ReadonlyArray<Readonly<Chat>>;
@@ -13,13 +13,19 @@ export interface ChatListProps {
 
 export default function ChatList() {
     const chats = useDataStoreValue('Chat', state => state.chats);
-    const markers = useDataStoreValue('MapData', state => state.markers);
 
     const resolveName = useCallback((chat: Chat) => {
-        const marker = markers.get(chat.markerId);
-        return marker ? (marker.name || marker.mgrs) : "Unknown location";
-    }, [markers]);
-    
+        return (
+            <EditableTypography variant="subtitle1" onTextChange={(newName) => {
+                if(AppState.Chat.setChatName(chat.id, newName)) {
+                    console.error("Failed to set chat name to " + newName);
+                }
+            }} onClick={(e) => e.stopPropagation()}>
+                {chat.name}
+            </EditableTypography>
+        )
+    }, []);
+
     return (
         <Paper sx={{width: '100%'}} elevation={0}>
             <List sx={{width: '100%'}}>

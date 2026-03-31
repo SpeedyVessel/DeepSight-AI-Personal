@@ -55,11 +55,26 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
     }
     // todo use id instead of marker?
     newChat = (marker: MarkerData, switchToChat: boolean = true) => { // Note: Consumers expect this to never fail
-        const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], markerId: marker.id};
+        const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], markerId: marker.id, name: marker.name || marker.mgrs};
         const newIndex = switchToChat ? 0 : this.getState().chatIndex;
         this.updateState(state => ({...state, chatIndex: newIndex, chats: [newChat, ...state.chats]}));
         this.emitEvent({type: 'newChat', chat: newChat});
         if(switchToChat) this.openSidebar();
+    }
+
+    setChatName = (chatId: string, newName: string): ChatError | undefined => {
+        const chatIndex = this.getState().chats.findIndex(v => v.id === chatId);
+        if(chatIndex === -1) {
+            return {
+                code: ChatErrorCode.ChatIdNotFound, 
+                msg: `setChatName failed to set chat name to '${newName}' because chat id '${chatId}' was not found!`
+            } as ChatError
+        }
+        const chat = this.getState().chats[chatIndex];
+        const newChat = {...chat, name: newName }
+        const newChats = [...this.getState().chats];
+        newChats[chatIndex] = newChat;
+        this.updateState(state => ({...state, chats: [...newChats]}))
     }
 
     newChatMessage = (chatId: string, message: string, source: ChatMessageSource, renderAsError?: boolean) => {
@@ -89,7 +104,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
 
         if(source === ChatMessageSource.User) {
             return new Promise<ChatError | undefined>((resolve) => {
-                const mgrs = AppState.MapData.getMarker(chat.markerId)?.mgrs; // this is a very, very rare case where one data store 'depends' on another. usually we want to avoid this, but since we're just using a getter it's fine. never mutate state from one store without extreme caution.
+                const mgrs = AppState.MapData.getMarker(chat.markerId)?.mgrs; // this is a very, very rare case where one data store 'depends' on another. usually we want to avoid this, but since we're just using a getter it's fine. never mutate state from another store without extreme caution.
                 if(!mgrs) return resolve({code: ChatErrorCode.MarkerIdNotFound, msg: `Failed to find marker for chat with id '${chatId}' and marker id '${chat.markerId}' when trying to send message to backend. This likely means the marker was deleted while the chat was open.`} as ChatError);
                 Endpoint.analyze({grid: mgrs, query: message}).then(response => {
                     this.newChatMessage(chatId, response.summary, ChatMessageSource.System, false);

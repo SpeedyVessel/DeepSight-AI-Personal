@@ -25,6 +25,7 @@ export function EditableTypography(props: EditableTypographyProps) {
         setContentEditable(true);
         beforeBlurValue.current = e.currentTarget.textContent ?? "";
         selectElementContents(e.currentTarget);
+        e.stopPropagation();
     }, []);
 
     const onNameBlur = useCallback((e: React.FocusEvent<HTMLSpanElement>) => {
@@ -49,8 +50,9 @@ export function EditableTypography(props: EditableTypographyProps) {
     }, [contentEditable])
 
     const sx = props.sx ? {...props.sx, cursor: 'pointer'} : { cursor: 'pointer'};
-
+    const newProps: TypographyProps = {...props};
+    delete (newProps as any).onTextChange;
     return (
-        <Typography title="Double-click to edit" {...props} sx={sx} ref={nameRef} contentEditable={contentEditable} onDoubleClick={onNameDoubleClick} onBlur={onNameBlur} onKeyDown={onEnterPressed}/>
+        <Typography title="Double-click to edit" {...newProps} sx={sx} ref={nameRef} contentEditable={contentEditable} onDoubleClick={onNameDoubleClick} onBlur={onNameBlur} onKeyDown={onEnterPressed} suppressContentEditableWarning={true}/>
     )
 }

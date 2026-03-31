@@ -130,6 +130,7 @@ export interface Chat {
     readonly id: string;
     readonly markerId: string;
     readonly startDate: number;
+    name: string;
     lastDate: number;
     messages: ChatMessage[]; // potential optimization: use a treemap keyed by date
 }
