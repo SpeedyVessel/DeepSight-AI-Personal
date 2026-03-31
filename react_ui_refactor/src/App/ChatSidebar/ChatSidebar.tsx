@@ -13,10 +13,15 @@ import { useDataStoreValue } from "../DataStore";
 function ChatTitle() {
     const chats = useDataStoreValue('Chat', state => state.chats);
     const chatIndex = useDataStoreValue('Chat', state => state.chatIndex);
+    const markers = useDataStoreValue('MapData', state => state.markers);
 
-    if(chatIndex === -1) return "Chat";
+    if(chatIndex < 0 || chatIndex >= chats.length) return "Chat";
     const chat = chats[chatIndex];
     if(!chat) return "Chat";
+
+    const marker = markers.get(chat.markerId);
+    if(!marker) return "Chat";
+    const title = marker.name || marker.mgrs;
 
     return (
         <Box sx={{display: "grid", gridTemplateColumns: 'max-content 1fr max-content', flex: '0 0 auto', padding: 1, paddingBottom: 0, alignItems: 'center', cursor: 'default'}}>
@@ -29,7 +34,7 @@ function ChatTitle() {
                 </IconButton>
             </Box>
             <Box sx={{display: "flex", flexDirection: 'row', alignItems: 'center', justifyItems: 'center', textOverflow: 'ellipsis', justifyContent: 'center'}}>
-                {chat.marker.mgrs}
+                {title}
             </Box>
             <Box sx={{display: "flex", flexDirection: 'row', alignItems: 'center', justifyContent: 'right'}}>
                 <IconButton onClick={() => AppState.Chat.removeChat(chat.id)}>
@@ -48,6 +53,12 @@ export default function ChatSidebar() {
     const chatSidebarOpen = useDataStoreValue('Chat', state => state.sidebarOpen);
     const chats = useDataStoreValue('Chat', state => state.chats);
     const chatIndex = useDataStoreValue('Chat', state => state.chatIndex);
+    const hasFocusedChat = chatIndex >= 0 && chatIndex < chats.length;
+
+    useEffect(() => AppState.MapData.onEvent('markerRemoved', ({marker}) => {
+        const affectedChats = chats.filter(c => c.markerId === marker.id);
+        affectedChats.forEach(c => AppState.Chat.removeChat(c.id));
+    }), [chats]);
 
     return (
         <Sidebar open={chatSidebarOpen} 
@@ -57,7 +68,7 @@ export default function ChatSidebar() {
                  sx={{width: '20vw', height: '100vh', maxHeight: '100vh'}}>
             {!chats.length ? 
                 <Typography sx={{margin: 1}}>No chats currently, start a chat by entering a coordinate and a prompt!</Typography> : 
-                    chatIndex === -1 ? <ChatList/> : <ChatView/>}
+                    hasFocusedChat ? <ChatView/> : <ChatList/>}
         </Sidebar>
     )
 }

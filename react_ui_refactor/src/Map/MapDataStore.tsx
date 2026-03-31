@@ -80,7 +80,8 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             }
         }
 
-        this.setState({ ...state, markers: nextMarkers, lines: nextLines });
+        // AI-detected bugfix: update selectedMarkerId if the selected marker is removed
+        this.setState({ ...state, markers: nextMarkers, lines: nextLines, selectedMarkerId: state.selectedMarkerId === id ? undefined : state.selectedMarkerId });
         this.emitEvent({ type: "markerRemoved", marker });
         return true;
     };
@@ -96,7 +97,8 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     clearMarkers = (): boolean => {
         const state = this.getState();
         const markerIds = Array.from(state.markers.keys());
-        this.setState({ ...state, markers: EMPTY_MARKERS, lines: EMPTY_LINES });
+        // AI-detected bugfix: update selectedMarkerId if the selected marker is removed
+        this.setState({ ...state, markers: EMPTY_MARKERS, lines: EMPTY_LINES, selectedMarkerId: undefined });
         this.emitEvent({ type: "markersCleared", markerIds });
         return true;
     };

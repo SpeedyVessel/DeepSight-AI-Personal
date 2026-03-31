@@ -62,7 +62,8 @@ export default function ChatView() {
     const chats = useDataStoreValue('Chat', state => state.chats);
     const messageContainerRef = useRef<HTMLDivElement>()
 
-    if(chatIndex === -1) return;
+    // AI-detected bugfix: stale or corrupted indices should not read past the chats array.
+    if(chatIndex < 0 || chatIndex >= chats.length) return null;
     const chat = chats[chatIndex];
 
     // Callback for when the user sends a message. Only triggers onSendMessage when not empty.
@@ -87,7 +88,7 @@ export default function ChatView() {
         <Paper elevation={2} sx={{width: '100%', height: '100%'}}>
             <Box sx={{display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflow: 'hidden'}}>
                 <Box ref={messageContainerRef} id="message-container" sx={{flexGrow: 1, width: '100%', display: 'flex', flexDirection: 'column', gap: 1, padding: 1, minHeight: 0, overflowY: 'auto'}}>
-                    {chat?.messages.map(msg => 
+                    {chat?.messages.map(msg =>
                         <Paper  key={msg.id} 
                                 sx={ResolveMessageStyle(msg)} 
                                 elevation={msg.source === ChatMessageSource.System ? 2 : 12}>

@@ -2,7 +2,7 @@ import { Box, IconButton, SxProps, Typography } from "@mui/material";
 import { Delete, GpsFixed } from "@mui/icons-material";
 import { MarkerData } from "../../types";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { EditableTypography } from "../../../Helpers";
+import { EditableTypography } from "../../../MiscElements";
 
 export interface RPMarkerProps {
     readonly marker: MarkerData;

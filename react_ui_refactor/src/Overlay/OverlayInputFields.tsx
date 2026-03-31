@@ -28,7 +28,7 @@ export default function OverlayInputFields() {
     const [questionInputError, setQuestionInputError] = useState(QuestionInputError.None);
     const [mgrsInputValue, setMgrsInputValue] = useState("");
     const [questionInputValue, setQuestionInputValue] = useState("");
-    const [mgrsShouldDropMarker, setMgrsShouldDropMarker] = useState(false);
+    const [mgrsInputMarkerId, setMgrsInputMarkerId] = useState<string>();
     const markers = useDataStoreValue('MapData', m => m.markers);
     const selectedMarker = useDataStoreValue('MapData', m => m.selectedMarkerId);
 
@@ -40,7 +40,8 @@ export default function OverlayInputFields() {
             return false;
         }
         const [lon, lat] = mgrs.toPoint(mgrsValue);
-        dropMarker ??= mgrsShouldDropMarker;
+        // AI-detected bugfix: whether we should drop is fully determined by whether the field still resolves to a live marker.
+        dropMarker ??= !mgrsInputMarkerId || !AppState.MapData.getMarker(mgrsInputMarkerId);
 
         console.log('Panning to MGRS:', mgrsValue, 'with coords:', lat, lon, 'dropMarker:', dropMarker);
         AppState.MapData.goTo({lat, lon});
@@ -49,10 +50,9 @@ export default function OverlayInputFields() {
                 console.error('Failed to add marker for MGRS coordinate:', mgrsValue);
                 return false;
             }
-            setMgrsShouldDropMarker(false);
         }
         return true;
-    }, [mgrsInputValue, mgrsShouldDropMarker]);
+    }, [mgrsInputValue, mgrsInputMarkerId]);
 
     const onGoClicked = useCallback(() => {
         const mgrsValue = mgrsInputValue.trim();
@@ -89,25 +89,33 @@ export default function OverlayInputFields() {
             return;
         }
 
-        let markerData: MarkerData | undefined;
-        const unregister = AppState.MapData.onEvent('markerAdded', ({ marker }) => { markerData = marker; });
-        const panSuccess = panToInputMGRS();
-        unregister();
+        let markerData = mgrsInputMarkerId ? AppState.MapData.getMarker(mgrsInputMarkerId) : undefined;
+        let createdMarkerData: MarkerData | undefined;
+        const unregister = markerData ? undefined : AppState.MapData.onEvent('markerAdded', ({ marker }) => { createdMarkerData = marker; });
+        // AI-detected bugfix: always create marker if we don't have valid marker data, and harden checks against stale state
+        const panSuccess = panToInputMGRS(undefined, !markerData);
+        unregister?.();
         if(!panSuccess) {
             console.error('Failed to pan to MGRS coordinate on Go click:', mgrsValue);
             return;
         }
 
         if(!markerData) {
-            if(!selectedMarker) {
-                console.error('Failed to find marker data for new marker added after panning to MGRS coordinate. This should not happen. MGRS:', mgrsValue);
-                return;
-            }
-            markerData = markers.get(selectedMarker);
-            if(!markerData) {
-                console.error('Failed to find marker data for selected marker after panning to MGRS coordinate. This should not happen. Selected marker id:', selectedMarker);
-                return;
-            }
+            markerData = createdMarkerData;
+        }
+
+        if(!markerData && selectedMarker) {
+            markerData = AppState.MapData.getMarker(selectedMarker);
+        }
+
+        if(!markerData) {
+            console.error('Failed to resolve marker data for chat after panning to MGRS coordinate.', { mgrs: mgrsValue, selectedMarker, mgrsInputMarkerId });
+            return;
+        }
+
+        if(!AppState.MapData.getMarker(markerData.id)) {
+            console.error('Resolved marker data for chat no longer exists in store after panning to MGRS coordinate.', { mgrs: mgrsValue, markerId: markerData.id });
+            return;
         }
 
         AppState.Chat.newChat(markerData, true);
@@ -137,7 +145,7 @@ export default function OverlayInputFields() {
             if(markerData) {
                 setMgrsInputValue(markerData.mgrs);
                 setMgrsInputHasError(false);
-                setMgrsShouldDropMarker(false);
+                setMgrsInputMarkerId(markerData.id);
             }
         }
     }, [selectedMarker, markers])
@@ -145,14 +153,14 @@ export default function OverlayInputFields() {
     useEffect(() => AppState.MapData.onEvent('markerAdded', ({ marker }) => {
         setMgrsInputValue(marker.mgrs);
         setMgrsInputHasError(false);
-        setMgrsShouldDropMarker(false);
+        setMgrsInputMarkerId(marker.id);
     }), []);
 
     useEffect(() => AppState.MapData.onEvent('markerRemoved', ({ marker }) => {
-        if(marker.mgrs === mgrsInputValue) {
-            setMgrsShouldDropMarker(true);
+        if(marker.id === mgrsInputMarkerId) {
+            setMgrsInputMarkerId(undefined);
         }
-    }), [mgrsInputValue])
+    }), [mgrsInputMarkerId])
 
     return (
         <Box sx={OverlayInputFieldsStyle}>
@@ -163,7 +171,7 @@ export default function OverlayInputFields() {
                         sx={{backgroundColor: 'black', borderRadius: 1}}
                         onKeyUp={sendIfEnterPressed}
                         value={mgrsInputValue}
-                        onChange={(e) => { setMgrsInputValue(e.target.value); setMgrsShouldDropMarker(true); setMgrsInputHasError(false); }}
+                        onChange={(e) => { setMgrsInputValue(e.target.value); setMgrsInputMarkerId(undefined); setMgrsInputHasError(false); }}
                         slotProps={{
                             inputLabel: {shrink: !!mgrsInputValue}, 
                             input: {

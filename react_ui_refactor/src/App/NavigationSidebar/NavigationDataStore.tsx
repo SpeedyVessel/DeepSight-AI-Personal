@@ -60,8 +60,10 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
     isSidebarOpen = (): boolean => { return this.getState().sidebarOpen; }
 
     getActiveRoute = (): Route | null => {
-        if(this.getState().openRouteIndex === -1) return null;
-        return this.getState().routes[this.getState().openRouteIndex];
+        const state = this.getState();
+        // AI-detected bugfix: stale or corrupted indices should not read past the routes array.
+        if(state.openRouteIndex < 0 || state.openRouteIndex >= state.routes.length) return null;
+        return state.routes[state.openRouteIndex];
     }
 
     getActiveRouteId = (): "default" | string => {

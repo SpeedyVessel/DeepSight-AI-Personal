@@ -8,7 +8,7 @@ import ThunderstormOutlinedIcon from "@mui/icons-material/ThunderstormOutlined";
 import GrainOutlinedIcon from "@mui/icons-material/GrainOutlined";
 import type { MarkerData } from "../../App/types";
 import type { SidebarResponse } from "../../API/API";
-import { EditableTypography } from "../../Helpers";
+import { EditableTypography } from "../../MiscElements";
 
 type GridWeatherData = NonNullable<NonNullable<SidebarResponse["weather"]>["data"]>;
 

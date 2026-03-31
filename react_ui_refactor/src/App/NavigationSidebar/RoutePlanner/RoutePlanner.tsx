@@ -22,13 +22,14 @@ export default function RoutePlanner() {
     const getMarkerListForRoute = useCallback((routeId: string) => {
         const routeMarkers = sortedMarkers.get(routeId);
         if(!routeMarkers || routeMarkers.length === 0) return (
-            <ListItem sx={{pl: 4}} dense>
+            <ListItem sx={{pl: 4}} dense key={`${routeId}-empty`}>
                 <Typography sx={{pl: 4, fontStyle: 'italic'}}>No markers for this route yet!</Typography>
             </ListItem>
         );
 
-        return routeMarkers.map(([, marker], index) => (
-            <ListItem sx={{pl: 4}} dense key={index}>
+        // AI-detected bugfix: index-based keys can make removals look like state/index corruption.
+        return routeMarkers.map(([, marker]) => (
+            <ListItem sx={{pl: 4}} dense key={marker.id}>
                 <RPMarker marker={marker} onRequestRemove={(m) => { 
                         console.log("Requesting removal of marker with id " + m.id);
                         AppState.MapData.removeMarker(m.id);
@@ -62,12 +63,12 @@ export default function RoutePlanner() {
                         {routes.flatMap((route, routeIndex) => {
                             return [
                                 (
-                                    <ListSubheader key={-routeIndex - 1} sx={{cursor: 'default', backgroundColor: 'inherit'}} onClick={() => AppState.Navigation.toggleActiveRoute(route.routeId)}>
+                                    <ListSubheader key={`route-header-${route.routeId}`} sx={{cursor: 'default', backgroundColor: 'inherit'}} onClick={() => AppState.Navigation.toggleActiveRoute(route.routeId)}>
                                         {route.routeName}
                                     </ListSubheader>
                                 ),
                                 (
-                                    <Collapse key={routeIndex + 1} in={routeIndex === openIndex}>
+                                    <Collapse key={`route-body-${route.routeId}`} in={routeIndex === openIndex}>
                                         <List disablePadding dense>
                                             {
                                                 // fundamental assumption: insertion order is preserved

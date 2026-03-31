@@ -17,6 +17,7 @@ export interface ChatEventMap {
 
 export enum ChatErrorCode {
     ChatIdNotFound,
+    MarkerIdNotFound,
     NetworkError
 }
 
@@ -54,7 +55,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
     }
     // todo use id instead of marker?
     newChat = (marker: MarkerData, switchToChat: boolean = true) => { // Note: Consumers expect this to never fail
-        const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], marker: marker};
+        const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], markerId: marker.id};
         const newIndex = switchToChat ? 0 : this.getState().chatIndex;
         this.updateState(state => ({...state, chatIndex: newIndex, chats: [newChat, ...state.chats]}));
         this.emitEvent({type: 'newChat', chat: newChat});
@@ -88,7 +89,9 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
 
         if(source === ChatMessageSource.User) {
             return new Promise<ChatError | undefined>((resolve) => {
-                Endpoint.analyze({grid: chat.marker.mgrs, query: message}).then(response => {
+                const mgrs = AppState.MapData.getMarker(chat.markerId)?.mgrs; // this is a very, very rare case where one data store 'depends' on another. usually we want to avoid this, but since we're just using a getter it's fine. never mutate state from one store without extreme caution.
+                if(!mgrs) return resolve({code: ChatErrorCode.MarkerIdNotFound, msg: `Failed to find marker for chat with id '${chatId}' and marker id '${chat.markerId}' when trying to send message to backend. This likely means the marker was deleted while the chat was open.`} as ChatError);
+                Endpoint.analyze({grid: mgrs, query: message}).then(response => {
                     this.newChatMessage(chatId, response.summary, ChatMessageSource.System, false);
                     resolve(undefined);
                 }, rejection => {
@@ -111,8 +114,13 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
             } as ChatError
         }
         const target = state.chats[index];
-        const newChatIndex = index === state.chatIndex ? -1 : state.chatIndex;
-        this.updateState(state => ({...state, chatIndex: newChatIndex, chats: state.chats.filter(v => v !== target)}));
+        const nextChats = state.chats.filter(v => v !== target);
+        const newChatIndex =
+            state.chatIndex === -1 ? -1 :
+            index === state.chatIndex ? -1 :
+            index < state.chatIndex ? state.chatIndex - 1 :
+            state.chatIndex;
+        this.updateState(state => ({...state, chatIndex: newChatIndex, chats: nextChats}));
         this.emitEvent({type: 'chatRemoved', chat: target});
     }
 
@@ -134,7 +142,8 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
 
     getSidebarFocusedChat = () => {
         const state = this.getState();
-        if(state.chatIndex === -1) return null;
+        // AI-detected bug: stale or corrupted indices should not read past the chats array.
+        if(state.chatIndex < 0 || state.chatIndex >= state.chats.length) return null;
         return state.chats[state.chatIndex] as Readonly<Chat>;
     }
 
@@ -151,7 +160,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
     }
 
     getChatsForMarker = (marker: MarkerData): ReadonlyArray<Chat> => {
-        return this.getChats().filter(v => v.marker.id === marker.id);
+        return this.getChats().filter(v => v.markerId === marker.id);
     }
 
     static initialize() {
