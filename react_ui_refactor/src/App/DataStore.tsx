@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { EventBus } from "../Helpers";
 
 //potential todo/bug avoidance thing- make a 'DeepReadonly' type modifier that makes all data of a type recursively readonly
+// todo design improvement: useDataStoreValue can return a tuple for setters, similar to useState
 
 export type DataStoreListener = () => void;
 export interface StateInterfaceBase {
@@ -24,6 +25,10 @@ export interface StateInterfaceBase {
 //      based on state. This means that the `_state` object should always change references when it updates, as well as any fields that change.
 //  - Commands can return whether the mutation was accepted (like an error code or boolean), or nothing at all; it shouldn't return the result of the mutation. 
 //      This is to avoid a double-notification for components that need to be aware of exact changes via events and may cause exact changes.
+//  - Commands should be idempotent, unless there's a good reason for them not to be. An example of a command that isn't idempotent is 'toggleActiveRoute'
+//      in the NavigationDataStore, which toggles whether a route is active or not. By design, this command isn't idempotent. The reason we want idempotency
+//      is to avoid issues with components that may call the same command multiple times in a row due to re-renders or effects, and we don't want that to 
+//      cause unintended consequences, but things like the toggleActiveRoute command are fine since we intentionallly want it to toggle if the input is the same.
 //  - Use `setState` and `updateState` to interact with the state object in subclasses.
 //  - You can add getters for individual state fields that other components may be interested in, but make sure the result is immutable (readonly or better).
 //  - The StateInterface should only contain data, not functions.
@@ -31,7 +36,7 @@ export interface StateInterfaceBase {
 // use events for accurate side effects. Remember to use a selector with `useSyncExternalStore` (or its associate `use` wrapper) to retrieve parts of the
 // state as needed for efficient rendering. See existing usages for examples.
 export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeMap = {}> {
-    constructor(DefaultConstructedStateInterface: StateInterface) {
+    protected constructor(DefaultConstructedStateInterface: StateInterface) {
         this._state = DefaultConstructedStateInterface;
         this.onEvent = this._bus.on.bind(this._bus);
         this.offEvent = this._bus.off.bind(this._bus);

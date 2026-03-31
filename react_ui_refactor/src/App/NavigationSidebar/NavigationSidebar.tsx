@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Sidebar, SidebarDirection } from "../../MiscElements";
-import { Accordion, AccordionDetails, AccordionSummary, Box, Checkbox, FormControlLabel, FormGroup, Typography } from "@mui/material";
+import { Accordion, AccordionDetails, AccordionSummary, Box, Checkbox, FormControlLabel, FormGroup, Paper, Typography } from "@mui/material";
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { Check } from "@mui/icons-material";
 import { useAppContext } from "../AppContext";
@@ -14,33 +14,17 @@ export default function NavigationSidebar() {
     return (
         <Sidebar open={navSidebarOpen} onCloseRequested={() => AppState.Navigation.closeSidebar()} title="Navigation" from={SidebarDirection.Left}>
             <Box sx={{width: '20vw'}}>
-                <Accordion disableGutters>
-                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                    <Typography component="span">Overlays</Typography>
-                    </AccordionSummary>
-                    <AccordionDetails>
-                        <FormGroup>
-                            <FormControlLabel control={<Checkbox />} label="Grid" />
-                            <FormControlLabel control={<Checkbox />} label="Weather" />
-                            <FormControlLabel control={<Checkbox />} label="Risk" />
-                        </FormGroup>
-                    </AccordionDetails>
-                </Accordion>
-                <Accordion disableGutters>
-                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                    <Typography component="span">Route Planning</Typography>
-                    </AccordionSummary>
-                    <AccordionDetails>
-                        <RoutePlanner />
-                    </AccordionDetails>
-                </Accordion>
-                <Accordion disableGutters>
-                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                    <Typography component="span">Account</Typography>
-                    </AccordionSummary>
-                    <AccordionDetails>
-                    </AccordionDetails>
-                </Accordion>
+                <Paper elevation={3} sx={{width: '100%', height: '100%', padding: 0}}>
+                    {/*Can add more accordions for settings/user accounts, grid/weather/risk overlays, etc*/}
+                    <Accordion disableGutters>
+                        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                        <Typography component="span">Route Planning</Typography>
+                        </AccordionSummary>
+                        <AccordionDetails>
+                            <RoutePlanner />
+                        </AccordionDetails>
+                    </Accordion>
+                </Paper>
             </Box>
         </Sidebar>
     )

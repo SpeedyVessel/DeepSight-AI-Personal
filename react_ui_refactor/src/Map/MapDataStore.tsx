@@ -1,5 +1,6 @@
 ﻿import { DataStoreBase, StateInterfaceBase } from "../App/DataStore";
 import type { LineData, MarkerData, ZoneData } from "../App/types";
+import * as mgrs from "mgrs";
 
 export interface MapDataState extends StateInterfaceBase {
     markers: ReadonlyMap<string, MarkerData>;
@@ -28,7 +29,7 @@ export interface MapDataEventMap {
     markersCleared: MapMarkersClearedEvent;
 }
 
-const EMPTY_MARKERS: ReadonlyMap<string, MarkerData> = new Map();
+const EMPTY_MARKERS: ReadonlyMap<string, MarkerData> = new Map(); // potential optimization: multimap or Map<routeId, MarkerData[]> if we lookup by routeId more often than markerId
 const EMPTY_ZONES: ReadonlyMap<string, ZoneData> = new Map();
 const EMPTY_LINES: ReadonlyMap<string, LineData> = new Map();
 
@@ -39,19 +40,21 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     private addMarkerData = (markerData: MarkerData): boolean => {
         const state = this.getState();
-        const nextMarkers = new globalThis.Map(state.markers);
+        const nextMarkers = new Map(state.markers);
         nextMarkers.set(markerData.id, markerData);
         this.setState({ ...state, markers: nextMarkers });
         this.emitEvent({ type: "markerAdded", marker: markerData });
         return true;
     };
 
-    addMarker = (lat: number, lon: number, mgrsText?: string, markerId?: string, timestamp?: number): boolean => {
+    addMarker = (lat: number, lon: number, ownerRouteId: string, name?: string, mgrsText?: string, markerId?: string, timestamp?: number): boolean => {
         const markerData: MarkerData = {
             id: markerId ?? crypto.randomUUID(),
             lat,
             lon,
-            mgrs: mgrsText ?? "",
+            mgrs: mgrsText ?? mgrs.forward([lon, lat], 5),
+            ownerRouteId,
+            name: name ?? "",
             timestamp: timestamp ?? Date.now(),
         };
         return this.addMarkerData(markerData);
@@ -64,10 +67,10 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             return false;
         }
 
-        const nextMarkers = new globalThis.Map(state.markers);
+        const nextMarkers = new Map(state.markers);
         nextMarkers.delete(id);
 
-        const nextLines = new globalThis.Map(state.lines);
+        const nextLines = new Map(state.lines);
         for (const [lineId, line] of state.lines.entries()) {
             if (line.markerIds.includes(id)) {
                 nextLines.delete(lineId);
@@ -132,7 +135,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             }
         }
 
-        const nextLines = new globalThis.Map(state.lines);
+        const nextLines = new Map(state.lines);
         nextLines.set(lineData.id, lineData);
         this.setState({ ...state, lines: nextLines });
         return true;
@@ -144,7 +147,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             return false;
         }
 
-        const nextLines = new globalThis.Map(state.lines);
+        const nextLines = new Map(state.lines);
         nextLines.delete(lineId);
         this.setState({ ...state, lines: nextLines });
         return true;
