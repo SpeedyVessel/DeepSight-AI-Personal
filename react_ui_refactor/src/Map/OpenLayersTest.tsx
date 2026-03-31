@@ -229,7 +229,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     gridSectionsByMgrsRef.current = gridSectionsByMgrs;
 
     const addMarkerData = useCallback((markerData: MarkerData, emitEvent: boolean) => {
-        const markerAdded = AppState.MapData.addMarker(markerData.lat, markerData.lon, markerData.mgrs, markerData.id, markerData.timestamp);
+        const markerAdded = AppState.MapData.addMarker(markerData.lat, markerData.lon, markerData.ownerRouteId, markerData.name, markerData.mgrs, markerData.id, markerData.timestamp);
         if (!markerAdded) {
             return false;
         }
@@ -251,6 +251,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             lon,
             mgrs: markerMgrs,
             timestamp: Date.now(),
+            ownerRouteId: AppState.Navigation.getActiveRouteId(),
         };
         return addMarkerData(markerData, true);
     }, [addMarkerData]);
@@ -656,6 +657,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 lon: latLon[1],
                 mgrs: markerMgrs,
                 timestamp: Date.now(),
+                name: "",
+                ownerRouteId: AppState.Navigation.getActiveRouteId(),
             }, true);
             if (!markerAdded) {
                 return;
@@ -747,6 +750,83 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         onMarkersCount?.(markers.size);
     }, [markers.size, onMarkersCount]);
 
+    // AI Generated: Remove rendered marker features that no longer exist in the store.
+    useEffect(() => {
+        const source = markersSourceRef.current;
+
+        for (const feature of Array.from(source.getFeatures())) {
+            const featureId = feature.getId();
+            if (typeof featureId === "string" && !markers.has(featureId)) {
+                source.removeFeature(feature);
+                zonePopupOverlayRef.current?.setPosition(undefined);
+                if (popupMarkerId === featureId) {
+                    closeMarkerPopup();
+                }
+
+                // Dispatch lightweight event
+                onMapEventRef.current?.({
+                    type: "markerRemoved",
+                    markerId: featureId,
+                    coordinates: [0,0], // todo these are dummy coordinates, but we may not need the event anyways
+                });
+            }
+        }
+    }, [markers]);
+
+    // AI Generated: Keep rendered line features synchronized with `state.lines` by
+    // pruning removed lines and drawing any new lines created outside the map UI.
+    useEffect(() => {
+        const source = linesSourceRef.current;
+
+        for (const feature of Array.from(source.getFeatures())) {
+            const featureId = feature.getId();
+            if (typeof featureId === "string" && !lines.has(featureId)) {
+                source.removeFeature(feature);
+            }
+        }
+
+        for (const [lineId, line] of lines.entries()) {
+            if (source.getFeatureById(lineId)) {
+                continue;
+            }
+
+            const coordinates: LonLat[] = [];
+            let missingMarker = false;
+
+            for (const markerId of line.markerIds) {
+                const marker = markers.get(markerId);
+                if (!marker) {
+                    missingMarker = true;
+                    break;
+                }
+                coordinates.push([marker.lon, marker.lat]);
+            }
+
+            if (missingMarker || coordinates.length < 2) {
+                continue;
+            }
+
+            const lineFeature = new Feature({ geometry: new LineString(coordinates.map((coord) => fromLonLat(coord))) });
+            const lineProps: LineFeature = { id: lineId, type: "line", markerIds: [...line.markerIds] };
+            lineFeature.setId(lineId);
+            lineFeature.setProperties(lineProps);
+            lineFeature.setStyle(lineStyle());
+            source.addFeature(lineFeature);
+        }
+    }, [lines, markers]);
+
+    // AI Generated: Similar prune-only cleanup for zones.
+    useEffect(() => {
+        const source = zonesSourceRef.current;
+
+        for (const feature of Array.from(source.getFeatures())) {
+            const featureId = feature.getId();
+            if (typeof featureId === "string" && !zones.has(featureId)) {
+                source.removeFeature(feature);
+            }
+        }
+    }, [zones]);
+
     // Layer visibility is driven by props; OL keeps layers mounted and we toggle visibility.
     // Layer visibility effects
     useEffect(() => {
@@ -809,6 +889,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 lon,
                 mgrs: markerMgrs,
                 timestamp: Date.now(),
+                name: "",
+                ownerRouteId: AppState.Navigation.getActiveRouteId(),
             }, true);
             if (!markerAdded) {
                 return;

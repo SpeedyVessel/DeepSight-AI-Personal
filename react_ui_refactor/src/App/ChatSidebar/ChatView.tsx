@@ -50,6 +50,7 @@ function ChatLoading() {
 }
 
 // Renders a 'Chat' object. 
+// todo fix word wrap
 export default function ChatView() {
     const [inputText, setInputText] = useState("");
     const showLoading = useDataStoreValue('Chat', state => state.isLoading);
