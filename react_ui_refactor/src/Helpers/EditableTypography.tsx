@@ -2,7 +2,18 @@ import { Typography, TypographyProps } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type EditableTypographyProps = TypographyProps & {
-    onChange: (newValue: string) => void;
+    onTextChange: (newValue: string) => void;
+}
+
+// Gemini-generated/MDN code for selecting text content of an element
+function selectElementContents(el: HTMLElement) {
+    // Check if window.getSelection is supported (modern browsers)
+    const selection = window.getSelection();
+    if (!selection) return;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    selection.removeAllRanges();
+    selection.addRange(range);
 }
 
 export function EditableTypography(props: EditableTypographyProps) {
@@ -13,17 +24,21 @@ export function EditableTypography(props: EditableTypographyProps) {
     const onNameDoubleClick = useCallback((e: React.MouseEvent<HTMLSpanElement>) => {
         setContentEditable(true);
         beforeBlurValue.current = e.currentTarget.textContent ?? "";
+        selectElementContents(e.currentTarget);
     }, []);
 
     const onNameBlur = useCallback((e: React.FocusEvent<HTMLSpanElement>) => {
         setContentEditable(false);
-        if(beforeBlurValue.current === e.currentTarget.textContent) return; // no change
-        props.onChange(e.currentTarget.textContent ?? "");
-    }, [props, props.onChange]);
+        const current = e.currentTarget.textContent ?? "";
+        if(!current) return e.currentTarget.textContent = beforeBlurValue.current; // prevent empty value
+        else if(beforeBlurValue.current === e.currentTarget.textContent) return; // no change
+        props.onTextChange(e.currentTarget.textContent ?? "");
+    }, [props, props.onTextChange]);
 
     const onEnterPressed = useCallback((e: React.KeyboardEvent<HTMLSpanElement>) => {
         if(e.key === 'Enter') {
             e.currentTarget.blur();
+            e.preventDefault();
         }
     }, []);
 
@@ -33,7 +48,9 @@ export function EditableTypography(props: EditableTypographyProps) {
         }
     }, [contentEditable])
 
+    const sx = props.sx ? {...props.sx, cursor: 'pointer'} : { cursor: 'pointer'};
+
     return (
-        <Typography title="Double-click to edit" {...props} onChange={undefined} ref={nameRef} contentEditable={contentEditable} onDoubleClick={onNameDoubleClick} onBlur={onNameBlur} onKeyUp={onEnterPressed}/>
+        <Typography title="Double-click to edit" {...props} sx={sx} ref={nameRef} contentEditable={contentEditable} onDoubleClick={onNameDoubleClick} onBlur={onNameBlur} onKeyDown={onEnterPressed}/>
     )
 }
