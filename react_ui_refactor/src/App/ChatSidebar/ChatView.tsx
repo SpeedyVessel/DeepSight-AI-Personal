@@ -53,7 +53,7 @@ function ChatLoading() {
     )
 }
 
-// Renders a 'Chat' object. 
+// Renders a 'Chat' object as a list of messages between the user and the system.
 // todo fix word wrap
 export default function ChatView() {
     const [inputText, setInputText] = useState("");

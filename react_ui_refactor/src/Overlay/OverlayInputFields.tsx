@@ -24,14 +24,21 @@ enum QuestionInputError {
 }
 
 export default function OverlayInputFields() {
-    const [mgrsInputHasError, setMgrsInputHasError] = useState(false);        // we can build validators/use enums if validation gets more complex
-    const [questionInputError, setQuestionInputError] = useState(QuestionInputError.None);
-    const [mgrsInputValue, setMgrsInputValue] = useState("");
-    const [questionInputValue, setQuestionInputValue] = useState("");
+    const [mgrsInputHasError, setMgrsInputHasError] = useState(false); // If we should show error message for MGRS input
+    const [questionInputError, setQuestionInputError] = useState(QuestionInputError.None); // Error to show for the question input, if any.
+    const [mgrsInputValue, setMgrsInputValue] = useState(""); // Value of the MGRS input field. Needed to fix MUI TextField bug with shrinking text and for validation.
+    const [questionInputValue, setQuestionInputValue] = useState(""); // Value of the question input field. Needed to fix MUI TextField bug with shrinking text and for validation.
+    
+    // If clicking an existing marker/creating a marker populated the MGRS field, this is the ID of that marker.
+    // This is used to determine whether we need to create a new marker when the user clicks 'Go', and also to update the 
+    // MGRS field if the marker's MGRS changes for some reason. It should be cleared if the user manually edits the MGRS field, 
+    // or if the marker it references is removed.
     const [mgrsInputMarkerId, setMgrsInputMarkerId] = useState<string>();
+
     const markers = useDataStoreValue('MapData', m => m.markers);
     const selectedMarker = useDataStoreValue('MapData', m => m.selectedMarkerId);
 
+    // Helper to pan to the MGRS coordinate in the input field, and optionally drop a marker.
     const panToInputMGRS = useCallback((_event?: any, dropMarker?: boolean) => {
         setMgrsInputHasError(false);
         const mgrsValue = mgrsInputValue.trim();
@@ -54,6 +61,7 @@ export default function OverlayInputFields() {
         return true;
     }, [mgrsInputValue, mgrsInputMarkerId]);
 
+    // Validates input and takes action if valid. Called when the user clicks 'Go' or presses enter in either field.
     const onGoClicked = useCallback(() => {
         const mgrsValue = mgrsInputValue.trim();
         const questionValue = questionInputValue.trim();
@@ -89,6 +97,10 @@ export default function OverlayInputFields() {
             return;
         }
 
+        // Pan to the MGRS coordinate, creating a marker if needed. We need to pan before creating the chat so that the marker data is available when we 
+        // create the chat. We use an event to get the new marker data if one was created (since it's synchronous, adding events is akin to appending code after
+        // the MapDataStore creates the marker). If one wasn't created, and the MGRS field was populated by clicking an existing marker, we'll use the 
+        // existing marker data. If the MGRS field was populated by clicking a marker that has since been deleted, we recreate it (handled by a later effect).
         let markerData = mgrsInputMarkerId ? AppState.MapData.getMarker(mgrsInputMarkerId) : undefined;
         let createdMarkerData: MarkerData | undefined;
         const unregister = markerData ? undefined : AppState.MapData.onEvent('markerAdded', ({ marker }) => { createdMarkerData = marker; });
@@ -133,12 +145,15 @@ export default function OverlayInputFields() {
         
     }, [mgrsInputValue, questionInputValue, panToInputMGRS, selectedMarker, markers]);
 
+    // Helper to listen for enter key presses in either input field and trigger the same logic as clicking 'Go'.
     const sendIfEnterPressed = useCallback((event: KeyboardEvent) => {
         if(event.key === 'Enter') return onGoClicked();
     }, [onGoClicked]);
 
     const currentQuestionHasInputError = questionInputError !== QuestionInputError.None;
 
+    // When the selected marker changes, update the MGRS input field to reflect the new marker's MGRS coordinate. 
+    // This keeps the input field in sync with the selected marker, and allows the user to see the MGRS coordinate of a marker they click on.
     useEffect(() => {
         if(selectedMarker) {
             const markerData = markers.get(selectedMarker);
@@ -150,12 +165,14 @@ export default function OverlayInputFields() {
         }
     }, [selectedMarker, markers])
 
+    // When a marker is added, make sure it's reflected in the MGRS input field and make sure it's ID is tracked.
     useEffect(() => AppState.MapData.onEvent('markerAdded', ({ marker }) => {
         setMgrsInputValue(marker.mgrs);
         setMgrsInputHasError(false);
         setMgrsInputMarkerId(marker.id);
     }), []);
 
+    // When a marker is removed, if it's the one referenced by the MGRS input field, unreference it so that a pan request/chat recreates it. 
     useEffect(() => AppState.MapData.onEvent('markerRemoved', ({ marker }) => {
         if(marker.id === mgrsInputMarkerId) {
             setMgrsInputMarkerId(undefined);

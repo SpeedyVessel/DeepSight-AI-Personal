@@ -42,6 +42,7 @@ const theme = createTheme({
   }
 });
 
+// API/DataStores must be initialized before rendering.
 InitializeAPI();
 NavigationDataStore.initialize();
 ChatDataStore.initialize();

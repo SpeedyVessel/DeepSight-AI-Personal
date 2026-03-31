@@ -18,6 +18,8 @@ const OverlayContainerStyle: SxProps = {
     justifyItems: 'center',
 };
 
+// Component for the overlay that holds the MGRS and question input fields, as well as the buttons to open the navigation and chat sidebars. 
+// This is fixed to the top of the screen and stretches across the width of the screen, but doesn't take up much vertical space.
 export default function Overlay() {
     return (
         <Box id="overlay-container" sx={OverlayContainerStyle}>

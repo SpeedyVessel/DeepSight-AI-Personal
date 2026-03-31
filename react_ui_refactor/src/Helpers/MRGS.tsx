@@ -12,6 +12,7 @@ export interface MRGSParts {
 
 const normalizeGrid = (s: string) => (s || '').replace(/\s+/g, ' ').trim().toUpperCase();
 
+// Parses an MGRS string into its components (zone, band, square, easting, northing) and also provides a normalized version of the MGRS string.
 export function parseMGRSParts(raw: string): MRGSParts | null {
     const s = normalizeGrid(raw)
 
@@ -72,6 +73,7 @@ export function parseMGRSParts(raw: string): MRGSParts | null {
   return null
 }
 
+// Validates MGRS string.
 export function isValidMGRS(raw: string): boolean {
     if(!raw || raw.length == 0) return false;
     

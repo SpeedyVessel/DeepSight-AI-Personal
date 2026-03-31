@@ -60,13 +60,14 @@ function ChatTitle() {
     )
 }
 
-// Holds all chats and chat state.
+// Component that holds all chats and chat state.
 export default function ChatSidebar() {
     const chatSidebarOpen = useDataStoreValue('Chat', state => state.sidebarOpen);
     const chats = useDataStoreValue('Chat', state => state.chats);
     const chatIndex = useDataStoreValue('Chat', state => state.chatIndex);
     const hasFocusedChat = chatIndex >= 0 && chatIndex < chats.length;
 
+    // Removes chats associated with a marker when that marker is removed.
     useEffect(() => AppState.MapData.onEvent('markerRemoved', ({marker}) => {
         const affectedChats = chats.filter(c => c.markerId === marker.id);
         affectedChats.forEach(c => AppState.Chat.removeChat(c.id));

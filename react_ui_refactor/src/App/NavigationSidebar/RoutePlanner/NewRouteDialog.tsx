@@ -16,6 +16,7 @@ export interface NewRouteDialogProps {
     onAction: (source: NewRouteDialogEventSource, routeName?: string) => NewRouteDialogErrorMessage | void;
 }
 
+// Dialog for creating a new route in the route planner. Has a text input for the route name and 'OK' and 'Cancel' buttons.
 export default function NewRouteDialog({onAction}: NewRouteDialogProps) {
     const [helperText, setHelperText] = useState("");
     const [error, setError] = useState(false);

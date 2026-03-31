@@ -108,7 +108,8 @@ function resolveStyles(theme: Theme, from: SidebarDirection, zIndex: number, has
     return {...style, ...resolvedSx};
 }
     
-
+// Generic sidebar component that can be used for both the chat and navigation sidebars, as well as any future sidebars we may want to add. 
+// Handles the sliding in and out animation, as well as the zIndex stacking of multiple open sidebars.
 export default function Sidebar({ children, onCloseRequested, sx, title, open, from = SidebarDirection.Left }: SidebarProps) {
     if(children === undefined || children === null) 
         throw new Error("Sidebar component requires children to render");

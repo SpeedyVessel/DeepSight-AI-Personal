@@ -30,11 +30,14 @@ export function IsChatError(obj: any): obj is ChatError {
     return typeof obj['msg'] === 'string';
 }
 
+// Data store for the chat sidebar. 
+// Holds the state of the chat sidebar, including the list of chats and their messages, and provides functions for manipulating that state.
 export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
     private constructor() {
         super({name: 'Chat', sidebarOpen: false, chats: [], chatIndex: -1, isLoading: false});
     }
 
+    // Sidebar open/close commands and getters
     openSidebar = () => {
         if(this.getState().sidebarOpen) return;
         this.updateState(state => ({...state, sidebarOpen: true}));
@@ -49,10 +52,13 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
 
     isSidebarOpen = (): boolean => { return this.getState().sidebarOpen; }
 
+    // Sets whether to show the loading text in the chat sidebar.
     setLoading = (newLoading: boolean) => { // Note: newChatMessage may set isLoading without calling this function
         if(newLoading === this.getState().isLoading) return;
         this.updateState(state => ({...state, isLoading: newLoading}));
     }
+
+    // Command to create a new chat associated with a given marker. Optionally can switch to the new chat in the sidebar immediately.
     // todo use id instead of marker?
     newChat = (marker: MarkerData, switchToChat: boolean = true) => { // Note: Consumers expect this to never fail
         const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], markerId: marker.id, name: marker.name || marker.mgrs};
@@ -62,6 +68,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         if(switchToChat) this.openSidebar();
     }
 
+    // Command to set the name of a chat. Returns an error if no chat with the given ID exists or if the new name is invalid.
     setChatName = (chatId: string, newName: string): ChatError | undefined => {
         const chatIndex = this.getState().chats.findIndex(v => v.id === chatId);
         if(chatIndex === -1) {
@@ -77,6 +84,9 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         this.updateState(state => ({...state, chats: [...newChats]}))
     }
 
+    // Command to add a new message to a chat. 
+    // If the message is from the user, this will also send the message to the backend and add the response as a new system message. 
+    // Returns an error if no chat with the given ID exists or if there was an error sending the message to the backend.
     newChatMessage = (chatId: string, message: string, source: ChatMessageSource, renderAsError?: boolean) => {
         const chatIndex = this.getState().chats.findIndex(v => v.id === chatId);
         if(chatIndex === -1) {
@@ -119,6 +129,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         }
     }
 
+    // Command to remove a chat with the given ID. Returns an error if no chat with the given ID exists.
     removeChat = (chatId: string) => {
         const state = this.getState();
         const index = state.chats.findIndex(v => v.id === chatId);
@@ -130,6 +141,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         }
         const target = state.chats[index];
         const nextChats = state.chats.filter(v => v !== target);
+        // AI-detected bugfix: fix index shifting
         const newChatIndex =
             state.chatIndex === -1 ? -1 :
             index === state.chatIndex ? -1 :
@@ -139,6 +151,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         this.emitEvent({type: 'chatRemoved', chat: target});
     }
 
+    // Commands to focus/unfocus a chat in the sidebar, and getters to get the currently focused chat and its messages.
     focusChatInSidebar = (chatId: string) => { // Note: removeChat and newChat can set the chatIndex without calling this function
         const index = this.getState().chats.findIndex(v => v.id === chatId);
         if(index === -1) {
@@ -150,11 +163,16 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         this.updateState(state => ({...state, chatIndex: index}));
     }
 
+    // Unfocuses the current chat (if any), which navigates back to the ChatList in the sidebar.
     unfocusChatInSidebar = () => {
         if(this.getState().chatIndex === -1) return;
         this.updateState(state => ({...state, chatIndex: -1}));
     }
 
+    // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'chatIndex' and 'chats'.)
+    // Get the currently focused chat in the sidebar, or null if no chat is focused. 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components should 
+    // use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getSidebarFocusedChat = () => {
         const state = this.getState();
         // AI-detected bug: stale or corrupted indices should not read past the chats array.
@@ -162,22 +180,39 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         return state.chats[state.chatIndex] as Readonly<Chat>;
     }
 
+    // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'chats'.)
+    // Get a chat by its ID. Returns null if no chat with the given ID exists. 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components should 
+    // use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getChat = (chatId: string): Readonly<Chat> | null => {
         return this.getState().chats.find(v => v.id === chatId) ?? null;
     }
 
+    // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'chats'.)
+    // Get the messages for a chat by the chat's ID. Returns null if no chat with the given ID exists. 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components should 
+    // use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getChatMessages = (chatId: string): ReadonlyArray<ChatMessage> | null => {
         return this.getChat(chatId)?.messages ?? null;
     }
 
+    // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'chats'.)
+    // Get the list of all chats. 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that 
+    // React components should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getChats = (): ReadonlyArray<Chat> => {
         return this.getState().chats;
     }
 
+    // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'chats'.)
+    // Get the list of chats associated with a given marker. 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components should 
+    // use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getChatsForMarker = (marker: MarkerData): ReadonlyArray<Chat> => {
         return this.getChats().filter(v => v.markerId === marker.id);
     }
 
+    // Initializer for the ChatDataStore. Call during app startup.
     static initialize() {
         super.initialize(new ChatDataStore());
     }

@@ -42,14 +42,18 @@ export enum SetActiveRouteError {
 
 export enum SetRouteNameError {
     BlankName = "Route name can't be blank!",
-    UnknownRoute = "Route with given ID doesn't exist!"
+    UnknownRoute = "Route with given ID doesn't exist!",
+    DuplicateName = "Route with name already exists!"
 }
 
+// Data store for the navigation domain. 
+// Currently only holds the state for the route planner and sidebar, but can be expanded to include other navigation-related features in the future.
 export class NavigationDataStore extends DataStoreBase<NavigationState, NavigationEventMap> {
     private constructor() {
         super({name: 'Navigation', sidebarOpen: false, newRouteDialogOpen: false, routes: [], openRouteIndex: -1});
     }
 
+    // Sidebar open/close commands and getters
     openSidebar = () => {
         if(this.getState().sidebarOpen) return;
         this.updateState(state => ({...state, sidebarOpen: true}));
@@ -64,6 +68,8 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
 
     isSidebarOpen = (): boolean => { return this.getState().sidebarOpen; }
 
+    // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'openRouteIndex' and 'routes'.) 
+    // Get the currently active route, or null if no route is active. Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getActiveRoute = (): Route | null => {
         const state = this.getState();
         // AI-detected bugfix: stale or corrupted indices should not read past the routes array.
@@ -71,19 +77,28 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         return state.routes[state.openRouteIndex];
     }
 
+    // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'openRouteIndex' and 'routes'.) 
+    // Get the ID of the currently active route, or "default" if no route is active. 
+    // This is useful for components that need to associate data with a route but don't need the full route object.
     getActiveRouteId = (): "default" | string => {
         const activeRoute = this.getActiveRoute();
         return activeRoute ? activeRoute.routeId : "default";
     }
 
+    // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'routes'.) 
+    // Checks to see if a route with the given name already exists. Route names must be unique.
     doesRouteWithNameExist = (name: string): boolean => {
         return this.getState().routes.some(r => r.routeName === name);
     }
 
+    // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'newRouteDialogOpen'.) 
+    // Checks to see if the 'new route' dialog is currently open.
     getNewRouteDialogOpen = (): boolean => {
         return this.getState().newRouteDialogOpen;
     }
 
+    // Adds a new route with the given name. Returns an error if the name is blank or already exists. 
+    // By default, the new route will be made active, but this can be overridden with the `makeActive` parameter.
     addRoute = (routeName: string, makeActive = true): AddRouteError | void => {
         if(!routeName) return AddRouteError.BlankName;
         if(this.doesRouteWithNameExist(routeName)) return AddRouteError.DuplicateName;
@@ -95,35 +110,46 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         this.emitEvent({type: 'newRoute', route: newRoute});
     }
 
+    // Removes the route with the given ID. Returns an error if no route with the given ID exists.
+    // Note: Removing a route will also set the active route to null if the removed route was active, but will not change the active route if it wasn't.
     removeRoute = (routeId: string): RemoveRouteError | void => {
         const routeIndex = this.getState().routes.findIndex(r => r.routeId === routeId);
         if(routeIndex === -1) return RemoveRouteError.UnknownRoute;
         this.updateState(state => {
             const newRoutes = [...state.routes];
             newRoutes.splice(routeIndex, 1);
+            // openRouteIndex may change depending on the index of the removed route and the currently active route.
             return {...state, routes: newRoutes, openRouteIndex: state.openRouteIndex === routeIndex ? -1 : state.openRouteIndex > routeIndex ? state.openRouteIndex - 1 : state.openRouteIndex};
         });
         this.emitEvent({type: 'removeRoute', routeId});
     }
 
+    // Sets whether the 'new route' dialog is open or closed.
     setNewRouteDialogOpen = (open: boolean) => {
         this.updateState(state => ({...state, newRouteDialogOpen: open}));
     }
 
+    // Sets the active route to the route with the given ID. Returns an error if no route with the given ID exists.
     setActiveRoute = (routeId: string): SetActiveRouteError | void => {
         const routeIndex = this.getState().routes.findIndex(r => r.routeId === routeId);
         if(routeIndex === -1) return SetActiveRouteError.UnknownRoute;
         this.updateState(state => ({...state, openRouteIndex: routeIndex}));
     }
 
+    // Toggles the active route to the route with the given ID. If the route is currently active, it will be deactivated. 
+    // If it's currently inactive, it will be activated. Returns an error if no route with the given ID exists.
+    // This is a rare case of a non-idempotent command.
     toggleActiveRoute = (routeId: string): SetActiveRouteError | void => {
         const routeIndex = this.getState().routes.findIndex(r => r.routeId === routeId);
         if(routeIndex === -1) return SetActiveRouteError.UnknownRoute;
         this.updateState(state => ({...state, openRouteIndex: state.openRouteIndex === routeIndex ? -1 : routeIndex}));
     }
 
+    // Sets the name of the route with the given ID. 
+    // Returns an error if the new name is blank, if no route with the given ID exists, or if a route with the new name already exists.
     setRouteName = (routeId: string, newName: string): SetRouteNameError | void => {
         if(!newName) return SetRouteNameError.BlankName;
+        if(this.doesRouteWithNameExist(newName)) return SetRouteNameError.DuplicateName;
         const routeIndex = this.getState().routes.findIndex(r => r.routeId === routeId);
         if(routeIndex === -1) return SetRouteNameError.UnknownRoute;
         this.updateState(state => {
@@ -133,6 +159,7 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         });
     }
 
+    // Initializer for the NavigationDataStore. Call during app startup.
     static initialize() {
         super.initialize(new NavigationDataStore());
     }

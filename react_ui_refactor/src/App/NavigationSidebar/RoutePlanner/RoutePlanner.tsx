@@ -4,14 +4,20 @@ import NewRouteDialog, { NewRouteDialogEventSource } from "./NewRouteDialog";
 import RPMarker from "./RPMarker";
 import { useDataStoreValue } from "../../DataStore";
 
+// Component for the route planner, which is the main content of the navigation sidebar. 
+// Shows a list of routes, each of which can be expanded to show the markers in that route. 
+// Also has a button to create a new route, which opens the NewRouteDialog.
 export default function RoutePlanner() {
     const nrDialogOpen = useDataStoreValue('Navigation', s => s.newRouteDialogOpen);
     const routes = useDataStoreValue('Navigation', s => s.routes);
     const openIndex = useDataStoreValue('Navigation', s => s.openRouteIndex);
     const markers = useDataStoreValue('MapData', m => m.markers);
 
+    // group markers by their owner route ID for easy lookup when rendering routes.
     const sortedMarkers = useMemo(() => Map.groupBy(markers,([,marker]) => marker.ownerRouteId), [markers])
 
+    // Callback for when the NewRouteDialog is closed. If the dialog was closed by clicking the 'Create' button, this will attempt to create a new route 
+    // with the given name. Returning a string renders it as an error in the dialog.
     const onNrDialogClose = useCallback((source: NewRouteDialogEventSource, routeName?: string): string | void => {
         if(source === NewRouteDialogEventSource.Cancel) return AppState.Navigation.setNewRouteDialogOpen(false);
         const error = AppState.Navigation.addRoute(routeName ?? "", true);
@@ -19,6 +25,8 @@ export default function RoutePlanner() {
         return AppState.Navigation.setNewRouteDialogOpen(false)
     }, []);
 
+    // Helper function to get the list of markers for a given route ID, rendered as RPMarker components. 
+    // If there are no markers for the route, returns a message indicating so.
     const getMarkerListForRoute = useCallback((routeId: string) => {
         const routeMarkers = sortedMarkers.get(routeId);
         if(!routeMarkers || routeMarkers.length === 0) return (
@@ -38,6 +46,8 @@ export default function RoutePlanner() {
         ));
     }, [sortedMarkers]);
 
+    // Render lines between successive markers in the same route. 
+    // This is done in a useEffect because it involves calling imperative functions on the MapData store, and we want to avoid doing that during render.
     useEffect(() => {
         // todo: only draw lines on selected route, once we hide other markers
         for(const currentMarkers of sortedMarkers) {

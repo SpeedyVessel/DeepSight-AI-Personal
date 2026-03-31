@@ -11,9 +11,12 @@ export interface ChatListProps {
     onNavigateRequested: (id: string) => void;
 }
 
+// Component for rendering the list of chats in the chat sidebar. 
+// Each chat is rendered as a ListItem with the chat's name and last message date, and has buttons to navigate to the chat and to delete the chat.
 export default function ChatList() {
     const chats = useDataStoreValue('Chat', state => state.chats);
 
+    // Helper for rendering a chat's name as an EditableTypography, which allows renaming the chat.
     const resolveName = useCallback((chat: Chat) => {
         return (
             <EditableTypography variant="subtitle1" onTextChange={(newName) => {
