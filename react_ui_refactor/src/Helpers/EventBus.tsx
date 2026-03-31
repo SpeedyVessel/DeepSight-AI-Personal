@@ -1,5 +1,8 @@
 export type UnsubscribeFunction = () => void;
 
+// A simple event bus implementation that allows components to subscribe to and emit events. 
+// This is used for communication between components that don't have a direct parent-child relationship, 
+// such as the MapDataStore emitting an event when a marker is added so that the OverlayInputFields can update the MGRS input field accordingly.
 export class EventBus<TypeMap> {
     on<EventType extends keyof TypeMap>(eventType: EventType, callback: (event: TypeMap[EventType]) => void): UnsubscribeFunction {
         let callbacks = this.#callbackMap.get(eventType);

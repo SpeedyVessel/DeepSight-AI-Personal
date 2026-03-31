@@ -191,7 +191,6 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         onMarkersCount,
         onMapEvent,
         requestClearMarkers,
-        goToRequest,
         seedZones,
         seedHeatPoints,
     } = props;
@@ -200,7 +199,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const markers = useDataStoreValue("MapData", (state) => state.markers);
     const zones = useDataStoreValue("MapData", (state) => state.zones);
     const lines = useDataStoreValue("MapData", (state) => state.lines);
-    const [popupMarkerId, setPopupMarkerId] = useState<string | null>(null);
+    const goToRequest = useDataStoreValue("MapData", (state) => state.goToRequest);
+    const popupMarkerId = useDataStoreValue("MapData", (state) => state.selectedMarkerId);
     const [popupTab, setPopupTab] = useState(0);
     const [gridSectionsByMgrs, setGridSectionsByMgrs] = useState(new globalThis.Map<string, SidebarResponse>());
 
@@ -212,7 +212,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const markersRef = useRef(markers);
     const zonesRef = useRef(zones);
     const linesRef = useRef(lines);
-    const popupMarkerIdRef = useRef<string | null>(popupMarkerId);
+    const popupMarkerIdRef = useRef<string | null>(popupMarkerId || null);
     const onInfoRef = useRef(onInfo);
     const onLastClickRef = useRef(onLastClick);
     const onMapEventRef = useRef(onMapEvent);
@@ -222,7 +222,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     markersRef.current = markers;
     zonesRef.current = zones;
     linesRef.current = lines;
-    popupMarkerIdRef.current = popupMarkerId;
+    popupMarkerIdRef.current = popupMarkerId || null;
     onInfoRef.current = onInfo;
     onLastClickRef.current = onLastClick;
     onMapEventRef.current = onMapEvent;
@@ -348,7 +348,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     }, []);
 
     const closeMarkerPopup = useCallback(() => {
-        setPopupMarkerId(null);
+        AppState.MapData.setSelectedMarkerId(undefined);
         setPopupTab(0);
         markerPopupOverlayRef.current?.setPosition(undefined);
     }, []);
@@ -391,7 +391,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         zonePopupOverlayRef.current?.setPosition(undefined);
         markerPopupOverlayRef.current?.setPosition(markerCoordinate);
         maybeFetchGridSection(marker.mgrs);
-        setPopupMarkerId(markerId);
+        AppState.MapData.setSelectedMarkerId(markerId);
         setPopupTab(0);
     }, [closeMarkerPopup, maybeFetchGridSection]);
 
@@ -603,6 +603,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         //  - If clicking an existing feature, show a popup and emit feature events.
         //  - Otherwise, optionally drop a marker (only when markers are visible).
         // Left click handler: show popup or drop marker
+        // @ts-expect-error - OL typings are wrong about event type
         const clickHandler = (evt: MapBrowserEvent<UIEvent>) => {
             const lonLat = toLonLat(evt.coordinate) as LonLat;
             const latLon: LatLon = [lonLat[1], lonLat[0]];
@@ -692,6 +693,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         //  - If clicking a marker, delete it from the store + map source.
         //  - Zones/heat are currently not affected.
         // Right click handler: delete marker
+        // @ts-expect-error - OL typings are wrong about event type
         const contextMenuHandler = (evt: MapBrowserEvent<UIEvent>) => {
             if (!markersLayerRef.current.getVisible()) return;
 
@@ -726,6 +728,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         };
 
         map.on("singleclick", clickHandler);
+        // @ts-expect-error - OL typings are wrong about event type
         map.on("contextmenu", contextMenuHandler);
         mapRef.current = map;
 
@@ -733,6 +736,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         // Cleanup
         return () => {
             map.un("singleclick", clickHandler);
+            // @ts-expect-error - OL typings are wrong about event type
             map.un("contextmenu", contextMenuHandler);
             map.un("moveend", updateInfo);
             mapDiv.removeEventListener("contextmenu", preventContextMenu);
@@ -750,7 +754,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         onMarkersCount?.(markers.size);
     }, [markers.size, onMarkersCount]);
 
-    // AI Generated: Remove rendered marker features that no longer exist in the store.
+    // AI Generated: Keep rendered marker features synchronized with `state.markers`
+    // by pruning removed markers and drawing any new markers created outside the map UI.
     useEffect(() => {
         const source = markersSourceRef.current;
 
@@ -771,7 +776,28 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 });
             }
         }
-    }, [markers]);
+
+        for (const [markerId, markerData] of markers.entries()) {
+            if (source.getFeatureById(markerId)) {
+                continue;
+            }
+
+            const lonLat: LonLat = [markerData.lon, markerData.lat];
+            const marker = new Feature({ geometry: new Point(fromLonLat(lonLat)) });
+            const markerProps: MarkerFeature = {
+                id: markerId,
+                type: "marker",
+                name: markerData.name || "Marker",
+                lonLat,
+                mgrs: markerData.mgrs,
+            };
+
+            marker.setId(markerId);
+            marker.setProperties(markerProps);
+            marker.setStyle(markerStyle());
+            source.addFeature(marker);
+        }
+    }, [markers, popupMarkerId, closeMarkerPopup]);
 
     // AI Generated: Keep rendered line features synchronized with `state.lines` by
     // pruning removed lines and drawing any new lines created outside the map UI.
@@ -869,57 +895,11 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     useEffect(() => {
         if (!goToRequest || !mapRef.current) return;
 
-        const { lat, lon, zoom = 15, dropMarker, mgrs: mgrsText } = goToRequest;
+        const { lat, lon, zoom = 15 } = goToRequest;
         const view = mapRef.current.getView();
         const coord = fromLonLat([lon, lat]);
 
         view.animate({ center: coord, zoom, duration: ANIMATION_DURATION });
-
-        if (dropMarker && markersLayerRef.current.getVisible()) {
-            const lonLat: LonLat = [lon, lat];
-
-            // Compute or use provided MGRS
-            const markerMgrs = mgrsText ?? (mgrs.forward(lonLat, 5) as string);
-
-            // Add to local marker store
-            const markerId = generateId();
-            const markerAdded = addMarkerData({
-                id: markerId,
-                lat,
-                lon,
-                mgrs: markerMgrs,
-                timestamp: Date.now(),
-                name: "",
-                ownerRouteId: AppState.Navigation.getActiveRouteId(),
-            }, true);
-            if (!markerAdded) {
-                return;
-            }
-
-            // Render on map (we already have the data)
-            const marker = new Feature({ geometry: new Point(coord) });
-
-            const markerProps: MarkerFeature = {
-                id: markerId,
-                type: "marker",
-                name: "Marker",
-                lonLat,
-                mgrs: markerMgrs,
-            };
-
-            marker.setId(markerId);
-            marker.setProperties(markerProps);
-            marker.setStyle(markerStyle());
-
-            markersSourceRef.current.addFeature(marker);
-
-            // Dispatch lightweight event
-            onMapEventRef.current?.({
-                type: "markerAdded",
-                coordinates: [lat, lon],
-                markerId,
-            });
-        }
     }, [goToRequest]);
 
     const popupMarker = popupMarkerId ? markers.get(popupMarkerId) : undefined;

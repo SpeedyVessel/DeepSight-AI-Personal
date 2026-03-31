@@ -8,6 +8,8 @@ import { AppSidebar } from "../types";
 import { RoutePlanner } from "./RoutePlanner";
 import { useDataStoreValue } from "../DataStore";
 
+// Navigation sidebar component that contains the route planner and any future navigation-related features. 
+// It slides in from the left when opened, and can be closed by clicking the close button.
 export default function NavigationSidebar() {
     const navSidebarOpen = useDataStoreValue('Navigation', s => s.sidebarOpen);
 
@@ -17,7 +19,7 @@ export default function NavigationSidebar() {
                 <Paper elevation={3} sx={{width: '100%', height: '100%', padding: 0}}>
                     {/*Can add more accordions for settings/user accounts, grid/weather/risk overlays, etc*/}
                     <Accordion disableGutters>
-                        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                        <AccordionSummary expandIcon={<ExpandMoreIcon />} className="hover-auto">
                         <Typography component="span">Route Planning</Typography>
                         </AccordionSummary>
                         <AccordionDetails>

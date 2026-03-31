@@ -1,4 +1,4 @@
-﻿import { Accordion, AccordionDetails, AccordionSummary, Box, Button, Checkbox, createTheme, CssBaseline, FormControlLabel, FormGroup, ThemeProvider, Typography } from "@mui/material";
+﻿import { Accordion, AccordionDetails, AccordionSummary, Box, Button, Checkbox, createTheme, CssBaseline, darken, FormControlLabel, FormGroup, lighten, ThemeProvider, Typography } from "@mui/material";
 import Overlay from "../Overlay";
 import Sidebar, { SidebarDirection } from "../MiscElements/Sidebar";
 import { useState } from "react";
@@ -14,7 +14,7 @@ import { ChatDataStore } from "./ChatSidebar/ChatDataStore";
 import { MapDataStore } from "../Map/MapDataStore";
 
 const theme = createTheme({
-  // use system color scheme
+  // force dark mode for now, since it contrasts better with the map.
   colorSchemes: {
     dark: true,
     light: false
@@ -23,10 +23,26 @@ const theme = createTheme({
   components: {
     MuiAutocomplete: {
       defaultProps: { fullWidth: true }
+    },
+    // AI-generated hover style class
+    MuiCssBaseline: {
+      styleOverrides: theme => ({
+         '.hover-auto': {
+            transition: theme.transitions.create('background-color'),
+            '&:hover': {
+              backgroundColor: 
+                theme.palette.mode === 'dark' 
+                  ? lighten(theme.palette.background.paper, 0.1) // Lighten in Dark Mode
+                  : darken(theme.palette.background.paper, 0.1), // Darken in Light Mode
+              cursor: 'pointer',
+            },
+          }
+      })
     }
   }
 });
 
+// API/DataStores must be initialized before rendering.
 InitializeAPI();
 NavigationDataStore.initialize();
 ChatDataStore.initialize();

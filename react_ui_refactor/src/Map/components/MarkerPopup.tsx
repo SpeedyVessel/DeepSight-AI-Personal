@@ -1,4 +1,4 @@
-﻿import React from "react";
+﻿import React, { useCallback } from "react";
 import { Box, IconButton, Paper, Tab, Tabs, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import WbSunnyOutlinedIcon from "@mui/icons-material/WbSunnyOutlined";
@@ -8,6 +8,7 @@ import ThunderstormOutlinedIcon from "@mui/icons-material/ThunderstormOutlined";
 import GrainOutlinedIcon from "@mui/icons-material/GrainOutlined";
 import type { MarkerData } from "../../App/types";
 import type { SidebarResponse } from "../../API/API";
+import { EditableTypography } from "../../MiscElements";
 
 type GridWeatherData = NonNullable<NonNullable<SidebarResponse["weather"]>["data"]>;
 
@@ -155,6 +156,12 @@ export default function MarkerPopup(props: MarkerPopupProps) {
     const forecastRows = getForecastRows(weather);
     const heroIconKey = iconKeyForWeather(weather.rainChance);
 
+    const onNameChange = useCallback((newName: string) => {
+        if(!AppState.MapData.setMarkerName(marker.id, newName)) {
+            console.error("Failed to set marker name to " + newName);
+        }
+    }, []);
+
     return (
         <Paper
             elevation={10}
@@ -185,9 +192,9 @@ export default function MarkerPopup(props: MarkerPopupProps) {
                     bgcolor: "rgba(30,30,30,0.96)",
                 }}
             >
-                <Typography variant="h6" sx={{ fontSize: 30, fontWeight: 500 }}>
-                    Point ({marker.mgrs})
-                </Typography>
+                <EditableTypography variant="h6" sx={{ fontSize: 30, fontWeight: 500 }} onTextChange={onNameChange}>
+                    {marker.name || `Point ${marker.mgrs}`}
+                </EditableTypography>
                 <IconButton size="small" onClick={onClose} sx={{ color: "#f5f5f5", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 1 }}>
                     <CloseIcon fontSize="small" />
                 </IconButton>

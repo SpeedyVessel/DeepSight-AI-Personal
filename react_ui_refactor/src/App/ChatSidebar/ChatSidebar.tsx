@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
-import { Sidebar, SidebarDirection } from "../../MiscElements";
-import { useAppContext } from "../AppContext";
-import { AppSidebar, Chat, ChatFailure, ChatFailureComponent, ChatMessage, ChatMessageSource } from "../types";
+import { useEffect } from "react";
+import { EditableTypography, Sidebar, SidebarDirection } from "../../MiscElements";
+import { Chat } from "../types";
 import Typography from "@mui/material/Typography";
 import ChatList from "./ChatList";
 import ChatView from "./ChatView";
@@ -9,14 +8,32 @@ import { Box, Icon, IconButton } from "@mui/material";
 import { ArrowBack, Close, Delete } from "@mui/icons-material";
 import { useDataStoreValue } from "../DataStore";
 
+// AI bugfix- fix regression with 'Chat' title size after ChatTitle refactor.
+function DefaultChatTitle() {
+    return (
+        <Box id="title-container" sx={{display: 'flex', flexDirection: 'row', flex: '0 0 auto', minHeight: 0, padding: 1, paddingBottom: 0, alignItems: 'center', cursor: 'default'}}>
+            <Typography variant="h5" component="div" sx={{flexGrow: 1}}>Chat</Typography>
+            <IconButton onClick={AppState.Chat.closeSidebar} sx={{flexGrow: 0, flexShrink: 0}}>
+                <Close />
+            </IconButton>
+        </Box>
+    );
+}
+
 // Helper for the sidebar title with all of the buttons when in a ChatView.
 function ChatTitle() {
     const chats = useDataStoreValue('Chat', state => state.chats);
     const chatIndex = useDataStoreValue('Chat', state => state.chatIndex);
 
-    if(chatIndex === -1) return "Chat";
+    if(chatIndex < 0 || chatIndex >= chats.length) return <DefaultChatTitle />;
     const chat = chats[chatIndex];
-    if(!chat) return "Chat";
+    if(!chat) return <DefaultChatTitle />;
+
+    const onNameChange = (newName: string) => {
+        if(AppState.Chat.setChatName(chat.id, newName)) {
+            console.error("Failed to set chat name to " + newName);
+        }
+    };
 
     return (
         <Box sx={{display: "grid", gridTemplateColumns: 'max-content 1fr max-content', flex: '0 0 auto', padding: 1, paddingBottom: 0, alignItems: 'center', cursor: 'default'}}>
@@ -28,9 +45,9 @@ function ChatTitle() {
                     <Icon/>
                 </IconButton>
             </Box>
-            <Box sx={{display: "flex", flexDirection: 'row', alignItems: 'center', justifyItems: 'center', textOverflow: 'ellipsis', justifyContent: 'center'}}>
-                {chat.marker.mgrs}
-            </Box>
+            <EditableTypography sx={{display: "flex", flexDirection: 'row', alignItems: 'center', justifyItems: 'center', textOverflow: 'ellipsis', justifyContent: 'center'}} onTextChange={onNameChange}>
+                {chat.name}
+            </EditableTypography>
             <Box sx={{display: "flex", flexDirection: 'row', alignItems: 'center', justifyContent: 'right'}}>
                 <IconButton onClick={() => AppState.Chat.removeChat(chat.id)}>
                     <Delete/>
@@ -43,21 +60,28 @@ function ChatTitle() {
     )
 }
 
-// Holds all chats and chat state.
+// Component that holds all chats and chat state.
 export default function ChatSidebar() {
     const chatSidebarOpen = useDataStoreValue('Chat', state => state.sidebarOpen);
     const chats = useDataStoreValue('Chat', state => state.chats);
     const chatIndex = useDataStoreValue('Chat', state => state.chatIndex);
+    const hasFocusedChat = chatIndex >= 0 && chatIndex < chats.length;
+
+    // Removes chats associated with a marker when that marker is removed.
+    useEffect(() => AppState.MapData.onEvent('markerRemoved', ({marker}) => {
+        const affectedChats = chats.filter(c => c.markerId === marker.id);
+        affectedChats.forEach(c => AppState.Chat.removeChat(c.id));
+    }), [chats]);
 
     return (
         <Sidebar open={chatSidebarOpen} 
                  onCloseRequested={() => AppState.Chat.closeSidebar()} 
-                 title={ChatTitle()}
+                 title={<ChatTitle />}
                  from={SidebarDirection.Right} 
                  sx={{width: '20vw', height: '100vh', maxHeight: '100vh'}}>
             {!chats.length ? 
                 <Typography sx={{margin: 1}}>No chats currently, start a chat by entering a coordinate and a prompt!</Typography> : 
-                    chatIndex === -1 ? <ChatList/> : <ChatView/>}
+                    hasFocusedChat ? <ChatView/> : <ChatList/>}
         </Sidebar>
     )
 }
