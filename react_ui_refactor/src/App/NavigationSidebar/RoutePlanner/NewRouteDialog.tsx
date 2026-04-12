@@ -1,5 +1,5 @@
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from "@mui/material";
-import { useCallback, useRef, useState } from "react";
+import { KeyboardEvent, useCallback, useRef, useState } from "react";
 
 export enum NewRouteDialogEventSource {
     Ok,
@@ -23,18 +23,23 @@ export default function NewRouteDialog({onAction}: NewRouteDialogProps) {
     const [text, setText] = useState("");
     const [open, setOpen] = useState(true);
 
-    const onSubmit = useCallback((source: NewRouteDialogEventSource) => {
-        if(source === NewRouteDialogEventSource.Cancel) {
-            onAction(source);
+    const onSubmit = useCallback((source: NewRouteDialogEventSource | {}, reason?: "backdropClick" | "escapeKeyDown") => {
+        if(source === NewRouteDialogEventSource.Cancel || reason === "backdropClick" || reason === "escapeKeyDown") {
+            onAction(NewRouteDialogEventSource.Cancel);
             return setOpen(false);
         }
-        const cbResult = onAction(source, text);
+        const cbResult = onAction(NewRouteDialogEventSource.Ok, text);
         if(cbResult) {
             setError(true);
             setHelperText(cbResult || "Enter a valid route name!");
         }
     }, [text]);
 
+    const sendIfEnterPressed = useCallback((event: KeyboardEvent) => {
+        if(event.key === 'Enter') return onSubmit(NewRouteDialogEventSource.Ok);
+    }, [onSubmit]);
+
+    // AI-fix: keep the field controlled and force the label to shrink so typed text is not clipped.
     return (
         <Dialog open={open} onClose={onSubmit}>
             <DialogTitle>New Route</DialogTitle>
@@ -43,9 +48,14 @@ export default function NewRouteDialog({onAction}: NewRouteDialogProps) {
                     placeholder="Enter a route name..." 
                     helperText={helperText} 
                     error={error} 
+                    value={text}
                     onChange={(event) => { setText(event.target.value)}} 
                     autoFocus 
-                    label="Route Name"/>
+                    fullWidth
+                    margin="dense"
+                    slotProps={{inputLabel: {shrink: !!text}}}
+                    label="Route Name"
+                    onKeyUp={sendIfEnterPressed}/>
             </DialogContent>
             <DialogActions>
                 <Button onClick={() => onSubmit(NewRouteDialogEventSource.Cancel)}>Cancel</Button>
