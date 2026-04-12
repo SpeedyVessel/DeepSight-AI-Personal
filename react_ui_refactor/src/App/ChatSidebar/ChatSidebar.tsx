@@ -13,7 +13,7 @@ function DefaultChatTitle() {
     return (
         <Box id="title-container" sx={{display: 'flex', flexDirection: 'row', flex: '0 0 auto', minHeight: 0, padding: 1, paddingBottom: 0, alignItems: 'center', cursor: 'default'}}>
             <Typography variant="h5" component="div" sx={{flexGrow: 1}}>Chat</Typography>
-            <IconButton onClick={AppState.Chat.closeSidebar} sx={{flexGrow: 0, flexShrink: 0}}>
+            <IconButton onClick={AppState.Chat.closeSidebar} sx={{flexGrow: 0, flexShrink: 0}} title="Close Sidebar">
                 <Close />
             </IconButton>
         </Box>
@@ -38,7 +38,7 @@ function ChatTitle() {
     return (
         <Box sx={{display: "grid", gridTemplateColumns: 'max-content 1fr max-content', flex: '0 0 auto', padding: 1, paddingBottom: 0, alignItems: 'center', cursor: 'default'}}>
             <Box sx={{display: "flex", flexDirection: 'row', alignItems: 'center', justifyItems: 'left'}}>
-                <IconButton onClick={AppState.Chat.unfocusChatInSidebar}>
+                <IconButton onClick={AppState.Chat.unfocusChatInSidebar} title="Go back to chat list">
                     <ArrowBack/>
                 </IconButton>
                 <IconButton disabled>
@@ -49,10 +49,10 @@ function ChatTitle() {
                 {chat.name}
             </EditableTypography>
             <Box sx={{display: "flex", flexDirection: 'row', alignItems: 'center', justifyContent: 'right'}}>
-                <IconButton onClick={() => AppState.Chat.removeChat(chat.id)}>
+                <IconButton onClick={() => AppState.Chat.removeChat(chat.id)} title="Remove Chat">
                     <Delete/>
                 </IconButton>
-                <IconButton onClick={AppState.Chat.closeSidebar}>
+                <IconButton onClick={AppState.Chat.closeSidebar} title="Close Sidebar">
                     <Close/>
                 </IconButton>
             </Box>

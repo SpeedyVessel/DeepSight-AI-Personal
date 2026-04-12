@@ -208,7 +208,7 @@ export default function OverlayInputFields() {
                             input: {
                                     endAdornment: (
                                         <InputAdornment position="end">
-                                            <IconButton size="small" edge="end" onClick={panToInputMGRS}>
+                                            <IconButton size="small" edge="end" onClick={panToInputMGRS} title="Pan to coordinates and drop a marker if the coordinates weren't provided by a marker">
                                                 <GpsFixed />
                                             </IconButton>
                                         </InputAdornment>
@@ -223,7 +223,7 @@ export default function OverlayInputFields() {
                         value={questionInputValue}
                         onChange={(e) => { setQuestionInputValue(e.target.value); setQuestionInputError(QuestionInputError.None); }}
                         slotProps={{inputLabel: {shrink: !!questionInputValue}}} />
-            <Button variant="contained" color="primary" onClick={onGoClicked} sx={{justifySelf: 'center'}}>Go</Button>
+            <Button variant="contained" color="primary" onClick={onGoClicked} sx={{justifySelf: 'center'}} title="Pan to coordinates, create a marker if the coordinates weren't provided by a marker, and make a new chat if a question was provided">Go</Button>
             <FormHelperText error={mgrsInputHasError}>{mgrsInputHasError ? InvalidMRGSCoordinateErrorMessage : undefined}</FormHelperText>
             <FormHelperText error={currentQuestionHasInputError}>{currentQuestionHasInputError ? questionInputError : undefined}</FormHelperText>
         </Box>

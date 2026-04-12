@@ -35,7 +35,10 @@ export default function ChatList() {
                 {chats.map((chat, index) => (
                     <ListItem   onClick={() => AppState.Chat.focusChatInSidebar(chat.id)} 
                                 key={chat.id} 
-                                secondaryAction={<IconButton edge='end' onClick={(e) => {e.stopPropagation(); AppState.Chat.removeChat(chat.id)}}><Delete/></IconButton>}
+                                secondaryAction={
+                                    <IconButton edge='end' onClick={(e) => {e.stopPropagation(); AppState.Chat.removeChat(chat.id)}} title="Remove Chat">
+                                        <Delete/>
+                                    </IconButton>}
                                 className="hover-auto">
                         <ListItemIcon>
                             <KeyboardDoubleArrowRight />
