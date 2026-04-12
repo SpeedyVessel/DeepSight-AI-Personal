@@ -78,7 +78,7 @@ export default function ChatSidebar() {
                  onCloseRequested={() => AppState.Chat.closeSidebar()} 
                  title={<ChatTitle />}
                  from={SidebarDirection.Right} 
-                 sx={{width: '20vw', height: '100vh', maxHeight: '100vh'}}>
+                 sx={{width: 'min(100vw, 30em)', height: '100vh', maxHeight: '100vh'}}>
             {!chats.length ? 
                 <Typography sx={{margin: 1}}>No chats currently, start a chat by entering a coordinate and a prompt!</Typography> : 
                     hasFocusedChat ? <ChatView/> : <ChatList/>}
