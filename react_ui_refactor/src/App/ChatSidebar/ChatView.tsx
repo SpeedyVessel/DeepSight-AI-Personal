@@ -4,6 +4,7 @@ import { Send } from "@mui/icons-material";
 import { FormEvent, KeyboardEvent, KeyboardEventHandler, useCallback, useEffect, useRef, useState } from "react";
 import { styled } from '@mui/material/styles';
 import { useDataStoreValue } from "../DataStore";
+import Markdown from "react-markdown";
 
 const UserMessageStyle: SxProps = {
     maxWidth: '75%',
@@ -91,8 +92,11 @@ export default function ChatView() {
                     {chat?.messages.map(msg =>
                         <Paper  key={msg.id} 
                                 sx={ResolveMessageStyle(msg)} 
-                                elevation={msg.source === ChatMessageSource.System ? 2 : 12}>
-                            {msg.data}
+                                elevation={msg.source === ChatMessageSource.System ? 2 : 12}
+                                className="markdown-container">
+                                    <Markdown>
+                                       {msg.data} 
+                                    </Markdown>
                         </Paper>
                     )}
                     {showLoading ? (<ChatLoading/>) : undefined}

@@ -38,6 +38,8 @@ precipitation is in inches.
 8. At the very end of your answer, always include a section titled "Source" and list the source URLs,
 one per each line, and only repeat exactly what appears after 'Source URL:' in the context.
 
+9. Format output in markdown with clear sections and bullet points where appropriate.
+
 <context>
 {context}
 </context>
