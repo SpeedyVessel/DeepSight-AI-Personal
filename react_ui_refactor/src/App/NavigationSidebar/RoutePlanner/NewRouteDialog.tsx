@@ -23,9 +23,12 @@ export default function NewRouteDialog({onAction}: NewRouteDialogProps) {
     const [text, setText] = useState("");
     const [open, setOpen] = useState(true);
 
+    // Callback for when the user clicks 'OK' or 'Cancel', or clicks outside the dialog or presses escape. 
+    // If 'OK' is clicked, calls onAction with the current text and displays an error message if one is returned. 
+    // Otherwise, just closes the dialog.
     const onSubmit = useCallback((source: NewRouteDialogEventSource | {}, reason?: "backdropClick" | "escapeKeyDown") => {
         if(source === NewRouteDialogEventSource.Cancel || reason === "backdropClick" || reason === "escapeKeyDown") {
-            onAction(NewRouteDialogEventSource.Cancel);
+            onAction(NewRouteDialogEventSource.Cancel); // Don't just forward `source`, since it could be the empty event object from Dialog
             return setOpen(false);
         }
         const cbResult = onAction(NewRouteDialogEventSource.Ok, text);
@@ -35,6 +38,7 @@ export default function NewRouteDialog({onAction}: NewRouteDialogProps) {
         }
     }, [text]);
 
+    // Helper to listen for enter key presses and submit the name.
     const sendIfEnterPressed = useCallback((event: KeyboardEvent) => {
         if(event.key === 'Enter') return onSubmit(NewRouteDialogEventSource.Ok);
     }, [onSubmit]);
