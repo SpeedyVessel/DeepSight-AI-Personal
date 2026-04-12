@@ -5,7 +5,6 @@ export interface ChatState extends StateInterfaceBase {
     sidebarOpen: boolean;
     chats: Chat[];
     chatIndex: number;
-    isLoading: boolean;
 }
 
 export interface ChatEventMap {
@@ -34,7 +33,7 @@ export function IsChatError(obj: any): obj is ChatError {
 // Holds the state of the chat sidebar, including the list of chats and their messages, and provides functions for manipulating that state.
 export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
     private constructor() {
-        super({name: 'Chat', sidebarOpen: false, chats: [], chatIndex: -1, isLoading: false});
+        super({name: 'Chat', sidebarOpen: false, chats: [], chatIndex: -1});
     }
 
     // Sidebar open/close commands and getters
@@ -53,9 +52,19 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
     isSidebarOpen = (): boolean => { return this.getState().sidebarOpen; }
 
     // Sets whether to show the loading text in the chat sidebar.
-    setLoading = (newLoading: boolean) => { // Note: newChatMessage may set isLoading without calling this function
-        if(newLoading === this.getState().isLoading) return;
-        this.updateState(state => ({...state, isLoading: newLoading}));
+    // Uses `chat` state variable.
+    setLoading = (chatId: string, newLoadingText: string | undefined) => { // Note: newChatMessage may set isLoading without calling this function
+        if(newLoadingText === this.getState().chats.find(v => v.id === chatId)?.loadingText) return;
+        const chatIndex = this.getState().chats.findIndex(v => v.id === chatId);
+        if(chatIndex === -1) {
+            console.warn(`setLoading failed to set loading state to '${newLoadingText}' because chat id '${chatId}' was not found!`);
+            return;
+        }
+        const chat = this.getState().chats[chatIndex];
+        const newChat = {...chat, loadingText: newLoadingText };
+        const newChats = [...this.getState().chats];
+        newChats[chatIndex] = newChat;
+        this.updateState(state => ({...state, chats: [...newChats]}))
     }
 
     // Command to create a new chat associated with a given marker. Optionally can switch to the new chat in the sidebar immediately.
@@ -87,15 +96,15 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
     // Command to add a new message to a chat. 
     // If the message is from the user, this will also send the message to the backend and add the response as a new system message. 
     // Returns an error if no chat with the given ID exists or if there was an error sending the message to the backend.
-    newChatMessage = (chatId: string, message: string, source: ChatMessageSource, renderAsError?: boolean) => {
-        const chatIndex = this.getState().chats.findIndex(v => v.id === chatId);
-        if(chatIndex === -1) {
+    newChatMessage = (chatId: string, message: string, source: ChatMessageSource, renderAsError?: boolean, loadingText = "Loading...") => {
+        const idIndex = this.getState().chats.findIndex(v => v.id === chatId);
+        if(idIndex === -1) {
             return {
                 code: ChatErrorCode.ChatIdNotFound, 
                 msg: `newChatMessage failed to add message '${message}' from source '${source}' because chat id '${chatId}' was not found!`
             } as ChatError
         }
-        const chat = this.getState().chats[chatIndex];
+        const chat = this.getState().chats[idIndex];
 
         const newMessage: ChatMessage = {
             chatId: chatId,
@@ -106,16 +115,20 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
             isError: renderAsError
         }
 
-        const newChat = {...chat, messages: [...chat.messages, newMessage] }
+        const newChat = {...chat, messages: [...chat.messages, newMessage], loadingText: source === ChatMessageSource.User ? loadingText : undefined};
         const newChats = [...this.getState().chats];
-        newChats[chatIndex] = newChat;
-        this.updateState(state => ({...state, isLoading: source === ChatMessageSource.User, chats: [...newChats]}))
+        newChats[idIndex] = newChat;
+        this.updateState(state => ({...state, chats: [...newChats]}))
         this.emitEvent({type: 'newChatMessage', message: newMessage});
 
         if(source === ChatMessageSource.User) {
             return new Promise<ChatError | undefined>((resolve) => {
                 const mgrs = AppState.MapData.getMarker(chat.markerId)?.mgrs; // this is a very, very rare case where one data store 'depends' on another. usually we want to avoid this, but since we're just using a getter it's fine. never mutate state from another store without extreme caution.
-                if(!mgrs) return resolve({code: ChatErrorCode.MarkerIdNotFound, msg: `Failed to find marker for chat with id '${chatId}' and marker id '${chat.markerId}' when trying to send message to backend. This likely means the marker was deleted while the chat was open.`} as ChatError);
+                if(!mgrs) {
+                    //AI fix: clear per-chat loading when the backend request cannot start.
+                    this.setLoading(chatId, undefined);
+                    return resolve({code: ChatErrorCode.MarkerIdNotFound, msg: `Failed to find marker for chat with id '${chatId}' and marker id '${chat.markerId}' when trying to send message to backend. This likely means the marker was deleted while the chat was open.`} as ChatError);
+                }
                 Endpoint.analyze({grid: mgrs, query: message}).then(response => {
                     this.newChatMessage(chatId, response.summary, ChatMessageSource.System, false);
                     resolve(undefined);
@@ -124,7 +137,22 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
                     const stringifiedReject = rejection.toString?.() ?? JSON.stringify(rejection);
                     resolve({code: ChatErrorCode.NetworkError, msg: stringifiedReject});
                     this.newChatMessage(chatId, stringifiedReject, ChatMessageSource.System, true);
-                }).finally(() => this.setLoading(false));
+                }).finally(() => {
+                    this.setLoading(chatId, undefined);
+                    //AI fix: re-resolve the chat index after async completion so chat list mutations do not target the wrong item.
+                    const state = this.getState();
+                    const currentChatIndex = state.chats.findIndex(v => v.id === chatId);
+                    const focusedChatId = state.chatIndex >= 0 && state.chatIndex < state.chats.length ? state.chats[state.chatIndex].id : undefined;
+                    if(currentChatIndex !== -1 && focusedChatId !== chatId) {
+                        const chat = state.chats[currentChatIndex];
+                        if(chat) {
+                            const newChat = {...chat, unread: true};
+                            const newChats = [...state.chats];
+                            newChats[currentChatIndex] = newChat;
+                            this.updateState(state => ({...state, chats: [...newChats]}))
+                        }
+                    }
+                });
             });
         }
     }
@@ -153,14 +181,19 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
 
     // Commands to focus/unfocus a chat in the sidebar, and getters to get the currently focused chat and its messages.
     focusChatInSidebar = (chatId: string) => { // Note: removeChat and newChat can set the chatIndex without calling this function
-        const index = this.getState().chats.findIndex(v => v.id === chatId);
+        const chats = this.getState().chats;
+        const index = chats.findIndex(v => v.id === chatId);
         if(index === -1) {
             return {
                 code: ChatErrorCode.ChatIdNotFound,
                 msg: `focusChatInSidebar failed to focus chat because chat id '${chatId}' was not found!`
             } as ChatError
         }
-        this.updateState(state => ({...state, chatIndex: index}));
+        const chat = chats[index];
+        const newChat = {...chat, unread: false};
+        const newChats = [...chats];
+        newChats[index] = newChat;
+        this.updateState(state => ({...state, chatIndex: index, chats: newChats}));
     }
 
     // Unfocuses the current chat (if any), which navigates back to the ChatList in the sidebar.

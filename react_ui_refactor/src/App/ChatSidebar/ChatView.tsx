@@ -48,9 +48,9 @@ const ShimmerText = styled(Typography)(({ theme }) => ({
 }));
 /** End AI-Generated shimmer text **/
 
-function ChatLoading() {
+function ChatLoading({text = "Loading..."}: {text?: string}) {
     return (
-        <ShimmerText>Loading...</ShimmerText>
+        <ShimmerText>{text}</ShimmerText>
     )
 }
 
@@ -58,7 +58,7 @@ function ChatLoading() {
 // todo fix word wrap
 export default function ChatView() {
     const [inputText, setInputText] = useState("");
-    const showLoading = useDataStoreValue('Chat', state => state.isLoading);
+    //const showLoading = useDataStoreValue('Chat', state => state.isLoading);
     const chatIndex = useDataStoreValue('Chat', state => state.chatIndex);
     const chats = useDataStoreValue('Chat', state => state.chats);
     const messageContainerRef = useRef<HTMLDivElement>()
@@ -99,14 +99,14 @@ export default function ChatView() {
                                     </Markdown>
                         </Paper>
                     )}
-                    {showLoading ? (<ChatLoading/>) : undefined}
+                    {chat?.loadingText ? (<ChatLoading text={chat.loadingText}/>) : undefined}
                 </Box>
                 <Box id="input-container" sx={{display: "flex", width: '100%', flexDirection: 'row', minHeight: 0}}>
                     <TextField  placeholder="Ask a question..." 
                                 variant="outlined" 
                                 sx={{flexGrow: 1}} 
                                 onChange={(event) => { setInputText(event.target.value)}} 
-                                disabled={showLoading}
+                                disabled={!!chat?.loadingText}
                                 value={inputText}
                                 onKeyUp={sendIfEnterPressed}/>
                     <IconButton onClick={send}>
