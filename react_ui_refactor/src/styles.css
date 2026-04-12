@@ -16,3 +16,7 @@ body {
   gap: 0.75rem;
   padding: 2rem;
 }
+
+#root {
+  overflow: hidden;
+}
