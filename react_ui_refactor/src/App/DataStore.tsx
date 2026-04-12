@@ -28,13 +28,13 @@ export interface StateInterfaceBase {
 //  - Commands should also be idempotent, unless there's a good reason for them not to be. An example of a command that isn't idempotent is 'toggleActiveRoute'
 //      in the NavigationDataStore, which toggles whether a route is active or not. By design, this command isn't idempotent. The reason we want idempotency
 //      is to avoid issues with components that may call the same command multiple times in a row due to re-renders or effects, and we don't want that to 
-//      cause unintended consequences, but things like the toggleActiveRoute command are fine since we intentionallly want it to toggle if the input is the same.
+//      cause unintended consequences, but things like the toggleActiveRoute command are fine since we intentionally want it to toggle if the input is the same.
 //  - Use `setState` and `updateState` to interact with the state object in subclasses.
 //  - You can add getters for individual state fields that other components may be interested in, but make sure the result is immutable (readonly or better).
 //  - The StateInterface should only contain data, not functions.
 //  - Use caution when using convenience getters in side effects, as they can hide hide state dependencies. They're fine to use elsewhere though.
 //      - Commands that use those convenience getters are also safe to use everywhere.
-//  - DataStore classes should generally not depend on each other to avoid cycles. If you need them to 'interact', try to make the component do the interactions
+//  - DataStore classes should generally not depend on each other; this is to avoid cycles. If you need them to 'interact', try to make the component do the interactions
 //      rather than code the data stores to interact with each other. If two or more data stores must interact, be weary of cycles; try to only use getters and not
 //      setters.
 // Dependent components should use the `subscribe` function with `useSyncExternalStore` (or its associate `use` wrapper) for state sync, and

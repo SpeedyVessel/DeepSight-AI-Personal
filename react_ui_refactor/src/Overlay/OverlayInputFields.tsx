@@ -179,6 +179,20 @@ export default function OverlayInputFields() {
         }
     }), [mgrsInputMarkerId])
 
+    // When a marker is focused in the route planner, update the MGRS input field to reflect the focused marker's MGRS coordinate. 
+    // This allows the route planner to control the MGRS input field, which is useful since it doesn't change the selected marker 
+    // and thus doesn't trigger the previous effect.
+    useEffect(() => AppState.Navigation.onEvent('focusMarker', ({ markerId }) => {
+        const marker = markers.get(markerId);
+        if(!marker) {
+            return;
+        }
+
+        setMgrsInputValue(marker.mgrs);
+        setMgrsInputHasError(false);
+        setMgrsInputMarkerId(marker.id);
+    }), [markers]);
+
     return (
         <Box sx={OverlayInputFieldsStyle}>
             <TextField  autoComplete="off" 
