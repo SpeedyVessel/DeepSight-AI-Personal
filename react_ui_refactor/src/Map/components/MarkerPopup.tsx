@@ -1,5 +1,5 @@
-﻿import React, { useCallback } from "react";
-import { Box, IconButton, Paper, Tab, Tabs, Typography } from "@mui/material";
+import React, { useCallback } from "react";
+import { Box, CircularProgress, IconButton, Paper, Tab, Tabs, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import WbSunnyOutlinedIcon from "@mui/icons-material/WbSunnyOutlined";
 import WbCloudyOutlinedIcon from "@mui/icons-material/WbCloudyOutlined";
@@ -55,41 +55,7 @@ function getSeed(input: string): number {
     return input.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
 }
 
-function getMockWeather(marker: MarkerData): WeatherView {
-    const seed = getSeed(marker.id);
-    const conditions = ["Clear", "Partly Cloudy", "Overcast", "Light Rain"] as const;
-
-    const temperature = 62 + (seed % 24);
-    const feelsLike = temperature + ((seed % 5) - 2);
-    const wind = 4 + (seed % 14);
-    const windGusts = wind + 6 + (seed % 8);
-    const visibility = 5 + (seed % 6);
-    const humidity = 38 + (seed % 45);
-    const rainChance = 10 + (seed % 65);
-
-    return {
-        condition: conditions[seed % conditions.length],
-        temperature,
-        temperatureUnit: "F",
-        feelsLike,
-        feelsLikeUnit: "F",
-        wind,
-        windUnit: "mph",
-        windGusts,
-        windGustsUnit: "mph",
-        visibility,
-        visibilityUnit: "mi",
-        humidity,
-        rainChance,
-        updatedAt: "Mock weather snapshot",
-    };
-}
-
-function getWeatherView(marker: MarkerData, weatherData?: GridWeatherData): WeatherView {
-    if (!weatherData) {
-        return getMockWeather(marker);
-    }
-
+function getWeatherView(marker: MarkerData, weatherData: GridWeatherData): WeatherView {
     const seed = getSeed(marker.id);
     return {
         condition: weatherData.visibility < 3 ? "Low Visibility" : "Observed Conditions",
@@ -152,9 +118,9 @@ function renderWeatherIcon(iconKey: IconKey, size: "large" | "small") {
 
 export default function MarkerPopup(props: MarkerPopupProps) {
     const { marker, pixel, anchored = false, tab, onTabChange, onClose, weatherData } = props;
-    const weather = getWeatherView(marker, weatherData);
-    const forecastRows = getForecastRows(weather);
-    const heroIconKey = iconKeyForWeather(weather.rainChance);
+    const weather = weatherData ? getWeatherView(marker, weatherData) : null;
+    const forecastRows = weather ? getForecastRows(weather) : [];
+    const heroIconKey = weather ? iconKeyForWeather(weather.rainChance) : "cloudy";
 
     const onNameChange = useCallback((newName: string) => {
         if(!AppState.MapData.setMarkerName(marker.id, newName)) {
@@ -224,7 +190,28 @@ export default function MarkerPopup(props: MarkerPopupProps) {
 
             <Box sx={{ px: 1.5, pb: 1.5, pt: 1 }}>
 
-                {tab === 0 && (
+                {tab === 0 && !weather && (
+                    <Box
+                        sx={{
+                            border: "1px solid rgba(255,255,255,0.16)",
+                            bgcolor: "rgba(26,26,26,0.9)",
+                            minHeight: 220,
+                            display: "grid",
+                            placeItems: "center",
+                            textAlign: "center",
+                            gap: 1,
+                            py: 3,
+                        }}
+                    >
+                        <CircularProgress size={24} sx={{ color: "#e5e7eb" }} />
+                        <Typography variant="body2">Loading weather...</Typography>
+                        <Typography variant="caption" sx={{ opacity: 0.75 }}>
+                            Waiting for GetGridSections.weather.data
+                        </Typography>
+                    </Box>
+                )}
+
+                {tab === 0 && weather && (
                     <Box sx={{ border: "1px solid rgba(255,255,255,0.16)", bgcolor: "rgba(26,26,26,0.9)" }}>
                         <Box
                             sx={{
@@ -285,10 +272,3 @@ export default function MarkerPopup(props: MarkerPopupProps) {
         </Paper>
     );
 }
-
-
-
-
-
-
-
