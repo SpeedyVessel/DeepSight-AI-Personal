@@ -158,6 +158,20 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
                     'location_description': 'Location not specified'
                 }
 
+            if 'incident_date' in parsed_data:
+                date = parsed_data['incident_date'].casefold()
+                date = date.replace("late", "28")
+                date = date.replace("mid", "15")
+                date = date.replace("early", "1")
+                parsed_data['incident_date'] = date
+
+            if 'report_date' in parsed_data:
+                date = parsed_data['report_date'].casefold()
+                date = date.replace("late", "28")
+                date = date.replace("mid", "15")
+                date = date.replace("early", "1")
+                parsed_data['report_date'] = date
+
         # Attach source metadata for downstream jobs
         parsed_data['source_id'] = source_id
         parsed_data['source_name'] = source_name
