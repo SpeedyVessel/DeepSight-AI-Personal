@@ -54,6 +54,27 @@ function ChatLoading({text = "Loading..."}: {text?: string}) {
     )
 }
 
+const MarkdownAllowedElements = [
+    "p",
+    "br",
+    "strong",
+    "em",
+    "del",
+    "ul",
+    "ol",
+    "li",
+    "code",
+    "pre",
+    "blockquote",
+    "hr",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6"
+];
+
 // Renders a 'Chat' object as a list of messages between the user and the system.
 // todo fix word wrap
 export default function ChatView() {
@@ -94,7 +115,9 @@ export default function ChatView() {
                                 sx={ResolveMessageStyle(msg)} 
                                 elevation={msg.source === ChatMessageSource.System ? 2 : 12}
                                 className="markdown-container">
-                                    <Markdown>
+                                    <Markdown   allowedElements={MarkdownAllowedElements} 
+                                                unwrapDisallowed={true} 
+                                                components={{a: () => null, img: () => null}} /* Overkill with allowedElements, but can be useful*/>
                                        {msg.data} 
                                     </Markdown>
                         </Paper>
