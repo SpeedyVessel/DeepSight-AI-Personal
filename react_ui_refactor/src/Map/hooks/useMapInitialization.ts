@@ -150,6 +150,9 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
 
         const zonesToSeed = seedZones ?? [];
 
+        zonesSourceRef.current.clear();
+        heatSourceRef.current.clear();
+
         const seededZones = new globalThis.Map<string, ZoneData>();
         zonesToSeed.forEach((zone, index) => {
             const id = `zone-${index}`;

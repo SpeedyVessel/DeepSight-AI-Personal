@@ -9,7 +9,7 @@ import { fromLonLat } from "ol/proj.js";
 
 import type { HeatFeature, ZoneFeature, LonLat } from "../types";
 
-export const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+export const TILE_URL = "https://{a-d}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png";
 export const DEFAULT_CENTER: LonLat = [0, 0];
 export const DEFAULT_ZOOM = 2;
 export const ANIMATION_DURATION = 650;
