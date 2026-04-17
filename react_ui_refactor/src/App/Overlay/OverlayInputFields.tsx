@@ -1,9 +1,9 @@
 import { Box, Button, FormHelperText, IconButton, InputAdornment, SxProps, TextField } from "@mui/material";
 import { useState, useCallback, KeyboardEvent, useEffect } from 'react';
-import { isValidMGRS } from "../Helpers";
-import { ChatMessageSource, MarkerData } from "../App";
-import { IsChatError } from "../App/ChatSidebar/ChatDataStore";
-import { useDataStoreValue } from "../App/DataStore";
+import { isValidMGRS } from "../../Helpers";
+import { ChatMessageSource, MarkerData } from "..";
+import { IsChatError } from "../ChatSidebar/ChatDataStore";
+import { useDataStoreValue } from "../DataStore";
 import { GpsFixed } from "@mui/icons-material";
 import * as mgrs from "mgrs";
 

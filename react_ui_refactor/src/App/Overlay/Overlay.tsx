@@ -2,7 +2,7 @@ import { Box, Fab, IconButton, SxProps } from "@mui/material";
 import MenuIcon from '@mui/icons-material/Menu';
 import ChatIcon from "@mui/icons-material/Chat";
 import OverlayInputFields from "./OverlayInputFields";
-import { useAppContext } from "../App/AppContext";
+import { useAppContext } from "../AppContext";
 
 const OverlayContainerStyle: SxProps = {
     width: '100vw',

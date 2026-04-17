@@ -1,5 +1,5 @@
 ﻿import { Accordion, AccordionDetails, AccordionSummary, Box, Button, Checkbox, createTheme, CssBaseline, darken, FormControlLabel, FormGroup, lighten, ThemeProvider, Typography } from "@mui/material";
-import Overlay from "../Overlay";
+import Overlay from "./Overlay";
 import Sidebar, { SidebarDirection } from "../MiscElements/Sidebar";
 import { useState } from "react";
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
