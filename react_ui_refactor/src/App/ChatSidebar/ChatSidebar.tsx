@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { EditableTypography, Sidebar, SidebarDirection } from "../../MiscElements";
-import { Chat } from "../types";
 import Typography from "@mui/material/Typography";
 import ChatList from "./ChatList";
 import ChatView from "./ChatView";

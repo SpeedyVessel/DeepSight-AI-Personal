@@ -275,11 +275,11 @@ export default function MarkerPopup(props: MarkerPopupProps) {
     const [coordinateWeather, setCoordinateWeather] = useState<OpenMeteoResponse | null>(null);
     const [loadingCoordinateWeather, setLoadingCoordinateWeather] = useState(true);
     const [chatInput, setChatInput] = useState("");
-    const chatLoading = useDataStoreValue("Chat", (state) => state.isLoading);
     const chats = useDataStoreValue("Chat", (state) => state.chats);
     const chatMessagesRef = useRef<HTMLDivElement | null>(null);
 
-    const markerChat = useMemo(() => chats.find((chat) => chat.markerId === marker.id) ?? null, [chats, marker.id]);
+    const markerChat = useMemo(() => chats.find((chat) => chat.linkedId === marker.id) ?? null, [chats, marker.id]);
+    const chatLoading = !!markerChat?.loadingText;
 
     useEffect(() => {
         if (tab !== 1 || markerChat) return;

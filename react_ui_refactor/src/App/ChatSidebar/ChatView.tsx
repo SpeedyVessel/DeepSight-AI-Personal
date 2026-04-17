@@ -1,7 +1,7 @@
 import { Box, Button, IconButton, Paper, SxProps, TextField, Typography, keyframes } from "@mui/material";
-import { Chat, ChatMessage, ChatMessageSource } from "../types";
+import { ChatMessage, ChatMessageSource } from "../types";
 import { Send } from "@mui/icons-material";
-import { FormEvent, KeyboardEvent, KeyboardEventHandler, useCallback, useEffect, useRef, useState } from "react";
+import { KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { styled } from '@mui/material/styles';
 import { useDataStoreValue } from "../DataStore";
 import Markdown from "react-markdown";
