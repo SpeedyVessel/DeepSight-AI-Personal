@@ -42,12 +42,30 @@ export interface AnalyzeOptions {
     marker_name?: string;
 }
 
+// params of analyzeRoute() function
+export interface AnalyzeRouteOptions {
+    marker_ids: string[];
+    route_id: string;
+    on_update?: (completed_num: number, total_num: number) => void;
+}
+
+// immediate response of analyzeRoute() function
+export interface AnalyzeRouteResponse {
+    summary: string;
+    route_id: string;
+}
+
 declare global {
     interface IEndpoint {
         // Given grid (coordinates) and the user question, returns the ai's response with metadata
         // Precondition: options.grid is a valid MGRS coordinate, query > 3 characters
         // Throws on error.
         analyze: (options: AnalyzeOptions, init?: any) => Promise<PollResponse>;
+
+        // Given marker ids and route id, returns the analysis of each marker in the route.
+        // TODO Can be massively improved with backend integration + llm summarization of gathered data.
+        // Throws on error.
+        analyzeRoute: (options: AnalyzeRouteOptions, init?: any) => Promise<AnalyzeRouteResponse>;
 
         // Get sidebar (json) data for a given grid (coordinates)
         // Precondition: grid is a valid MGRS coordinate

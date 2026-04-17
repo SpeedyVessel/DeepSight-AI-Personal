@@ -1,4 +1,4 @@
-import { AnalyzeOptions, PollResponse, SidebarResponse } from './API';
+import { AnalyzeOptions, AnalyzeRouteOptions, AnalyzeRouteResponse, PollResponse, SidebarResponse } from './API';
 
 let initialized = false;
 
@@ -20,6 +20,18 @@ export default function Initialize() {
                             status: "DONE",
                             summary: `Mock response for query: "${options.query}" on grid: "${options.grid}"`,
                             updated_at: Date.now(),
+                        });
+                    }, 5000);
+                })
+            }
+
+            public analyzeRoute(options: AnalyzeRouteOptions, init?: any): Promise<AnalyzeRouteResponse> {
+                return new Promise((resolve, reject) => {
+                    setTimeout(() => {
+                        if(Math.random() <= ERROR_CHANCE) return reject("Mock API rejection")
+                        resolve({
+                            summary: `Mock response for route analysis: ${options.route_id}`,
+                            route_id: options.route_id
                         });
                     }, 5000);
                 })
@@ -120,6 +132,23 @@ export default function Initialize() {
                     console.error('Analyze error:', error)
                     throw error
                 }
+            }
+
+            public async analyzeRoute(options: AnalyzeRouteOptions, init?: any): Promise<AnalyzeRouteResponse> {
+                const route = AppState.Navigation.getState().routes.find(r => r.routeId === options.route_id);
+                if(!route) throw new Error(`Route with id ${options.route_id} not found`);
+                const markers = AppState.MapData.getMarkersByRouteId(options.route_id);
+                if(!markers || markers.length === 0) throw new Error(`No markers found for ids ${options.marker_ids.join(', ')}`);
+                let count = 0;
+                let summary = `# Analysis of Route: ${route.routeName}`
+                options.on_update?.(count, options.marker_ids.length);
+                for(const marker of markers) {
+                    const result = await this.analyze({grid: marker.mgrs, query: "Provide weather and piracy data for this location, if available. If no data is available, return an empty string. The top level header should start with '##'. ", marker_name: marker.name}, init);
+                    console.log(`Analysis for marker ${marker.name} (${marker.id}):`, result);
+                    summary += "\n---\n" + result.summary;
+                    options.on_update?.(++count, options.marker_ids.length);
+                }
+                return { summary, route_id: options.route_id };
             }
 
             public async getGridSections(grid: string): Promise<SidebarResponse> {

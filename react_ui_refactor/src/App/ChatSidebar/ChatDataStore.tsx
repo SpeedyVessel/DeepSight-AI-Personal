@@ -70,8 +70,8 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
     // Command to create a new chat associated with a given marker. Optionally can switch to the new chat in the sidebar immediately.
     // todo use id instead of marker?
     newChat = (marker: MarkerData, switchToChat: boolean = true) => { // Note: Consumers expect this to never fail
-        const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], markerId: marker.id, name: marker.name || marker.mgrs};
-        const newIndex = switchToChat ? 0 : this.getState().chatIndex;
+        switchToChat = true; // fix: force switchToChat since all logic depends on getting the sidebar focused chat
+        const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], linkedId: marker.id, name: marker.name || marker.mgrs};        const newIndex = switchToChat ? 0 : this.getState().chatIndex;
         this.updateState(state => ({...state, chatIndex: newIndex, chats: [newChat, ...state.chats]}));
         this.emitEvent({type: 'newChat', chat: newChat});
         if(switchToChat) this.openSidebar();
@@ -91,6 +91,87 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         const newChats = [...this.getState().chats];
         newChats[chatIndex] = newChat;
         this.updateState(state => ({...state, chats: [...newChats]}))
+    }
+
+    // Command to create a new chat associated with a route. 
+    // This will also trigger route analysis and add the analysis summary for the chat (the promise resolves when the analysis is complete).
+    // Switches to the new chat in the sidebar immediately.
+    newRouteChat = (routeId: string, routeName: string) => {
+        const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], linkedId: routeId, name: `Route: ${routeName}`, isForRoute: true};
+        const newIndex = 0;
+        this.updateState(state => ({...state, chatIndex: newIndex, chats: [newChat, ...state.chats]}));
+        this.emitEvent({type: 'newChat', chat: newChat});
+        this.openSidebar();
+
+        return this.applyRouteAnalysisToChat(newChat.id);
+    }
+
+    // Command to perform route analysis for a route chat. Note that, currently, a 'route' chat is fundamentally different from a 'marker' chat,
+    // so this command will fail if used on a marker chat. Returns a promise that resolves when the analysis is complete, or with an error if the 
+    // chat ID is invalid, the chat is not a route chat, or the analysis fails.
+    applyRouteAnalysisToChat = (chatId: string) => {
+        const chatIndex = this.getState().chats.findIndex(v => v.id === chatId);
+        if(chatIndex === -1) {
+            console.warn(`applyRouteAnalysisToChat failed to apply route analysis because chat id '${chatId}' was not found!`);
+            return false;
+        }
+        const chat = this.getState().chats[chatIndex];
+        if(!chat.isForRoute) {
+            console.warn(`applyRouteAnalysisToChat failed to apply route analysis because chat id '${chatId}' is not a route chat!`);
+            return false;
+        }
+
+        //AI-Generated fix
+        if(chat.loadingText) {
+            console.warn(`applyRouteAnalysisToChat skipped because chat id '${chatId}' is already loading!`);
+            return false;
+        }
+
+        const markerIds = AppState.MapData.getMarkersByRouteId(chat.linkedId).map(m => m.id);
+        this.setLoading(chat.id, `Analyzing route... (0/${markerIds.length})`);
+
+        return Endpoint.analyzeRoute({route_id: chat.linkedId, marker_ids: markerIds, on_update: (count, total) => {
+            if(this.getChat(chat.id)) AppState.Chat.setLoading(chat.id, `Analyzing route... (${count}/${total})`);
+        }}).then(response => {
+            if(!this.getChat(chat.id)) return;
+            this.clearMessages(chat.id);
+            AppState.Chat.newChatMessage(chat.id, response.summary, ChatMessageSource.System);
+        }, rejection => {
+            if(!this.getChat(chat.id)) return;
+            console.warn(rejection);
+            const stringifiedReject = rejection.toString?.() ?? JSON.stringify(rejection);
+            AppState.Chat.newChatMessage(chat.id, stringifiedReject, ChatMessageSource.System, true);
+        }).finally(() => {
+            if(!this.getChat(chat.id)) return;
+            AppState.Chat.setLoading(chat.id, undefined);
+            const state = this.getState();
+            const currentChatIndex = state.chats.findIndex(v => v.id === chat.id);
+            const focusedChatId = state.chatIndex >= 0 && state.chatIndex < state.chats.length ? state.chats[state.chatIndex].id : undefined;
+            if(currentChatIndex !== -1 && focusedChatId !== chat.id) {
+                const chat = state.chats[currentChatIndex];
+                if(chat) {
+                    const newChat = {...chat, unread: true};
+                    const newChats = [...state.chats];
+                    newChats[currentChatIndex] = newChat;
+                    this.updateState(state => ({...state, chats: [...newChats]}))
+                }
+            }
+        })
+    }
+
+    // Command to clear all messages from a chat. Returns an error if no chat with the given ID exists.
+    clearMessages = (chatId: string) => {
+        const chatIndex = this.getState().chats.findIndex(v => v.id === chatId);
+        if(chatIndex === -1) {
+            console.warn(`clearMessages failed to clear messages because chat id '${chatId}' was not found!`);
+            return false;
+        }
+        const chat = this.getState().chats[chatIndex];
+        const newChat = {...chat, messages: [] };
+        const newChats = [...this.getState().chats];
+        newChats[chatIndex] = newChat;
+        this.updateState(state => ({...state, chats: [...newChats]}))
+        return true;
     }
 
     // Command to add a new message to a chat. 
@@ -123,12 +204,12 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
 
         if(source === ChatMessageSource.User) {
             return new Promise<ChatError | undefined>((resolve) => {
-                const marker = AppState.MapData.getMarker(chat.markerId); // this is a very, very rare case where one data store 'depends' on another. usually we want to avoid this, but since we're just using a getter it's fine. never mutate state from another store without extreme caution.
+                const marker = AppState.MapData.getMarker(chat.linkedId); // this is a very, very rare case where one data store 'depends' on another. usually we want to avoid this, but since we're just using a getter it's fine. never mutate state from another store without extreme caution.
                 const mgrs = marker?.mgrs; 
                 if(!mgrs) {
                     //AI fix: clear per-chat loading when the backend request cannot start.
                     this.setLoading(chatId, undefined);
-                    return resolve({code: ChatErrorCode.MarkerIdNotFound, msg: `Failed to find marker for chat with id '${chatId}' and marker id '${chat.markerId}' when trying to send message to backend. This likely means the marker was deleted while the chat was open.`} as ChatError);
+                    return resolve({code: ChatErrorCode.MarkerIdNotFound, msg: `Failed to find marker for chat with id '${chatId}' and linked id '${chat.linkedId}' when trying to send message to backend. This likely means the marker was deleted while the chat was open.`} as ChatError);
                 }
                 Endpoint.analyze({grid: mgrs, query: message, marker_name: marker?.name}).then(response => {
                     this.newChatMessage(chatId, response.summary, ChatMessageSource.System, false);
@@ -243,7 +324,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
     // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components should 
     // use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getChatsForMarker = (marker: MarkerData): ReadonlyArray<Chat> => {
-        return this.getChats().filter(v => v.markerId === marker.id);
+        return this.getChats().filter(v => v.linkedId === marker.id);
     }
 
     // Initializer for the ChatDataStore. Call during app startup.

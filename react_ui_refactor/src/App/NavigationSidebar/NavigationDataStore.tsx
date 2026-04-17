@@ -25,11 +25,17 @@ export interface FocusMarkerEvent extends AppEventBase<'focusMarker'>{
     markerId: string;
 }
 
+export interface RouteNameChangedEvent extends AppEventBase<'routeNameChanged'>{
+    routeId: string;
+    newName: string;
+}
+
 export interface NavigationEventMap {
     'appSidebarVisibilityChanged': AppSidebarVisibilityChangedEvent;
     'newRoute': NewRouteEvent;
     'removeRoute': RemoveRouteEvent;
     'focusMarker': FocusMarkerEvent;
+    'routeNameChanged': RouteNameChangedEvent;
 }
 
 export enum AddRouteError {
@@ -123,6 +129,8 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         this.updateState(state => {
             const newRoutes = [...state.routes];
             newRoutes.splice(routeIndex, 1);
+            AppState.MapData.removeMarkersByRouteId(routeId); 
+            
             // openRouteIndex may change depending on the index of the removed route and the currently active route.
             return {...state, routes: newRoutes, openRouteIndex: state.openRouteIndex === routeIndex ? -1 : state.openRouteIndex > routeIndex ? state.openRouteIndex - 1 : state.openRouteIndex};
         });
@@ -162,6 +170,7 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
             newRoutes[routeIndex] = {...newRoutes[routeIndex], routeName: newName};
             return {...state, routes: newRoutes};
         });
+        this.emitEvent({type: 'routeNameChanged', routeId, newName});
     }
 
     // Helper command to pan the map to a given marker. Emits a 'focusMarker' event.

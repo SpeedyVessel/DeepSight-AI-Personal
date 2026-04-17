@@ -1,4 +1,4 @@
-import { Box, IconButton, Paper, SxProps, TextField, Typography, keyframes } from "@mui/material";
+import { Box, Button, IconButton, Paper, SxProps, TextField, Typography, keyframes } from "@mui/material";
 import { Chat, ChatMessage, ChatMessageSource } from "../types";
 import { Send } from "@mui/icons-material";
 import { FormEvent, KeyboardEvent, KeyboardEventHandler, useCallback, useEffect, useRef, useState } from "react";
@@ -87,6 +87,8 @@ export default function ChatView() {
     // AI-detected bugfix: stale or corrupted indices should not read past the chats array.
     if(chatIndex < 0 || chatIndex >= chats.length) return null;
     const chat = chats[chatIndex];
+    //AI-Generated fix
+    const routeChatIsBusy = !!chat.loadingText;
 
     // Callback for when the user sends a message. Only triggers onSendMessage when not empty.
     const send = useCallback(() => {
@@ -124,17 +126,23 @@ export default function ChatView() {
                     )}
                     {chat?.loadingText ? (<ChatLoading text={chat.loadingText}/>) : undefined}
                 </Box>
-                <Box id="input-container" sx={{display: "flex", width: '100%', flexDirection: 'row', minHeight: 0}}>
-                    <TextField  placeholder="Ask a question..." 
+                <Box id="input-container" sx={{display: "flex", width: '100%', flexDirection: 'row', minHeight: 0, flexShrink: 0, padding: 1, paddingTop: 0.5, gap: 1, borderTop: 1, borderColor: 'divider', backgroundColor: 'background.paper'}}>
+                    {chat?.isForRoute ? (
+                        <Button variant="contained" sx={{flexGrow: 1, minHeight: 48}} onClick={() => AppState.Chat.applyRouteAnalysisToChat(chat.id)} title="Reanalyze the route, discarding the current analysis" disabled={routeChatIsBusy}>
+                            Reanalyze Route
+                        </Button>) : (
+                            [<TextField  placeholder="Ask a question..." 
                                 variant="outlined" 
                                 sx={{flexGrow: 1}} 
                                 onChange={(event) => { setInputText(event.target.value)}} 
                                 disabled={!!chat?.loadingText}
                                 value={inputText}
-                                onKeyUp={sendIfEnterPressed}/>
-                    <IconButton onClick={send}>
-                        <Send/>
-                    </IconButton>
+                                onKeyUp={sendIfEnterPressed}/>,
+                            <IconButton onClick={send}>
+                                <Send/>
+                            </IconButton>]
+                        )
+                    }
                 </Box>
             </Box>
         </Paper>

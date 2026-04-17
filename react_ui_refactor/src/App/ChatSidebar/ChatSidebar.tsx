@@ -69,9 +69,15 @@ export default function ChatSidebar() {
 
     // Removes chats associated with a marker when that marker is removed.
     useEffect(() => AppState.MapData.onEvent('markerRemoved', ({marker}) => {
-        const affectedChats = chats.filter(c => c.markerId === marker.id);
+        const affectedChats = AppState.Chat.getChatsForMarker(marker);
         affectedChats.forEach(c => AppState.Chat.removeChat(c.id));
-    }), [chats]);
+    }), []);
+
+    //AI-Generated fix: removes chats associated with a route when that route is removed.
+    useEffect(() => AppState.Navigation.onEvent('removeRoute', ({routeId}) => {
+        const affectedChats = AppState.Chat.getChats().filter(c => c.isForRoute && c.linkedId === routeId);
+        affectedChats.forEach(c => AppState.Chat.removeChat(c.id));
+    }), []);
 
     return (
         <Sidebar open={chatSidebarOpen} 

@@ -90,6 +90,45 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return true;
     };
 
+    // Gets all markers associated with a given route ID. Returns an empty array if no such markers exist.
+    getMarkersByRouteId = (routeId: string): readonly MarkerData[] => {
+        return Array.from(this.getState().markers.values()).filter(marker => marker.ownerRouteId === routeId);
+    }
+
+    // Removes all markers and lines associated with a given route ID. Returns true on success. Emits a 'markerRemoved' event for each removed marker.
+    removeMarkersByRouteId = (routeId: string): boolean => {
+        const state = this.getState();
+        const markerIdsToRemove = new Set(Array.from(state.markers.entries())
+            .filter(([, marker]) => marker.ownerRouteId === routeId)
+            .map(([id]) => id));
+        if (markerIdsToRemove.size === 0) return true;
+
+        let removedMarkerWasSelected = false;
+        const removedMarkers: MarkerData[] = [];
+        const nextMarkers = new Map(state.markers);
+        for (const markerId of markerIdsToRemove) {
+            const marker = nextMarkers.get(markerId);
+            if(marker) removedMarkers.push(marker);
+            nextMarkers.delete(markerId);
+            if (state.selectedMarkerId === markerId) {
+                removedMarkerWasSelected = true;
+            }
+        }
+
+        const nextLines = new Map(state.lines);
+        for (const [lineId, line] of state.lines.entries()) {
+            if(line.markerIds.some(markerId => markerIdsToRemove.has(markerId))) {
+                nextLines.delete(lineId);
+            }
+        }
+
+        this.setState({ ...state, markers: nextMarkers, lines: nextLines, selectedMarkerId: removedMarkerWasSelected ? undefined : state.selectedMarkerId });
+        for (const marker of removedMarkers) {
+            this.emitEvent({ type: "markerRemoved", marker });
+        }
+        return true;
+    }
+
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'markers'.)
     // Get the marker with the given ID, or undefined if no such marker exists.
     // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 

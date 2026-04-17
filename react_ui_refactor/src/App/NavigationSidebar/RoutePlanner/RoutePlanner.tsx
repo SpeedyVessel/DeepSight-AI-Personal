@@ -1,8 +1,10 @@
-import { Box, Button, Collapse, List, ListItem, ListSubheader, Paper, Stack, Typography } from "@mui/material";
+import { Box, Button, Collapse, IconButton, List, ListItem, ListSubheader, Paper, Stack, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import NewRouteDialog, { NewRouteDialogEventSource } from "./NewRouteDialog";
 import RPMarker from "./RPMarker";
 import { useDataStoreValue } from "../../DataStore";
+import { EditableTypography } from "../../../MiscElements";
+import { BatchPrediction, Delete, RadioButtonChecked, RadioButtonUnchecked } from "@mui/icons-material";
 
 // Component for the route planner, which is the main content of the navigation sidebar. 
 // Shows a list of routes, each of which can be expanded to show the markers in that route. 
@@ -10,7 +12,7 @@ import { useDataStoreValue } from "../../DataStore";
 export default function RoutePlanner() {
     const nrDialogOpen = useDataStoreValue('Navigation', s => s.newRouteDialogOpen);
     const routes = useDataStoreValue('Navigation', s => s.routes);
-    const openIndex = useDataStoreValue('Navigation', s => s.openRouteIndex);
+    const currentRouteIndex = useDataStoreValue('Navigation', s => s.openRouteIndex);
     const markers = useDataStoreValue('MapData', m => m.markers);
 
     // group markers by their owner route ID for easy lookup when rendering routes.
@@ -61,6 +63,18 @@ export default function RoutePlanner() {
         }
     }, [sortedMarkers])
 
+    //AI-Generated fix: actually evaluate the route.
+    const onEvaluateRoute = useCallback((routeId: string) => {
+        const route = routes.find(r => r.routeId === routeId);
+        if(!route) return;
+        const markerIds = sortedMarkers.get(route.routeId)?.map(([, marker]) => marker.id) ?? [];
+        if(markerIds.length === 0) {
+            console.log("No markers in route, skipping evaluation");
+            return;
+        }
+        AppState.Chat.newRouteChat(route.routeId, route.routeName);
+    }, [sortedMarkers, routes]);
+
     return (
         <Paper elevation={4} sx={{width: '100%', height: '100%', padding: 2}}>
             <Stack spacing={1}>
@@ -76,14 +90,29 @@ export default function RoutePlanner() {
                             return [
                                 (
                                     <ListSubheader  key={`route-header-${route.routeId}`} 
-                                                    sx={{cursor: 'default', backgroundColor: 'inherit'}} 
-                                                    onClick={() => AppState.Navigation.toggleActiveRoute(route.routeId)} 
-                                                    title="Click to toggle route">
-                                        {route.routeName}
+                                                    sx={{cursor: 'default', backgroundColor: 'inherit'}}>
+                                        <Box sx={{display: 'flex', alignItems: 'center', gap: 1, width: '100%', flexDirection: 'row', minWidth: 0}}>
+                                            <EditableTypography onTextChange={v => {AppState.Navigation.setRouteName(route.routeId, v)}} 
+                                                            variant="subtitle1"
+                                                            sx={{flex: '0 0 auto', textOverflow: 'ellipsis'}}>
+                                            {route.routeName}
+                                            </EditableTypography>
+                                            <Box sx={{display: 'flex', flexGrow: '1', minWidth: 0, alignItems: 'center', gap: 1, justifyContent: 'flex-end', flexDirection: 'row'}}>
+                                                <IconButton title="Delete Route" onClick={() => AppState.Navigation.removeRoute(route.routeId)}>
+                                                    <Delete/>
+                                                </IconButton>
+                                                <IconButton title="Evaluate Route" onClick={() => onEvaluateRoute(route.routeId)}>
+                                                    <BatchPrediction/>
+                                                </IconButton>
+                                                <IconButton onClick={() => AppState.Navigation.toggleActiveRoute(route.routeId)} title="Activate Route">
+                                                    {routeIndex === currentRouteIndex ? <RadioButtonChecked/> : <RadioButtonUnchecked/>}
+                                                </IconButton>
+                                            </Box>
+                                        </Box>
                                     </ListSubheader>
                                 ),
                                 (
-                                    <Collapse key={`route-body-${route.routeId}`} in={routeIndex === openIndex}>
+                                    <Collapse key={`route-body-${route.routeId}`} in={routeIndex === currentRouteIndex}>
                                         <List disablePadding dense>
                                             {
                                                 // fundamental assumption: insertion order is preserved
