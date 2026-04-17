@@ -45,12 +45,17 @@ export default function Initialize() {
             }
         }
 
-        global.Endpoint ??= new MockEndpoint();
+        globalThis.Endpoint ??= new MockEndpoint();
     }
     else if(__CONTAINER__) {
         const API_BASE = '/api';
         class Endpoint implements IEndpoint {
-            public async analyze({grid, query}: AnalyzeOptions, init: any = {}): Promise<PollResponse> {
+            public async analyze({grid, query, marker_name}: AnalyzeOptions, init: any = {}): Promise<PollResponse> {
+                // 0. Preprocess query with marker_name if provided
+                if(marker_name) {
+                    query = `NOTE: Refer to the coordinates "${grid}" as "${marker_name}" in your response.\n${query}`;
+                }
+
                 try {
                     // 1. Submit the request
                     const submitRes = await fetch(`${API_BASE}/analyze`, {
@@ -131,6 +136,6 @@ export default function Initialize() {
             }
         }
 
-        global.Endpoint ??= new Endpoint();
+        globalThis.Endpoint ??= new Endpoint();
     }
 }

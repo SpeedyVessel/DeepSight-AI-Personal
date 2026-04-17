@@ -39,6 +39,7 @@ export interface SidebarResponse {
 export interface AnalyzeOptions {
     grid: string;
     query: string;
+    marker_name?: string;
 }
 
 declare global {

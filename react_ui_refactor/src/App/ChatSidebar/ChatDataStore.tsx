@@ -123,13 +123,14 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
 
         if(source === ChatMessageSource.User) {
             return new Promise<ChatError | undefined>((resolve) => {
-                const mgrs = AppState.MapData.getMarker(chat.markerId)?.mgrs; // this is a very, very rare case where one data store 'depends' on another. usually we want to avoid this, but since we're just using a getter it's fine. never mutate state from another store without extreme caution.
+                const marker = AppState.MapData.getMarker(chat.markerId); // this is a very, very rare case where one data store 'depends' on another. usually we want to avoid this, but since we're just using a getter it's fine. never mutate state from another store without extreme caution.
+                const mgrs = marker?.mgrs; 
                 if(!mgrs) {
                     //AI fix: clear per-chat loading when the backend request cannot start.
                     this.setLoading(chatId, undefined);
                     return resolve({code: ChatErrorCode.MarkerIdNotFound, msg: `Failed to find marker for chat with id '${chatId}' and marker id '${chat.markerId}' when trying to send message to backend. This likely means the marker was deleted while the chat was open.`} as ChatError);
                 }
-                Endpoint.analyze({grid: mgrs, query: message}).then(response => {
+                Endpoint.analyze({grid: mgrs, query: message, marker_name: marker?.name}).then(response => {
                     this.newChatMessage(chatId, response.summary, ChatMessageSource.System, false);
                     resolve(undefined);
                 }, rejection => {
