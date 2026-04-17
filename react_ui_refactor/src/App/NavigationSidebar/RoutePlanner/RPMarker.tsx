@@ -16,9 +16,7 @@ const BtnStyle: SxProps = { flex: '0 1 auto' }
 // Component for rendering a marker's information within a route in the route planner. 
 // Shows the marker's name (or MGRS if no name is set) and has buttons to pan to the marker on the map and to remove the marker from the route.
 export default function RPMarker({marker, onRequestRemove}: RPMarkerProps) {
-    const onPan = useCallback(() => {
-        AppState.MapData.goTo({lat: marker.lat, lon: marker.lon});
-    }, [marker]);
+    const onPan = useCallback(() => AppState.Navigation.panToMarker(marker), [marker]);
 
     const onNameChange = useCallback((newName: string) => {
         if(!AppState.MapData.setMarkerName(marker.id, newName)) {

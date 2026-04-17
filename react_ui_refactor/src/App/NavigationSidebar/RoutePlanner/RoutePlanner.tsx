@@ -65,7 +65,9 @@ export default function RoutePlanner() {
         <Paper elevation={4} sx={{width: '100%', height: '100%', padding: 2}}>
             <Stack spacing={1}>
                 <Stack direction={"row"} justifyContent={"space-around"}>
-                    <Button variant="contained" onClick={() => AppState.Navigation.setNewRouteDialogOpen(true)}>New Route</Button>
+                    <Button variant="contained" onClick={() => AppState.Navigation.setNewRouteDialogOpen(true)} title="Create New Route">
+                        New Route
+                    </Button>
                     { nrDialogOpen && <NewRouteDialog onAction={onNrDialogClose}/> }
                 </Stack>
                 <Paper elevation={5} sx={{width: '100%', height: '100%'}}>
@@ -73,7 +75,10 @@ export default function RoutePlanner() {
                         {routes.flatMap((route, routeIndex) => {
                             return [
                                 (
-                                    <ListSubheader key={`route-header-${route.routeId}`} sx={{cursor: 'default', backgroundColor: 'inherit'}} onClick={() => AppState.Navigation.toggleActiveRoute(route.routeId)}>
+                                    <ListSubheader  key={`route-header-${route.routeId}`} 
+                                                    sx={{cursor: 'default', backgroundColor: 'inherit'}} 
+                                                    onClick={() => AppState.Navigation.toggleActiveRoute(route.routeId)} 
+                                                    title="Click to toggle route">
                                         {route.routeName}
                                     </ListSubheader>
                                 ),

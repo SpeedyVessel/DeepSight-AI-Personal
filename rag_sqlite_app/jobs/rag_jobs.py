@@ -38,6 +38,11 @@ precipitation is in inches.
 8. At the very end of your answer, always include a section titled "Source" and list the source URLs,
 one per each line, and only repeat exactly what appears after 'Source URL:' in the context.
 
+9. Format output in markdown with clear sections and bullet points where appropriate. For example, if the user wants piracy and weather data,
+piracy and weather information should be in separate sections with bullet points for each relevant metric or incident, and the 
+source URLs should be in a "Source" section at the end. Use bold for bullet point headers (e.g., 'Temperature:', 'Incident Vessels:', etc.).
+Do not embed URLs in the text, just list them plainly in the "Source" section. Do not include any executable code, tables, or images in your answer.
+
 <context>
 {context}
 </context>

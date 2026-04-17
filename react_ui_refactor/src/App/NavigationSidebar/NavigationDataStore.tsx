@@ -21,10 +21,15 @@ export interface RemoveRouteEvent extends AppEventBase<'removeRoute'>{
     routeId: string;
 }
 
+export interface FocusMarkerEvent extends AppEventBase<'focusMarker'>{
+    markerId: string;
+}
+
 export interface NavigationEventMap {
     'appSidebarVisibilityChanged': AppSidebarVisibilityChangedEvent;
     'newRoute': NewRouteEvent;
     'removeRoute': RemoveRouteEvent;
+    'focusMarker': FocusMarkerEvent;
 }
 
 export enum AddRouteError {
@@ -157,6 +162,12 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
             newRoutes[routeIndex] = {...newRoutes[routeIndex], routeName: newName};
             return {...state, routes: newRoutes};
         });
+    }
+
+    // Helper command to pan the map to a given marker. Emits a 'focusMarker' event.
+    panToMarker = (marker: MarkerData) => {
+        AppState.MapData.goTo({lat: marker.lat, lon: marker.lon});
+        this.emitEvent({type: 'focusMarker', markerId: marker.id});
     }
 
     // Initializer for the NavigationDataStore. Call during app startup.

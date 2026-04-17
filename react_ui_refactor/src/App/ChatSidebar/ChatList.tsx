@@ -1,6 +1,6 @@
-import { IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Paper } from "@mui/material";
+import { CircularProgress, Icon, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Paper } from "@mui/material";
 import { Chat } from "../types";
-import { Delete, KeyboardDoubleArrowRight } from "@mui/icons-material";
+import { Delete, FiberManualRecord, KeyboardDoubleArrowRight } from "@mui/icons-material";
 import { useDataStoreValue } from "../DataStore";
 import { useCallback } from "react";
 import { EditableTypography } from "../../MiscElements";
@@ -35,10 +35,13 @@ export default function ChatList() {
                 {chats.map((chat, index) => (
                     <ListItem   onClick={() => AppState.Chat.focusChatInSidebar(chat.id)} 
                                 key={chat.id} 
-                                secondaryAction={<IconButton edge='end' onClick={(e) => {e.stopPropagation(); AppState.Chat.removeChat(chat.id)}}><Delete/></IconButton>}
+                                secondaryAction={
+                                    <IconButton edge='end' onClick={(e) => {e.stopPropagation(); AppState.Chat.removeChat(chat.id)}} title="Remove Chat">
+                                        <Delete/>
+                                    </IconButton>}
                                 className="hover-auto">
                         <ListItemIcon>
-                            <KeyboardDoubleArrowRight />
+                            {chat.unread ? <FiberManualRecord /> : chat.loadingText ? <CircularProgress /> : <Icon />}
                         </ListItemIcon>
                         <ListItemText primary={resolveName(chat)} secondary={new Intl.DateTimeFormat().format(chat.lastDate)}/>
                     </ListItem>

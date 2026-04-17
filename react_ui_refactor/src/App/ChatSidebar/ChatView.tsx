@@ -4,6 +4,7 @@ import { Send } from "@mui/icons-material";
 import { FormEvent, KeyboardEvent, KeyboardEventHandler, useCallback, useEffect, useRef, useState } from "react";
 import { styled } from '@mui/material/styles';
 import { useDataStoreValue } from "../DataStore";
+import Markdown from "react-markdown";
 
 const UserMessageStyle: SxProps = {
     maxWidth: '75%',
@@ -47,17 +48,38 @@ const ShimmerText = styled(Typography)(({ theme }) => ({
 }));
 /** End AI-Generated shimmer text **/
 
-function ChatLoading() {
+function ChatLoading({text = "Loading..."}: {text?: string}) {
     return (
-        <ShimmerText>Loading...</ShimmerText>
+        <ShimmerText>{text}</ShimmerText>
     )
 }
+
+const MarkdownAllowedElements = [
+    "p",
+    "br",
+    "strong",
+    "em",
+    "del",
+    "ul",
+    "ol",
+    "li",
+    "code",
+    "pre",
+    "blockquote",
+    "hr",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6"
+];
 
 // Renders a 'Chat' object as a list of messages between the user and the system.
 // todo fix word wrap
 export default function ChatView() {
     const [inputText, setInputText] = useState("");
-    const showLoading = useDataStoreValue('Chat', state => state.isLoading);
+    //const showLoading = useDataStoreValue('Chat', state => state.isLoading);
     const chatIndex = useDataStoreValue('Chat', state => state.chatIndex);
     const chats = useDataStoreValue('Chat', state => state.chats);
     const messageContainerRef = useRef<HTMLDivElement>()
@@ -91,18 +113,23 @@ export default function ChatView() {
                     {chat?.messages.map(msg =>
                         <Paper  key={msg.id} 
                                 sx={ResolveMessageStyle(msg)} 
-                                elevation={msg.source === ChatMessageSource.System ? 2 : 12}>
-                            {msg.data}
+                                elevation={msg.source === ChatMessageSource.System ? 2 : 12}
+                                className="markdown-container">
+                                    <Markdown   allowedElements={MarkdownAllowedElements} 
+                                                unwrapDisallowed={true} 
+                                                components={{a: () => null, img: () => null}} /* Overkill with allowedElements, but can be useful*/>
+                                       {msg.data} 
+                                    </Markdown>
                         </Paper>
                     )}
-                    {showLoading ? (<ChatLoading/>) : undefined}
+                    {chat?.loadingText ? (<ChatLoading text={chat.loadingText}/>) : undefined}
                 </Box>
                 <Box id="input-container" sx={{display: "flex", width: '100%', flexDirection: 'row', minHeight: 0}}>
                     <TextField  placeholder="Ask a question..." 
                                 variant="outlined" 
                                 sx={{flexGrow: 1}} 
                                 onChange={(event) => { setInputText(event.target.value)}} 
-                                disabled={showLoading}
+                                disabled={!!chat?.loadingText}
                                 value={inputText}
                                 onKeyUp={sendIfEnterPressed}/>
                     <IconButton onClick={send}>

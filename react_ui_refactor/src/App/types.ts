@@ -133,6 +133,8 @@ export interface Chat {
     name: string;
     lastDate: number;
     messages: ChatMessage[]; // potential optimization: use a treemap keyed by date
+    loadingText?: string; // If set, indicates that the chat is currently waiting for a response and the text to show while waiting. 
+    unread?: boolean;
 }
 
 export interface NewChatMessageEvent extends AppEventBase<"newChatMessage"> {
