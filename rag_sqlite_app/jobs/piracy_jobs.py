@@ -103,7 +103,9 @@ def _needs_geo_estimation(parsed_data: dict) -> bool:
 
 def _fix_date(parsed_date: str) -> str:
     date_list = parsed_date.casefold().split("-")
-    day = {"early": "01", "mid": "15", "late": "28"}.get(date_list[2], "01")
+    day = {"early": "01", "mid": "15", "late": "28"}.get(date_list[2], None)
+    if day == None:
+        return parsed_date
     return f"{date_list[0]}-{date_list[1]}-{day}T00:00:00Z"
 
 
