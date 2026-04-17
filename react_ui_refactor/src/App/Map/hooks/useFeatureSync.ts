@@ -10,7 +10,7 @@ import Overlay from "ol/Overlay.js";
 import { fromLonLat } from "ol/proj.js";
 
 import type { LatLon, LineFeature, LonLat, MapEvent, MarkerFeature, ZoneFeature } from "../types";
-import type { LineData, MarkerData, ZoneData } from "../../App/types";
+import type { LineData, MarkerData, ZoneData } from "../../types";
 import { lineStyle, markerStyle, polygonRiskStyle } from "../utils/openLayersHelpers";
 
 interface MarkerSyncParams {

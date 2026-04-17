@@ -7,11 +7,11 @@ import { Check } from "@mui/icons-material";
 import { NavigationSidebar } from "./NavigationSidebar";
 import { ChatSidebar } from "./ChatSidebar";
 import { AppContextProvider, useAppContext } from "./AppContext";
-import { MapView } from "../Map";
+import { MapView } from "./Map";
 import { InitializeAPI } from "../API";
 import { NavigationDataStore } from "./NavigationSidebar/NavigationDataStore";
 import { ChatDataStore } from "./ChatSidebar/ChatDataStore";
-import { MapDataStore } from "../Map/MapDataStore";
+import { MapDataStore } from "./Map/MapDataStore";
 
 const theme = createTheme({
   // force dark mode for now, since it contrasts better with the map.

@@ -1,5 +1,5 @@
-﻿import { DataStoreBase, StateInterfaceBase } from "../App/DataStore";
-import type { LineData, MarkerData, ZoneData } from "../App/types";
+import { DataStoreBase, StateInterfaceBase, useDataStoreValue } from "../DataStore";
+import type { LineData, MarkerData, ZoneData } from "../types";
 import * as mgrs from "mgrs";
 import { GoToRequest } from "./types";
 
@@ -9,6 +9,10 @@ export interface MapDataState extends StateInterfaceBase {
     lines: ReadonlyMap<string, LineData>;
     selectedMarkerId?: string;
     goToRequest?: GoToRequest;
+}
+
+export function useMapData<DataType>(selector: (state: MapDataState) => DataType): DataType {
+    return useDataStoreValue("MapData", selector);
 }
 
 export interface MapMarkerAddedEvent {
@@ -65,7 +69,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return this.addMarkerData(markerData);
     };
 
-    // Removes the marker with the given ID. Also removes any lines connected to that marker. Emits a 'markerRemoved' event on success. 
+    // Removes the marker with the given ID. Also removes any lines connected to that marker. Emits a 'markerRemoved' event on success.
     // Returns false if no marker with the given ID exists.
     removeMarker = (id: string): boolean => {
         const state = this.getState();
@@ -108,7 +112,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         const nextMarkers = new Map(state.markers);
         for (const markerId of markerIdsToRemove) {
             const marker = nextMarkers.get(markerId);
-            if(marker) removedMarkers.push(marker);
+            if (marker) removedMarkers.push(marker);
             nextMarkers.delete(markerId);
             if (state.selectedMarkerId === markerId) {
                 removedMarkerWasSelected = true;
@@ -117,7 +121,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
         const nextLines = new Map(state.lines);
         for (const [lineId, line] of state.lines.entries()) {
-            if(line.markerIds.some(markerId => markerIdsToRemove.has(markerId))) {
+            if (line.markerIds.some(markerId => markerIdsToRemove.has(markerId))) {
                 nextLines.delete(lineId);
             }
         }
@@ -131,15 +135,15 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'markers'.)
     // Get the marker with the given ID, or undefined if no such marker exists.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getMarker = (id: string): Readonly<MarkerData> | undefined => {
         return this.getState().markers.get(id);
     };
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'markers'.)
-    // Get the list of all markers. 
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Get the list of all markers.
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getAllMarkers = (): readonly Readonly<MarkerData>[] => {
         return Array.from(this.getState().markers.values());
@@ -166,7 +170,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'markers'.)
     // Gets all markers.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getMarkers = (): ReadonlyMap<string, MarkerData> => {
         return this.getState().markers;
@@ -174,7 +178,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'zones'.)
     // Gets all zones.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getZones = (): ReadonlyMap<string, ZoneData> => {
         return this.getState().zones;
@@ -182,7 +186,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'zones'.)
     // Gets the zone with the given ID, or undefined if no such zone exists.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getZone = (id: string): Readonly<ZoneData> | undefined => {
         return this.getState().zones.get(id);
@@ -190,7 +194,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'zones'.)
     // Gets all zones as a copy.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     // todo remove or replace with getZones, since it returns a ReadonlyMap which should be sufficient for immutability
     getAllZones = (): readonly Readonly<ZoneData>[] => {
@@ -204,8 +208,8 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // Sets the name of the marker with the given ID. Returns false if no such marker exists or if the name is invalid (e.g. blank).
     setMarkerName = (markerId: string, name: string): boolean => {
-        if(!name) return false;
-        this.updateState(state => ({...state, markers: new Map(state.markers).set(markerId, {...state.markers.get(markerId)!, name: name})}));
+        if (!name) return false;
+        this.updateState(state => ({ ...state, markers: new Map(state.markers).set(markerId, { ...state.markers.get(markerId)!, name: name }) }));
         return true;
     }
 
@@ -262,7 +266,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'lines'.)
     // Gets all lines.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getLines = (): ReadonlyMap<string, LineData> => {
         return this.getState().lines;
@@ -270,7 +274,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'lines'.)
     // Gets the line with the given ID, or undefined if no such line exists.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getLine = (id: string): Readonly<LineData> | undefined => {
         return this.getState().lines.get(id);
@@ -278,7 +282,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'lines'.)
     // Gets all lines as a copy.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     // todo remove or replace with getLines, since it returns a ReadonlyMap which should be sufficient for immutability
     getAllLines = (): readonly Readonly<LineData>[] => {

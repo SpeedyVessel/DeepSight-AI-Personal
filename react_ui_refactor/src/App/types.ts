@@ -1,5 +1,5 @@
 import { UnsubscribeFunction } from "../Helpers";
-import { FeatureClickedEvent, LineAddedEvent, LineRemovedEvent, MarkerAddedEvent, MarkerRemovedEvent, ZoneClickedEvent } from "../Map";
+import { FeatureClickedEvent, LineAddedEvent, LineRemovedEvent, MarkerAddedEvent, MarkerRemovedEvent, ZoneClickedEvent } from "./Map";
 
 export enum AppSidebar {
     Navigation,

@@ -9,10 +9,10 @@ import Overlay from "ol/Overlay.js";
 import { fromLonLat } from "ol/proj.js";
 
 import type { OpenLayersTestProps } from "./types";
-import type { MarkerData } from "../App/types";
-import { useDataStoreValue } from "../App/DataStore";
+import type { MarkerData } from "../types";
+import { useDataStoreValue } from "../DataStore";
 import MarkerPopup from "./components/MarkerPopup";
-import type { SidebarResponse } from "../API/API";
+import type { SidebarResponse } from "../../API/API";
 import { useGoToRequest } from "./hooks/useGoToRequest";
 import { useLayerVisibility } from "./hooks/useLayerVisibility";
 import { useLineFeatureSync, useMarkerFeatureSync, useZoneFeaturePrune } from "./hooks/useFeatureSync";

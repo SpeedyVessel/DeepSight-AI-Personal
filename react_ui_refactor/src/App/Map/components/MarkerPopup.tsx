@@ -7,11 +7,11 @@ import WbCloudyOutlinedIcon from "@mui/icons-material/WbCloudyOutlined";
 import CloudOutlinedIcon from "@mui/icons-material/CloudOutlined";
 import ThunderstormOutlinedIcon from "@mui/icons-material/ThunderstormOutlined";
 import GrainOutlinedIcon from "@mui/icons-material/GrainOutlined";
-import type { MarkerData } from "../../App/types";
-import { ChatMessageSource } from "../../App/types";
-import { useDataStoreValue } from "../../App/DataStore";
-import type { SidebarResponse } from "../../API/API";
-import { EditableTypography } from "../../MiscElements";
+import type { MarkerData } from "../../types";
+import { ChatMessageSource } from "../../types";
+import { useDataStoreValue } from "../../DataStore";
+import type { SidebarResponse } from "../../../API/API";
+import { EditableTypography } from "../../../MiscElements";
 import { styled } from "@mui/material/styles";
 
 type GridWeatherData = NonNullable<NonNullable<SidebarResponse["weather"]>["data"]>;
