@@ -6,7 +6,6 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { Check } from "@mui/icons-material";
 import { NavigationSidebar } from "./NavigationSidebar";
 import { ChatSidebar } from "./ChatSidebar";
-import { AppContextProvider, useAppContext } from "./AppContext";
 import { MapView } from "./Map";
 import { InitializeAPI } from "../API";
 import { NavigationDataStore } from "./NavigationSidebar/NavigationDataStore";
@@ -49,21 +48,18 @@ ChatDataStore.initialize();
 MapDataStore.initialize();
 
 export default function App() {
-  
   return (
     <ThemeProvider theme={theme}>
-      <AppContextProvider>
-        <CssBaseline />
-        {/* Main app container*/}
-        <Box sx={{width: '100vw', height: '100vh', position: 'relative'}}>
-          <Box sx={{position: 'absolute', inset: 0, zIndex: 0}}>
-            <MapView />
-          </Box>
-          <Overlay />
-          <NavigationSidebar />
-          <ChatSidebar />
+      <CssBaseline />
+      {/* Main app container*/}
+      <Box sx={{width: '100vw', height: '100vh', position: 'relative'}}>
+        <Box sx={{position: 'absolute', inset: 0, zIndex: 0}}>
+          <MapView />
         </Box>
-      </AppContextProvider>
+        <Overlay />
+        <NavigationSidebar />
+        <ChatSidebar />
+      </Box>
     </ThemeProvider>
   );
 }
