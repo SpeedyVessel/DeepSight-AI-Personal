@@ -1,5 +1,5 @@
 import { Box, Button, IconButton, Paper, SxProps, TextField, Typography, keyframes } from "@mui/material";
-import { ChatMessage, ChatMessageSource } from "../types";
+import { Chat, ChatMessage, ChatMessageSource } from "../types";
 import { Send } from "@mui/icons-material";
 import { KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { styled } from '@mui/material/styles';
@@ -76,23 +76,18 @@ const MarkdownAllowedElements = [
 ];
 
 // Renders a 'Chat' object as a list of messages between the user and the system.
-// todo fix word wrap
 export default function ChatView() {
     const [inputText, setInputText] = useState("");
-    //const showLoading = useDataStoreValue('Chat', state => state.isLoading);
     const chatIndex = useDataStoreValue('Chat', state => state.chatIndex);
     const chats = useDataStoreValue('Chat', state => state.chats);
     const messageContainerRef = useRef<HTMLDivElement>()
 
-    // AI-detected bugfix: stale or corrupted indices should not read past the chats array.
-    if(chatIndex < 0 || chatIndex >= chats.length) return null;
-    const chat = chats[chatIndex];
-    //AI-Generated fix
-    const routeChatIsBusy = !!chat.loadingText;
+    const chat: Chat | undefined = chats[chatIndex];
+    const routeChatIsBusy = !!chat?.loadingText;
 
     // Callback for when the user sends a message. Only triggers onSendMessage when not empty.
     const send = useCallback(() => {
-        if(inputText) { 
+        if(inputText && chat) { 
             AppState.Chat.newChatMessage(chat.id, inputText, ChatMessageSource.User)
             setInputText(""); 
         }
@@ -104,15 +99,17 @@ export default function ChatView() {
     }, [send]);
 
     // AI sugggestion - depend on chat.messages.length to scroll down to new messages, needs more testing though
-    const scrollDownOnNewMessage = useEffect(() => {
+    useEffect(() => {
         messageContainerRef.current?.scrollTo({top: messageContainerRef.current.scrollHeight, behavior: 'smooth'})
     }, [chat?.messages.length])
+
+    if(!chat) return null;
 
     return (
         <Paper elevation={2} sx={{width: '100%', height: '100%'}}>
             <Box sx={{display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflow: 'hidden'}}>
                 <Box ref={messageContainerRef} id="message-container" sx={{flexGrow: 1, width: '100%', display: 'flex', flexDirection: 'column', gap: 1, padding: 1, minHeight: 0, overflowY: 'auto'}}>
-                    {chat?.messages.map(msg =>
+                    {chat.messages.map(msg =>
                         <Paper  key={msg.id} 
                                 sx={ResolveMessageStyle(msg)} 
                                 elevation={msg.source === ChatMessageSource.System ? 2 : 12}
@@ -124,10 +121,10 @@ export default function ChatView() {
                                     </Markdown>
                         </Paper>
                     )}
-                    {chat?.loadingText ? (<ChatLoading text={chat.loadingText}/>) : undefined}
+                    {chat.loadingText ? (<ChatLoading text={chat.loadingText}/>) : undefined}
                 </Box>
                 <Box id="input-container" sx={{display: "flex", width: '100%', flexDirection: 'row', minHeight: 0, flexShrink: 0, padding: 1, paddingTop: 0.5, gap: 1, borderTop: 1, borderColor: 'divider', backgroundColor: 'background.paper'}}>
-                    {chat?.isForRoute ? (
+                    {chat.isForRoute ? (
                         <Button variant="contained" sx={{flexGrow: 1, minHeight: 48}} onClick={() => AppState.Chat.applyRouteAnalysisToChat(chat.id)} title="Reanalyze the route, discarding the current analysis" disabled={routeChatIsBusy}>
                             Reanalyze Route
                         </Button>) : (
@@ -135,7 +132,7 @@ export default function ChatView() {
                                 variant="outlined" 
                                 sx={{flexGrow: 1}} 
                                 onChange={(event) => { setInputText(event.target.value)}} 
-                                disabled={!!chat?.loadingText}
+                                disabled={routeChatIsBusy}
                                 value={inputText}
                                 onKeyUp={sendIfEnterPressed}/>,
                             <IconButton onClick={send}>
