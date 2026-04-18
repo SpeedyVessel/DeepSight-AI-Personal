@@ -1,5 +1,5 @@
 import { Box, Button, Collapse, IconButton, List, ListItem, ListSubheader, Paper, Stack, Typography } from "@mui/material";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import NewRouteDialog, { NewRouteDialogEventSource } from "./NewRouteDialog";
 import RPMarker from "./RPMarker";
 import { useDataStoreValue } from "../../DataStore";
@@ -14,9 +14,11 @@ export default function RoutePlanner() {
     const routes = useDataStoreValue('Navigation', s => s.routes);
     const currentRouteIndex = useDataStoreValue('Navigation', s => s.openRouteIndex);
     const markers = useDataStoreValue('MapData', m => m.markers);
+    const lastAutoPannedRouteIdRef = useRef<string | undefined>(undefined);
 
     // group markers by their owner route ID for easy lookup when rendering routes.
     const sortedMarkers = useMemo(() => Map.groupBy(markers,([,marker]) => marker.ownerRouteId), [markers])
+    const activeRouteId = currentRouteIndex >= 0 ? routes[currentRouteIndex]?.routeId : undefined;
 
     // Callback for when the NewRouteDialog is closed. If the dialog was closed by clicking the 'Create' button, this will attempt to create a new route 
     // with the given name. Returning a string renders it as an error in the dialog.
@@ -63,6 +65,31 @@ export default function RoutePlanner() {
         }
     }, [sortedMarkers])
 
+    // AI-generated fix: panning has to happen in a side effect and not in a data store to 
+    // give the map a chance to update itself after visibility changes. The way this works is that
+    // when the active route changes (which we need the ref to compare with), we pan to it. This means
+    // that data store updates to the openRouteIndex (like from the dropdown in the overlay) can 
+    // trigger panning as well, which is a nice bonus, though it feels like a coping mechanism for not
+    // having a more direct 'react ran effects for the data store change' callback mechanism like you get
+    // with useEffect in components.
+    useEffect(() => {
+        if(activeRouteId === lastAutoPannedRouteIdRef.current) {
+            return;
+        }
+
+        lastAutoPannedRouteIdRef.current = activeRouteId;
+        if(!activeRouteId) {
+            return;
+        }
+
+        const markerIds = sortedMarkers.get(activeRouteId)?.map(([, marker]) => marker.id) ?? [];
+        if(markerIds.length === 0) {
+            return;
+        }
+
+        AppState.MapData.goToFeatureGroup(markerIds);
+    }, [activeRouteId, sortedMarkers]);
+
     //AI-Generated fix: actually evaluate the route.
     const onEvaluateRoute = useCallback((routeId: string) => {
         const route = routes.find(r => r.routeId === routeId);
@@ -75,10 +102,14 @@ export default function RoutePlanner() {
         AppState.Chat.newRouteChat(route.routeId, route.routeName);
     }, [sortedMarkers, routes]);
 
-    const onPanToRoute = useCallback((routeId: string) => {
+    //todo select route as well
+    const onPanToRoute = useCallback((routeId: string, routeIdx: number) => {
         const markerIds = sortedMarkers.get(routeId)?.map(([, marker]) => marker.id) ?? [];
         if(markerIds.length === 0) return;
         AppState.MapData.goToFeatureGroup(markerIds);
+        if(currentRouteIndex !== -1) { // select the route iff another route is selected
+            AppState.Navigation.toggleActiveRoute(routeId);
+        }
     }, [sortedMarkers]);
 
     return (
@@ -110,7 +141,7 @@ export default function RoutePlanner() {
                                                 <IconButton title="Evaluate Route" onClick={() => onEvaluateRoute(route.routeId)}>
                                                     <BatchPrediction/>
                                                 </IconButton>
-                                                <IconButton title="Pan to route" onClick={() => onPanToRoute(route.routeId)}>
+                                                <IconButton title="Pan to route" onClick={() => onPanToRoute(route.routeId, routeIndex)}>
                                                     <GpsFixed/>
                                                 </IconButton>
                                                 <IconButton onClick={() => AppState.Navigation.toggleActiveRoute(route.routeId)} title="Activate Route">

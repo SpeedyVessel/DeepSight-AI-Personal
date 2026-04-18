@@ -328,8 +328,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     // If routeId is undefined, it shows all markers and lines.
     isolateRoute = (routeId?: "default" | string): boolean => {
         const state = this.getState();
-        //const markers = Map.groupBy(state.markers, marker => marker[1].ownerRouteId);
-        const markers = new Map(state.markers); // todo make deeper copy
+        const markers = new Map(state.markers);
         const lines = new Map(state.lines);
 
         if(!routeId) {
