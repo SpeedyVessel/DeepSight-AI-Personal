@@ -51,8 +51,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const heatSourceRef = useRef(new VectorSource());
 
     const zonesLayerRef = useRef(new VectorLayer({ source: zonesSourceRef.current }));
-    const markersLayerRef = useRef(new VectorLayer({ source: markersSourceRef.current }));
-    const linesLayerRef = useRef(new VectorLayer({ source: linesSourceRef.current }));
+    const markersLayerRef = useRef(new VectorLayer({ source: markersSourceRef.current, style: null }));
+    const linesLayerRef = useRef(new VectorLayer({ source: linesSourceRef.current, style: null }));
     const heatLayerRef = useRef(
         new HeatmapLayer({
             source: heatSourceRef.current,

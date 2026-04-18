@@ -2,6 +2,7 @@ import { DataStoreBase, StateInterfaceBase, useDataStoreValue } from "../DataSto
 import type { LineData, MarkerData, ZoneData } from "../types";
 import * as mgrs from "mgrs";
 import { GoToRequest } from "./types";
+import App from "../App";
 
 export interface MapDataState extends StateInterfaceBase {
     markers: ReadonlyMap<string, MarkerData>;
@@ -45,9 +46,47 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES });
     }
 
+    //AI fix-derive a route id for each line
+    private getLineRouteId = (lineData: LineData, markers: ReadonlyMap<string, MarkerData>): "default" | string | null => {
+        if (lineData.markerIds.length < 2) {
+            return null;
+        }
+
+        let routeId: "default" | string | null = null;
+        for (const markerId of lineData.markerIds) {
+            const marker = markers.get(markerId);
+            if (!marker) {
+                return null;
+            }
+            if (!routeId) {
+                routeId = marker.ownerRouteId;
+            } else if (routeId !== marker.ownerRouteId) {
+                return null;
+            }
+        }
+
+        return routeId;
+    };
+
+    //AI fix-skip rewriting identical line paths
+    private areMarkerIdsEqual = (left: readonly string[], right: readonly string[]): boolean => {
+        if (left.length !== right.length) {
+            return false;
+        }
+
+        for (let i = 0; i < left.length; i += 1) {
+            if (left[i] !== right[i]) {
+                return false;
+            }
+        }
+
+        return true;
+    };
+
     // Internal helper to add marker data.
     private addMarkerData = (markerData: MarkerData): boolean => {
         const state = this.getState();
+        markerData.hidden = AppState.Navigation.getActiveRouteId() !== markerData.ownerRouteId;
         const nextMarkers = new Map(state.markers);
         nextMarkers.set(markerData.id, markerData);
         this.setState({ ...state, markers: nextMarkers });
@@ -216,19 +255,28 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     // Adds a line with the given data. Returns false if any of the marker IDs in the line data do not exist or if there are fewer than 2 marker IDs.
     addLineData = (lineData: LineData): boolean => {
         const state = this.getState();
-
-        if (lineData.markerIds.length < 2) {
+        const existingLine = state.lines.get(lineData.id);
+        const routeId = this.getLineRouteId(lineData, state.markers);
+        if (!routeId) {
             return false;
         }
 
-        for (const markerId of lineData.markerIds) {
-            if (!state.markers.has(markerId)) {
-                return false;
-            }
+        const nextLineData: LineData = {
+            ...lineData,
+            //AI fix-preserve isolateRoute visibility when refreshing line paths
+            hidden: lineData.hidden ?? existingLine?.hidden ?? routeId !== AppState.Navigation.getActiveRouteId(),
+        };
+
+        if (
+            existingLine &&
+            existingLine.hidden === nextLineData.hidden &&
+            this.areMarkerIdsEqual(existingLine.markerIds, nextLineData.markerIds)
+        ) {
+            return true;
         }
 
         const nextLines = new Map(state.lines);
-        nextLines.set(lineData.id, lineData);
+        nextLines.set(nextLineData.id, nextLineData);
         this.setState({ ...state, lines: nextLines });
         return true;
     };
@@ -258,6 +306,52 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         this.setState({ ...state, lines: EMPTY_LINES });
         return true;
     };
+
+    // Helper that hides all markers and lines that do not associate with the given route ID.
+    // If routeId is "default", it shows all markers that aren't associated with a route.
+    // If routeId is undefined, it shows all markers and lines.
+    isolateRoute = (routeId?: "default" | string): boolean => {
+        const state = this.getState();
+        //const markers = Map.groupBy(state.markers, marker => marker[1].ownerRouteId);
+        const markers = new Map(state.markers); // todo make deeper copy
+        const lines = new Map(state.lines);
+
+        if(!routeId) {
+            // Show all markers.
+            for(const [, marker] of markers) {
+                if(marker.hidden) {
+                    markers.set(marker.id, { ...marker, hidden: false });
+                }
+            }
+        }
+        else {
+            // Show all markers associated with the route ID, and hide all others.
+            for(const [, marker] of markers) {
+                if(marker.ownerRouteId === routeId) {
+                    if(marker.hidden) {
+                        markers.set(marker.id, { ...marker, hidden: false });
+                    }
+                }
+                else {
+                    if(!marker.hidden) {
+                        markers.set(marker.id, { ...marker, hidden: true });
+                    }
+                }
+            }
+        }
+
+        //AI fix-update every line for the selected route
+        for (const [, line] of lines) {
+            const lineRouteId = this.getLineRouteId(line, markers);
+            const nextHidden = routeId ? lineRouteId !== routeId : false;
+            if (line.hidden !== nextHidden) {
+                lines.set(line.id, { ...line, hidden: nextHidden });
+            }
+        }
+
+        this.updateState(state => ({ ...state, markers, lines }));
+        return true;
+    }
 
     // Sets the 'go to' request, which causes the map to pan and zoom to the requested location.
     goTo = (request: GoToRequest) => {

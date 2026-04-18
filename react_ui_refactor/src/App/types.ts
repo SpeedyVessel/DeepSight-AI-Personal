@@ -19,8 +19,9 @@ export interface MarkerData {
     lon: number;
     mgrs: string;
     timestamp: number;
-    ownerRouteId: string;
+    ownerRouteId: "default" | string;
     name?: string;
+    hidden?: boolean;
 }
 
 export interface ZoneData {
@@ -35,6 +36,7 @@ export interface ZoneData {
 export interface LineData {
     id: string;
     markerIds: readonly string[];
+    hidden?: boolean;
 }
 
 export enum ChatMessageSource {

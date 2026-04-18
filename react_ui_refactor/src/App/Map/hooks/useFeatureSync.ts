@@ -44,7 +44,15 @@ export function useMarkerFeatureSync(params: MarkerSyncParams): void {
         }
 
         for (const [markerId, markerData] of markers.entries()) {
-            if (source.getFeatureById(markerId)) {
+            const existingFeature = source.getFeatureById(markerId);
+            if (existingFeature) {
+                const style = existingFeature.getStyle();
+                if(markerData.hidden && style) {
+                    existingFeature.setStyle(undefined);
+                }
+                else if(!markerData.hidden && !style) {
+                    existingFeature.setStyle(markerStyle());
+                }
                 continue;
             }
 
@@ -60,7 +68,7 @@ export function useMarkerFeatureSync(params: MarkerSyncParams): void {
 
             marker.setId(markerId);
             marker.setProperties(markerProps);
-            marker.setStyle(markerStyle());
+            marker.setStyle(markerData.hidden ? undefined : markerStyle());
             source.addFeature(marker);
         }
     }, [markers, source, popupMarkerId, closeMarkerPopup, zonePopupOverlayRef, onMapEventRef]);
@@ -84,10 +92,6 @@ export function useLineFeatureSync(params: LineSyncParams): void {
         }
 
         for (const [lineId, line] of lines.entries()) {
-            if (source.getFeatureById(lineId)) {
-                continue;
-            }
-
             const coordinates: LonLat[] = [];
             let missingMarker = false;
 
@@ -104,11 +108,26 @@ export function useLineFeatureSync(params: LineSyncParams): void {
                 continue;
             }
 
-            const lineFeature = new Feature({ geometry: new LineString(coordinates.map((coord) => fromLonLat(coord))) });
             const lineProps: LineFeature = { id: lineId, type: "line", markerIds: [...line.markerIds] };
+            const existingFeature = source.getFeatureById(lineId);
+            if (existingFeature) {
+                //AI fix-refresh existing line geometry when marker ids change
+                existingFeature.setGeometry(new LineString(coordinates.map((coord) => fromLonLat(coord))));
+                existingFeature.setProperties(lineProps);
+                const style = existingFeature.getStyle();
+                if(line.hidden && style) {
+                    existingFeature.setStyle(undefined);
+                }
+                else if(!line.hidden && !style) {
+                    existingFeature.setStyle(lineStyle());
+                }
+                continue;
+            }
+
+            const lineFeature = new Feature({ geometry: new LineString(coordinates.map((coord) => fromLonLat(coord))) });
             lineFeature.setId(lineId);
             lineFeature.setProperties(lineProps);
-            lineFeature.setStyle(lineStyle());
+            lineFeature.setStyle(line.hidden ? undefined : lineStyle());
             source.addFeature(lineFeature);
         }
     }, [lines, markers, source]);

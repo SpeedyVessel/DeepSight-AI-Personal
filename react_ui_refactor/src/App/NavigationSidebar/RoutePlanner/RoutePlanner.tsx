@@ -51,17 +51,21 @@ export default function RoutePlanner() {
     // Render lines between successive markers in the same route. 
     // This is done in a useEffect because it involves calling imperative functions on the MapData store, and we want to avoid doing that during render.
     useEffect(() => {
-        // todo: only draw lines on selected route, once we hide other markers
         for(const currentMarkers of sortedMarkers) {
-            if(currentMarkers[0] === 'default') continue;
-            currentMarkers[1].forEach(([, marker], index, array) => {
-                if(index === 0) return;
-                if(!AppState.MapData.connectMarkers([array[index -1][1].id, marker.id])) {
-                    console.log("Failed to connect markers with ids " + array[index -1][1].id + " and " + marker.id);
-                }
-            });
+            const routeId = currentMarkers[0];
+            if(routeId === 'default') continue;
+            const markerIds = currentMarkers[1].map(([, marker]) => marker.id);
+            if(markerIds.length < 2) continue;
+            //AI fix-use route ids as stable line ids
+            if(!AppState.MapData.connectMarkers(markerIds, routeId)) {
+                console.log("Failed to connect markers with ids " + markerIds.join(", "));
+            }
         }
     }, [sortedMarkers])
+
+    useEffect(() => {
+        AppState.MapData.isolateRoute(routes[currentRouteIndex]?.routeId);
+    }, [routes, currentRouteIndex])
 
     //AI-Generated fix: actually evaluate the route.
     const onEvaluateRoute = useCallback((routeId: string) => {
