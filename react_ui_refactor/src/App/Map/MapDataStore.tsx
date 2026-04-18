@@ -59,23 +59,16 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             return null;
         }
 
-        let routeId: "default" | string | null = null;
-        for (const markerId of lineData.markerIds) {
-            const marker = markers.get(markerId);
-            if (!marker) {
-                return null;
-            }
-            if (!routeId) {
-                routeId = marker.ownerRouteId;
-            } else if (routeId !== marker.ownerRouteId) {
-                return null;
-            }
+        const firstMarkerId = lineData.markerIds[0];
+        const marker = markers.get(firstMarkerId);
+        if (!marker) {
+            return null;
         }
 
-        return routeId;
+        return marker.ownerRouteId;
     };
 
-    //AI fix-skip rewriting identical line paths
+    //AI fix-skip rewriting identical line paths (for comparing markers in LineData)
     private areMarkerIdsEqual = (left: readonly string[], right: readonly string[]): boolean => {
         if (left.length !== right.length) {
             return false;
@@ -283,6 +276,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             hidden: lineData.hidden ?? existingLine?.hidden ?? this.isHiddenForVisibleRoute(routeId),
         };
 
+        // AI-generated fix: if the line already exists and the markers are the same, don't redraw the line.
         if (
             existingLine &&
             existingLine.hidden === nextLineData.hidden &&
