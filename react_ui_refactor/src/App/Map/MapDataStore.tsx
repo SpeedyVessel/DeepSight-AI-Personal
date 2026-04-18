@@ -122,9 +122,18 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
         const nextLines = new Map(state.lines);
         for (const [lineId, line] of state.lines.entries()) {
-            if (line.markerIds.includes(id)) {
-                nextLines.delete(lineId);
+            if (!line.markerIds.includes(id)) {
+                continue;
             }
+
+            //AI fix-keep route lines after marker removal
+            const nextMarkerIds = line.markerIds.filter(markerId => markerId !== id);
+            if (nextMarkerIds.length < 2) {
+                nextLines.delete(lineId);
+                continue;
+            }
+
+            nextLines.set(lineId, { ...line, markerIds: nextMarkerIds });
         }
 
         // AI-detected bugfix: update selectedMarkerId if the selected marker is removed
