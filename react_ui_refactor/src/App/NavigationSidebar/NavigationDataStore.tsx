@@ -64,6 +64,11 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         super({name: 'Navigation', sidebarOpen: false, newRouteDialogOpen: false, routes: [], openRouteIndex: -1});
     }
 
+    // AI-generated helper: sync the visibility of markers on the map with the currently active route. Should be called after any command that changes the active route or the markers in a route.
+    private syncRouteVisibility = () => {
+        AppState.MapData.isolateRoute(this.getVisibleRouteId());
+    }
+
     // Sidebar open/close commands and getters
     openSidebar = () => {
         if(this.getState().sidebarOpen) return;
@@ -96,6 +101,12 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         return activeRoute ? activeRoute.routeId : "default";
     }
 
+    // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'openRouteIndex' and 'routes'.)
+    // Get the ID of the route currently selected for visibility filtering, or undefined when all markers/routes should be shown.
+    getVisibleRouteId = (): string | undefined => {
+        return this.getActiveRoute()?.routeId;
+    }
+
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'routes'.) 
     // Checks to see if a route with the given name already exists. Route names must be unique.
     doesRouteWithNameExist = (name: string): boolean => {
@@ -118,6 +129,7 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
             routeId: crypto.randomUUID()
         }
         this.updateState(state => ({...state, routes: [...state.routes, newRoute], openRouteIndex: makeActive ? state.routes.length : state.openRouteIndex}));
+        if(makeActive) this.syncRouteVisibility(); // AI-generated: sync visibility after adding new active route, which may affect visibility if "All" was previously selected
         this.emitEvent({type: 'newRoute', route: newRoute});
     }
 
@@ -134,6 +146,7 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
             // openRouteIndex may change depending on the index of the removed route and the currently active route.
             return {...state, routes: newRoutes, openRouteIndex: state.openRouteIndex === routeIndex ? -1 : state.openRouteIndex > routeIndex ? state.openRouteIndex - 1 : state.openRouteIndex};
         });
+        this.syncRouteVisibility(); // AI-generated: sync visibility after route removal, which may affect which route is visible if the active route was removed
         this.emitEvent({type: 'removeRoute', routeId});
     }
 
@@ -142,11 +155,17 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         this.updateState(state => ({...state, newRouteDialogOpen: open}));
     }
 
-    // Sets the active route to the route with the given ID. Returns an error if no route with the given ID exists.
-    setActiveRoute = (routeId: string): SetActiveRouteError | void => {
+    // Sets the active route to the route with the given ID. Passing "default" returns to "show everything".
+    // Returns an error if no route with the given ID exists.
+    setActiveRoute = (routeId: 'default' | string): SetActiveRouteError | void => {
+        if(routeId === 'default') {
+            this.updateState(state => ({...state, openRouteIndex: -1}));
+            return this.syncRouteVisibility();
+        }
         const routeIndex = this.getState().routes.findIndex(r => r.routeId === routeId);
         if(routeIndex === -1) return SetActiveRouteError.UnknownRoute;
         this.updateState(state => ({...state, openRouteIndex: routeIndex}));
+        this.syncRouteVisibility(); // AI-generated: sync visibility after setting active route
     }
 
     // Toggles the active route to the route with the given ID. If the route is currently active, it will be deactivated. 
@@ -156,6 +175,7 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         const routeIndex = this.getState().routes.findIndex(r => r.routeId === routeId);
         if(routeIndex === -1) return SetActiveRouteError.UnknownRoute;
         this.updateState(state => ({...state, openRouteIndex: state.openRouteIndex === routeIndex ? -1 : routeIndex}));
+        this.syncRouteVisibility(); // AI-generated: sync visibility after toggling active route
     }
 
     // Sets the name of the route with the given ID. 

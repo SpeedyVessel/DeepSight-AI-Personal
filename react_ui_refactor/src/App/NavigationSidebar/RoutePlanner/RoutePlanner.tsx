@@ -63,10 +63,6 @@ export default function RoutePlanner() {
         }
     }, [sortedMarkers])
 
-    useEffect(() => {
-        AppState.MapData.isolateRoute(routes[currentRouteIndex]?.routeId);
-    }, [routes, currentRouteIndex])
-
     //AI-Generated fix: actually evaluate the route.
     const onEvaluateRoute = useCallback((routeId: string) => {
         const route = routes.find(r => r.routeId === routeId);

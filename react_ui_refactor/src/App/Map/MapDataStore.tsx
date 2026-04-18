@@ -46,6 +46,12 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES });
     }
 
+    // AI-generated helper: "All" in the route picker means no route filter, not the "default" marker bucket.
+    private isHiddenForVisibleRoute = (routeId: "default" | string): boolean => {
+        const visibleRouteId = AppState.Navigation.getVisibleRouteId();
+        return visibleRouteId ? visibleRouteId !== routeId : false;
+    };
+
     //AI fix-derive a route id for each line
     private getLineRouteId = (lineData: LineData, markers: ReadonlyMap<string, MarkerData>): "default" | string | null => {
         if (lineData.markerIds.length < 2) {
@@ -86,7 +92,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     // Internal helper to add marker data.
     private addMarkerData = (markerData: MarkerData): boolean => {
         const state = this.getState();
-        markerData.hidden = AppState.Navigation.getActiveRouteId() !== markerData.ownerRouteId;
+        markerData.hidden = this.isHiddenForVisibleRoute(markerData.ownerRouteId); // AI-generated: use helper to determine visibility
         const nextMarkers = new Map(state.markers);
         nextMarkers.set(markerData.id, markerData);
         this.setState({ ...state, markers: nextMarkers });
@@ -272,8 +278,8 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
         const nextLineData: LineData = {
             ...lineData,
-            //AI fix-preserve isolateRoute visibility when refreshing line paths
-            hidden: lineData.hidden ?? existingLine?.hidden ?? routeId !== AppState.Navigation.getActiveRouteId(),
+            //AI fix-preserve isolateRoute visibility when refreshing line paths and use isHiddenForVisibleRoute helper
+            hidden: lineData.hidden ?? existingLine?.hidden ?? this.isHiddenForVisibleRoute(routeId),
         };
 
         if (
