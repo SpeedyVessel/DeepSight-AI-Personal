@@ -47,7 +47,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES });
     }
 
-    // AI-generated helper: "All" in the route picker means no route filter, not the "default" marker bucket.
+    // AI-generated helper: Compares given routeId to currently visible routeId to determine if it references a hidden route.
     private isHiddenForVisibleRoute = (routeId: "default" | string): boolean => {
         const visibleRouteId = AppState.Navigation.getVisibleRouteId();
         return visibleRouteId ? visibleRouteId !== routeId : false;

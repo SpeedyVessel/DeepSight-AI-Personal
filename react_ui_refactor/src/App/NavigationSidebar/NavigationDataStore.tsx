@@ -102,7 +102,7 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
     }
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'openRouteIndex' and 'routes'.)
-    // Get the ID of the route currently selected for visibility filtering, or undefined when all markers/routes should be shown.
+    // Get the ID of the route currently selected for visibility filtering, or undefined when all markers/routes should be shown (no active route).
     getVisibleRouteId = (): string | undefined => {
         return this.getActiveRoute()?.routeId;
     }
