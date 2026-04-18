@@ -4,7 +4,7 @@ import NewRouteDialog, { NewRouteDialogEventSource } from "./NewRouteDialog";
 import RPMarker from "./RPMarker";
 import { useDataStoreValue } from "../../DataStore";
 import { EditableTypography } from "../../../MiscElements";
-import { BatchPrediction, Delete, RadioButtonChecked, RadioButtonUnchecked } from "@mui/icons-material";
+import { BatchPrediction, Delete, GpsFixed, RadioButtonChecked, RadioButtonUnchecked } from "@mui/icons-material";
 
 // Component for the route planner, which is the main content of the navigation sidebar. 
 // Shows a list of routes, each of which can be expanded to show the markers in that route. 
@@ -67,13 +67,19 @@ export default function RoutePlanner() {
     const onEvaluateRoute = useCallback((routeId: string) => {
         const route = routes.find(r => r.routeId === routeId);
         if(!route) return;
-        const markerIds = sortedMarkers.get(route.routeId)?.map(([, marker]) => marker.id) ?? [];
+        const markerIds = sortedMarkers.get(routeId)?.map(([, marker]) => marker.id) ?? [];
         if(markerIds.length === 0) {
             console.log("No markers in route, skipping evaluation");
             return;
         }
         AppState.Chat.newRouteChat(route.routeId, route.routeName);
     }, [sortedMarkers, routes]);
+
+    const onPanToRoute = useCallback((routeId: string) => {
+        const markerIds = sortedMarkers.get(routeId)?.map(([, marker]) => marker.id) ?? [];
+        if(markerIds.length === 0) return;
+        AppState.MapData.goToFeatureGroup(markerIds);
+    }, [sortedMarkers]);
 
     return (
         <Paper elevation={4} sx={{width: '100%', height: '100%', padding: 2}}>
@@ -103,6 +109,9 @@ export default function RoutePlanner() {
                                                 </IconButton>
                                                 <IconButton title="Evaluate Route" onClick={() => onEvaluateRoute(route.routeId)}>
                                                     <BatchPrediction/>
+                                                </IconButton>
+                                                <IconButton title="Pan to route" onClick={() => onPanToRoute(route.routeId)}>
+                                                    <GpsFixed/>
                                                 </IconButton>
                                                 <IconButton onClick={() => AppState.Navigation.toggleActiveRoute(route.routeId)} title="Activate Route">
                                                     {routeIndex === currentRouteIndex ? <RadioButtonChecked/> : <RadioButtonUnchecked/>}

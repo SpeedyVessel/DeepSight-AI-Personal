@@ -9,8 +9,9 @@ export interface RPMarkerProps {
     onRequestRemove: (marker: Readonly<MarkerData>) => void;
 }
 
-const ContainerStyle: SxProps = {display: 'flex', gap: '2px', alignItems: 'center', flexDirection: 'row', width: '100%'}
-const TextStyle: SxProps = { flex: '1 0 0', textOverflow: 'ellipsis' }
+const ContainerStyle: SxProps = {display: 'flex', gap: 1, alignItems: 'center', flexDirection: 'row', width: '100%', minWidth: 0}
+const TextStyle: SxProps = { flex: '0 0 auto', textOverflow: 'ellipsis' }
+const BtnContainerStyle: SxProps = {display: 'flex', gap: 2, flexDirection: 'row', flexGrow: 1, justifyContent: 'flex-end', minWidth: 0}
 const BtnStyle: SxProps = { flex: '0 1 auto' }
 
 // Component for rendering a marker's information within a route in the route planner. 
@@ -29,12 +30,14 @@ export default function RPMarker({marker, onRequestRemove}: RPMarkerProps) {
             <EditableTypography variant="subtitle1" sx={TextStyle} onTextChange={onNameChange}>
                 {marker.name || marker.mgrs}
             </EditableTypography>
-            <IconButton size="small" sx={BtnStyle} onClick={onPan} title="Pan to marker">
-                <GpsFixed />
-            </IconButton>
-            <IconButton size="small" sx={BtnStyle} onClick={() => onRequestRemove(marker)} title="Remove marker from route">
-                <Delete />
-            </IconButton>
+            <Box sx={BtnContainerStyle}>
+                <IconButton size="small" sx={BtnStyle} onClick={onPan} title="Pan to marker">
+                    <GpsFixed />
+                </IconButton>
+                <IconButton size="small" sx={BtnStyle} onClick={() => onRequestRemove(marker)} title="Remove marker from route">
+                    <Delete />
+                </IconButton>
+            </Box>
         </Box>
     )
 }

@@ -1,7 +1,7 @@
 import { DataStoreBase, StateInterfaceBase, useDataStoreValue } from "../DataStore";
 import type { LineData, MarkerData, ZoneData } from "../types";
 import * as mgrs from "mgrs";
-import { GoToRequest } from "./types";
+import { GoToFeatureGroupRequest, GoToRequest } from "./types";
 import App from "../App";
 
 export interface MapDataState extends StateInterfaceBase {
@@ -10,6 +10,7 @@ export interface MapDataState extends StateInterfaceBase {
     lines: ReadonlyMap<string, LineData>;
     selectedMarkerId?: string;
     goToRequest?: GoToRequest;
+    goToFeatureGroupRequest?: GoToFeatureGroupRequest;
 }
 
 export function useMapData<DataType>(selector: (state: MapDataState) => DataType): DataType {
@@ -371,6 +372,11 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     // Sets the 'go to' request, which causes the map to pan and zoom to the requested location.
     goTo = (request: GoToRequest) => {
         this.updateState(state => ({ ...state, goToRequest: request }));
+    }
+
+    goToFeatureGroup = (featureIds: readonly string[]) => {
+        if(featureIds.length === 0) return;
+        this.updateState(state => ({ ...state, goToFeatureGroupRequest: { featureIds } }));
     }
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'lines'.)
