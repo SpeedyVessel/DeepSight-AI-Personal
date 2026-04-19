@@ -158,6 +158,7 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
     // Sets the active route to the route with the given ID. Passing "default" returns to "show everything".
     // Returns an error if no route with the given ID exists.
     setActiveRoute = (routeId: 'default' | string): SetActiveRouteError | void => {
+        if(routeId === this.getActiveRouteId()) return;
         if(routeId === 'default') {
             this.updateState(state => ({...state, openRouteIndex: -1}));
             return this.syncRouteVisibility();
