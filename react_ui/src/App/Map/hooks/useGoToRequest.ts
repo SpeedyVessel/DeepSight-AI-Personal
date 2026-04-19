@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import type { RefObject } from "react";
 
-import type OLMap from "ol/Map.js";
-import { fromLonLat } from "ol/proj.js";
+import type OLMap from "ol/Map";
+import { fromLonLat } from "ol/proj";
 
 import { ANIMATION_DURATION } from "../utils/openLayersHelpers";
 import { GoToFeatureGroupRequest, GoToRequest } from "../types";

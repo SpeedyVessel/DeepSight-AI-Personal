@@ -24,11 +24,11 @@ services:
   frontend:
     profiles: ["ui", "full", "uidb", "webdb"]
     build:
-      context: ./react_ui_refactor
+      context: ./react_ui
       dockerfile: Dockerfile
     container_name: react_ui
     volumes:
-      - ./react_ui_refactor:/app    # ← Bind mount for live reloading
+      - ./react_ui:/app    # ← Bind mount for live reloading
       - /app/node_modules  # ← Prevent overwriting node_modules
     ports:
       - "5173:5173"
@@ -220,9 +220,6 @@ services:
 #======================================================================
 # AI SERVICES  
 #======================================================================
-
-
-
   ollama:
     profiles: ["rag", "full", "ragdb"]
     image: ollama/ollama:latest

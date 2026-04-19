@@ -108,7 +108,7 @@ export default function RoutePlanner() {
         if(markerIds.length === 0) return;
         AppState.MapData.goToFeatureGroup(markerIds);
         if(currentRouteIndex !== -1) { // select the route iff another route is selected
-            AppState.Navigation.toggleActiveRoute(routeId);
+            AppState.Navigation.setActiveRoute(routeId);
         }
     }, [sortedMarkers]);
 

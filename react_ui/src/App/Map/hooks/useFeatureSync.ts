@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import type { MutableRefObject, RefObject } from "react";
 
-import Feature from "ol/Feature.js";
-import LineString from "ol/geom/LineString.js";
-import Point from "ol/geom/Point.js";
-import Polygon from "ol/geom/Polygon.js";
-import VectorSource from "ol/source/Vector.js";
-import Overlay from "ol/Overlay.js";
-import { fromLonLat } from "ol/proj.js";
+import Feature from "ol/Feature";
+import LineString from "ol/geom/LineString";
+import Point from "ol/geom/Point";
+import Polygon from "ol/geom/Polygon";
+import VectorSource from "ol/source/Vector";
+import Overlay from "ol/Overlay";
+import { fromLonLat } from "ol/proj";
 
 import type { LineFeature, LonLat, MapEvent, MarkerFeature, ZoneFeature } from "../types";
 import type { LineData, MarkerData, ZoneData } from "../../types";

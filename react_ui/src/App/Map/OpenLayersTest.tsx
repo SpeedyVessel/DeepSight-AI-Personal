@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import OLMap from "ol/Map.js";
-import VectorLayer from "ol/layer/Vector.js";
-import HeatmapLayer from "ol/layer/Heatmap.js";
-import VectorSource from "ol/source/Vector.js";
-import Overlay from "ol/Overlay.js";
-import { fromLonLat } from "ol/proj.js";
+import OLMap from "ol/Map";
+import VectorLayer from "ol/layer/Vector";
+import HeatmapLayer from "ol/layer/Heatmap";
+import VectorSource from "ol/source/Vector";
+import Overlay from "ol/Overlay";
+import { fromLonLat } from "ol/proj";
 
 import type { OpenLayersTestProps } from "./types";
 import type { MarkerData } from "../types";

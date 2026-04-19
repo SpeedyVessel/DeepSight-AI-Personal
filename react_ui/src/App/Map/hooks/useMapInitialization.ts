@@ -2,19 +2,19 @@ import { useEffect } from "react";
 import type { MutableRefObject, RefObject } from "react";
 import * as mgrs from "mgrs";
 
-import OLMap from "ol/Map.js";
-import View from "ol/View.js";
-import TileLayer from "ol/layer/Tile.js";
-import VectorLayer from "ol/layer/Vector.js";
-import HeatmapLayer from "ol/layer/Heatmap.js";
-import XYZ from "ol/source/XYZ.js";
-import VectorSource from "ol/source/Vector.js";
-import Feature from "ol/Feature.js";
-import Point from "ol/geom/Point.js";
-import Polygon from "ol/geom/Polygon.js";
-import Overlay from "ol/Overlay.js";
-import { fromLonLat, toLonLat } from "ol/proj.js";
-import type MapBrowserEvent from "ol/MapBrowserEvent.js";
+import OLMap from "ol/Map";
+import View from "ol/View";
+import TileLayer from "ol/layer/Tile";
+import VectorLayer from "ol/layer/Vector";
+import HeatmapLayer from "ol/layer/Heatmap";
+import XYZ from "ol/source/XYZ";
+import VectorSource from "ol/source/Vector";
+import Feature from "ol/Feature";
+import Point from "ol/geom/Point";
+import Polygon from "ol/geom/Polygon";
+import Overlay from "ol/Overlay";
+import { fromLonLat, toLonLat } from "ol/proj";
+import type MapBrowserEvent from "ol/MapBrowserEvent";
 
 import type {
     FeatureProperties,
