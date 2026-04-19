@@ -101,12 +101,14 @@ def _needs_geo_estimation(parsed_data: dict) -> bool:
     desc = location.get('location_description', '')
     return bool(desc and desc != 'Location not specified' and len(desc) > 5)
 
-def _fix_date(parsed_date: str) -> str:
+def _fix_date(parsed_date: str) -> str: 
     date_list = parsed_date.casefold().split("-")
-    day = {"early": "01", "mid": "15", "late": "28"}.get(date_list[2], None)
+    day = "01" if date_list[2].find("early") != -1 else "15" if date_list[2].find("mid") != -1 else "28" if date_list[2].find("late") != -1 else None
     if day == None:
         return parsed_date
-    return f"{date_list[0]}-{date_list[1]}-{day}T00:00:00Z"
+    fixed = f"{date_list[0]}-{date_list[1]}-{day}T00:00:00Z";
+    logging.info(f"Fixing date: {parsed_date} -> {fixed}")
+    return fixed
 
 
 ### Handlers ###
