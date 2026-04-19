@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import OLMap from "ol/Map.js";
@@ -9,11 +9,11 @@ import Overlay from "ol/Overlay.js";
 import { fromLonLat } from "ol/proj.js";
 
 import type { OpenLayersTestProps } from "./types";
-import type { MarkerData } from "../App/types";
-import { useDataStoreValue } from "../App/DataStore";
+import type { MarkerData } from "../types";
+import { useDataStoreValue } from "../DataStore";
 import MarkerPopup from "./components/MarkerPopup";
-import type { SidebarResponse } from "../API/API";
-import { useGoToRequest } from "./hooks/useGoToRequest";
+import type { SidebarResponse } from "../../API/API";
+import { useGoToFeatureGroupRequest, useGoToRequest } from "./hooks/useGoToRequest";
 import { useLayerVisibility } from "./hooks/useLayerVisibility";
 import { useLineFeatureSync, useMarkerFeatureSync, useZoneFeaturePrune } from "./hooks/useFeatureSync";
 import { useMapInitialization } from "./hooks/useMapInitialization";
@@ -37,6 +37,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const zones = useDataStoreValue("MapData", (state) => state.zones);
     const lines = useDataStoreValue("MapData", (state) => state.lines);
     const goToRequest = useDataStoreValue("MapData", (state) => state.goToRequest);
+    const goToFeatureGroupRequest = useDataStoreValue("MapData", (state) => state.goToFeatureGroupRequest);
     const popupMarkerId = useDataStoreValue("MapData", (state) => state.selectedMarkerId);
 
     const [popupTab, setPopupTab] = useState(0);
@@ -51,8 +52,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const heatSourceRef = useRef(new VectorSource());
 
     const zonesLayerRef = useRef(new VectorLayer({ source: zonesSourceRef.current }));
-    const markersLayerRef = useRef(new VectorLayer({ source: markersSourceRef.current }));
-    const linesLayerRef = useRef(new VectorLayer({ source: linesSourceRef.current }));
+    const markersLayerRef = useRef(new VectorLayer({ source: markersSourceRef.current, style: null }));
+    const linesLayerRef = useRef(new VectorLayer({ source: linesSourceRef.current, style: null }));
     const heatLayerRef = useRef(
         new HeatmapLayer({
             source: heatSourceRef.current,
@@ -226,6 +227,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     }, [requestClearMarkers, clearMarkers, closeMarkerPopup]);
 
     useGoToRequest(goToRequest, mapRef);
+    useGoToFeatureGroupRequest(goToFeatureGroupRequest, mapRef, [markersSourceRef.current, zonesSourceRef.current, linesSourceRef.current, heatSourceRef.current]);
 
     const popupMarker = popupMarkerId ? markers.get(popupMarkerId) : undefined;
     const popupGridSections = popupMarker?.mgrs ? gridSectionsByMgrs.get(popupMarker.mgrs) : undefined;

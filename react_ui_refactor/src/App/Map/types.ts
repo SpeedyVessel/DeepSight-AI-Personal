@@ -89,6 +89,10 @@ export interface GoToRequest {
   zoom?: number;
 }
 
+export interface GoToFeatureGroupRequest {
+  featureIds: readonly string[];
+}
+
 // Seed data interfaces
 export interface SeedZone {
   name: string;

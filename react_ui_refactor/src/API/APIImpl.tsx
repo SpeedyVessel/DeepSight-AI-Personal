@@ -1,4 +1,4 @@
-import { AnalyzeOptions, PollResponse, SidebarResponse } from './API';
+import { AnalyzeOptions, AnalyzeRouteOptions, AnalyzeRouteResponse, PollResponse, SidebarResponse } from './API';
 
 let initialized = false;
 
@@ -25,6 +25,18 @@ export default function Initialize() {
                 })
             }
 
+            public analyzeRoute(options: AnalyzeRouteOptions, init?: any): Promise<AnalyzeRouteResponse> {
+                return new Promise((resolve, reject) => {
+                    setTimeout(() => {
+                        if(Math.random() <= ERROR_CHANCE) return reject("Mock API rejection")
+                        resolve({
+                            summary: `Mock response for route analysis: ${options.route_id}`,
+                            route_id: options.route_id
+                        });
+                    }, 5000);
+                })
+            }
+
             public getGridSections(grid: string): Promise<SidebarResponse> {
                 return new Promise((resolve, reject) => {
                     setTimeout(() => {
@@ -45,12 +57,17 @@ export default function Initialize() {
             }
         }
 
-        global.Endpoint ??= new MockEndpoint();
+        globalThis.Endpoint ??= new MockEndpoint();
     }
     else if(__CONTAINER__) {
         const API_BASE = '/api';
         class Endpoint implements IEndpoint {
-            public async analyze({grid, query}: AnalyzeOptions, init: any = {}): Promise<PollResponse> {
+            public async analyze({grid, query, marker_name}: AnalyzeOptions, init: any = {}): Promise<PollResponse> {
+                // 0. Preprocess query with marker_name if provided
+                if(marker_name) {
+                    query = `NOTE: Refer to the coordinates "${grid}" as "${marker_name}" in your response.\n${query}`;
+                }
+
                 try {
                     // 1. Submit the request
                     const submitRes = await fetch(`${API_BASE}/analyze`, {
@@ -117,6 +134,23 @@ export default function Initialize() {
                 }
             }
 
+            public async analyzeRoute(options: AnalyzeRouteOptions, init?: any): Promise<AnalyzeRouteResponse> {
+                const route = AppState.Navigation.getState().routes.find(r => r.routeId === options.route_id);
+                if(!route) throw new Error(`Route with id ${options.route_id} not found`);
+                const markers = AppState.MapData.getMarkersByRouteId(options.route_id);
+                if(!markers || markers.length === 0) throw new Error(`No markers found for ids ${options.marker_ids.join(', ')}`);
+                let count = 0;
+                let summary = `# Analysis of Route: ${route.routeName}`
+                options.on_update?.(count, options.marker_ids.length);
+                for(const marker of markers) {
+                    const result = await this.analyze({grid: marker.mgrs, query: "Provide weather and piracy data for this location, if available. If no data is available, return an empty string. The top level header should start with '##'. ", marker_name: marker.name}, init);
+                    console.log(`Analysis for marker ${marker.name} (${marker.id}):`, result);
+                    summary += "\n---\n" + result.summary;
+                    options.on_update?.(++count, options.marker_ids.length);
+                }
+                return { summary, route_id: options.route_id };
+            }
+
             public async getGridSections(grid: string): Promise<SidebarResponse> {
                 try {
                     const res = await fetch(`${API_BASE}/grid/${grid}/sections`)
@@ -131,6 +165,6 @@ export default function Initialize() {
             }
         }
 
-        global.Endpoint ??= new Endpoint();
+        globalThis.Endpoint ??= new Endpoint();
     }
 }

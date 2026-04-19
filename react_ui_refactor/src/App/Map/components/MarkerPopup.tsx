@@ -7,11 +7,11 @@ import WbCloudyOutlinedIcon from "@mui/icons-material/WbCloudyOutlined";
 import CloudOutlinedIcon from "@mui/icons-material/CloudOutlined";
 import ThunderstormOutlinedIcon from "@mui/icons-material/ThunderstormOutlined";
 import GrainOutlinedIcon from "@mui/icons-material/GrainOutlined";
-import type { MarkerData } from "../../App/types";
-import { ChatMessageSource } from "../../App/types";
-import { useDataStoreValue } from "../../App/DataStore";
-import type { SidebarResponse } from "../../API/API";
-import { EditableTypography } from "../../MiscElements";
+import type { MarkerData } from "../../types";
+import { ChatMessageSource } from "../../types";
+import { useDataStoreValue } from "../../DataStore";
+import type { SidebarResponse } from "../../../API/API";
+import { EditableTypography } from "../../../MiscElements";
 import { styled } from "@mui/material/styles";
 
 type GridWeatherData = NonNullable<NonNullable<SidebarResponse["weather"]>["data"]>;
@@ -275,11 +275,11 @@ export default function MarkerPopup(props: MarkerPopupProps) {
     const [coordinateWeather, setCoordinateWeather] = useState<OpenMeteoResponse | null>(null);
     const [loadingCoordinateWeather, setLoadingCoordinateWeather] = useState(true);
     const [chatInput, setChatInput] = useState("");
-    const chatLoading = useDataStoreValue("Chat", (state) => state.isLoading);
     const chats = useDataStoreValue("Chat", (state) => state.chats);
     const chatMessagesRef = useRef<HTMLDivElement | null>(null);
 
-    const markerChat = useMemo(() => chats.find((chat) => chat.markerId === marker.id) ?? null, [chats, marker.id]);
+    const markerChat = useMemo(() => chats.find((chat) => chat.linkedId === marker.id) ?? null, [chats, marker.id]);
+    const chatLoading = !!markerChat?.loadingText;
 
     useEffect(() => {
         if (tab !== 1 || markerChat) return;

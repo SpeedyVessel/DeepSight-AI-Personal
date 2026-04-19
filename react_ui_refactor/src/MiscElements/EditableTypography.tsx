@@ -21,12 +21,17 @@ export function EditableTypography(props: EditableTypographyProps) {
     const [contentEditable, setContentEditable] = useState(false);
     const nameRef = useRef<HTMLSpanElement>(null);
     const beforeBlurValue = useRef(""); // Store the value before editing in case we need to revert (like if the user leaves it blank)
-    
-    // Makes the Typography contentEditable and focuses it, also selects the text for easy editing. Called on double-click.
+
+    // Makes the Typography contentEditable and focuses it on dblclick, also selects the text for easy editing. Called on double-click.
     const onNameDoubleClick = useCallback((e: React.MouseEvent<HTMLSpanElement>) => {
         setContentEditable(true);
         beforeBlurValue.current = e.currentTarget.textContent ?? "";
         selectElementContents(e.currentTarget);
+        e.stopPropagation();
+    }, []);
+
+    // Clicking the Typography shouldn't do anything.
+    const onNameClick = useCallback((e: React.MouseEvent<HTMLSpanElement>) => {
         e.stopPropagation();
     }, []);
 
@@ -60,8 +65,18 @@ export function EditableTypography(props: EditableTypographyProps) {
     const sx = props.sx ? {...props.sx, cursor: 'pointer'} : { cursor: 'pointer'};
     const newProps: TypographyProps = {...props};
     delete (newProps as any).onTextChange; // Suppress react warning
-    
+
     return (
-        <Typography className="hover-auto" title="Double-click to edit" {...newProps} sx={sx} ref={nameRef} contentEditable={contentEditable} onDoubleClick={onNameDoubleClick} onBlur={onNameBlur} onKeyDown={onEnterPressed} suppressContentEditableWarning={true}/>
+        <Typography className="hover-auto" 
+                    title="Double-click to edit" 
+                    {...newProps} 
+                    sx={sx} 
+                    ref={nameRef} 
+                    contentEditable={contentEditable} 
+                    onDoubleClick={onNameDoubleClick} 
+                    onBlur={onNameBlur} 
+                    onKeyDown={onEnterPressed} 
+                    suppressContentEditableWarning={true}
+                    onClickCapture={onNameClick}/>
     )
 }

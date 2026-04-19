@@ -7,8 +7,8 @@
 
 import React, { useCallback } from "react";
 import OpenLayersTest from "./OpenLayersTest";
-import type { OLInfo, GoToRequest, MapEvent } from "./types";
-import { useMapData } from "./MapDataContext";
+import type { OLInfo, MapEvent } from "./types";
+import { useMapData } from "./MapDataStore";
 
 // Props are mostly pass-through toggles/handlers for the underlying OpenLayers component.
 export interface MapViewProps {

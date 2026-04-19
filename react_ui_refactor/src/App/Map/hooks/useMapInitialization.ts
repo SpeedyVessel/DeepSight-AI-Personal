@@ -26,7 +26,7 @@ import type {
     ZoneFeature,
 } from "../types";
 import { isMarkerFeature, isZoneFeature } from "../types";
-import type { MarkerData, ZoneData } from "../../App/types";
+import type { MarkerData, ZoneData } from "../../types";
 import {
     DEFAULT_CENTER,
     DEFAULT_ZOOM,

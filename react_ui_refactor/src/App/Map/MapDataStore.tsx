@@ -1,7 +1,8 @@
-﻿import { DataStoreBase, StateInterfaceBase } from "../App/DataStore";
-import type { LineData, MarkerData, ZoneData } from "../App/types";
+import { DataStoreBase, StateInterfaceBase, useDataStoreValue } from "../DataStore";
+import type { LineData, MarkerData, ZoneData } from "../types";
 import * as mgrs from "mgrs";
-import { GoToRequest } from "./types";
+import { GoToFeatureGroupRequest, GoToRequest } from "./types";
+import App from "../App";
 
 export interface MapDataState extends StateInterfaceBase {
     markers: ReadonlyMap<string, MarkerData>;
@@ -9,6 +10,11 @@ export interface MapDataState extends StateInterfaceBase {
     lines: ReadonlyMap<string, LineData>;
     selectedMarkerId?: string;
     goToRequest?: GoToRequest;
+    goToFeatureGroupRequest?: GoToFeatureGroupRequest;
+}
+
+export function useMapData<DataType>(selector: (state: MapDataState) => DataType): DataType {
+    return useDataStoreValue("MapData", selector);
 }
 
 export interface MapMarkerAddedEvent {
@@ -41,9 +47,46 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES });
     }
 
+    // AI-generated helper: Compares given routeId to currently visible routeId to determine if it references a hidden route.
+    private isHiddenForVisibleRoute = (routeId: "default" | string): boolean => {
+        const visibleRouteId = AppState.Navigation.getVisibleRouteId();
+        return visibleRouteId ? visibleRouteId !== routeId : false;
+    };
+
+    //AI fix-derive a route id for each line
+    private getLineRouteId = (lineData: LineData, markers: ReadonlyMap<string, MarkerData>): "default" | string | null => {
+        if (lineData.markerIds.length < 2) {
+            return null;
+        }
+
+        const firstMarkerId = lineData.markerIds[0];
+        const marker = markers.get(firstMarkerId);
+        if (!marker) {
+            return null;
+        }
+
+        return marker.ownerRouteId;
+    };
+
+    //AI fix-skip rewriting identical line paths (for comparing markers in LineData)
+    private areMarkerIdsEqual = (left: readonly string[], right: readonly string[]): boolean => {
+        if (left.length !== right.length) {
+            return false;
+        }
+
+        for (let i = 0; i < left.length; i += 1) {
+            if (left[i] !== right[i]) {
+                return false;
+            }
+        }
+
+        return true;
+    };
+
     // Internal helper to add marker data.
     private addMarkerData = (markerData: MarkerData): boolean => {
         const state = this.getState();
+        markerData.hidden = this.isHiddenForVisibleRoute(markerData.ownerRouteId); // AI-generated: use helper to determine visibility
         const nextMarkers = new Map(state.markers);
         nextMarkers.set(markerData.id, markerData);
         this.setState({ ...state, markers: nextMarkers });
@@ -65,7 +108,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return this.addMarkerData(markerData);
     };
 
-    // Removes the marker with the given ID. Also removes any lines connected to that marker. Emits a 'markerRemoved' event on success. 
+    // Removes the marker with the given ID. Also removes any lines connected to that marker. Emits a 'markerRemoved' event on success.
     // Returns false if no marker with the given ID exists.
     removeMarker = (id: string): boolean => {
         const state = this.getState();
@@ -79,9 +122,18 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
         const nextLines = new Map(state.lines);
         for (const [lineId, line] of state.lines.entries()) {
-            if (line.markerIds.includes(id)) {
-                nextLines.delete(lineId);
+            if (!line.markerIds.includes(id)) {
+                continue;
             }
+
+            //AI fix-keep route lines after marker removal
+            const nextMarkerIds = line.markerIds.filter(markerId => markerId !== id);
+            if (nextMarkerIds.length < 2) {
+                nextLines.delete(lineId);
+                continue;
+            }
+
+            nextLines.set(lineId, { ...line, markerIds: nextMarkerIds });
         }
 
         // AI-detected bugfix: update selectedMarkerId if the selected marker is removed
@@ -90,17 +142,56 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return true;
     };
 
+    // Gets all markers associated with a given route ID. Returns an empty array if no such markers exist.
+    getMarkersByRouteId = (routeId: string): readonly MarkerData[] => {
+        return Array.from(this.getState().markers.values()).filter(marker => marker.ownerRouteId === routeId);
+    }
+
+    // Removes all markers and lines associated with a given route ID. Returns true on success. Emits a 'markerRemoved' event for each removed marker.
+    removeMarkersByRouteId = (routeId: string): boolean => {
+        const state = this.getState();
+        const markerIdsToRemove = new Set(Array.from(state.markers.entries())
+            .filter(([, marker]) => marker.ownerRouteId === routeId)
+            .map(([id]) => id));
+        if (markerIdsToRemove.size === 0) return true;
+
+        let removedMarkerWasSelected = false;
+        const removedMarkers: MarkerData[] = [];
+        const nextMarkers = new Map(state.markers);
+        for (const markerId of markerIdsToRemove) {
+            const marker = nextMarkers.get(markerId);
+            if (marker) removedMarkers.push(marker);
+            nextMarkers.delete(markerId);
+            if (state.selectedMarkerId === markerId) {
+                removedMarkerWasSelected = true;
+            }
+        }
+
+        const nextLines = new Map(state.lines);
+        for (const [lineId, line] of state.lines.entries()) {
+            if (line.markerIds.some(markerId => markerIdsToRemove.has(markerId))) {
+                nextLines.delete(lineId);
+            }
+        }
+
+        this.setState({ ...state, markers: nextMarkers, lines: nextLines, selectedMarkerId: removedMarkerWasSelected ? undefined : state.selectedMarkerId });
+        for (const marker of removedMarkers) {
+            this.emitEvent({ type: "markerRemoved", marker });
+        }
+        return true;
+    }
+
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'markers'.)
     // Get the marker with the given ID, or undefined if no such marker exists.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getMarker = (id: string): Readonly<MarkerData> | undefined => {
         return this.getState().markers.get(id);
     };
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'markers'.)
-    // Get the list of all markers. 
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Get the list of all markers.
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getAllMarkers = (): readonly Readonly<MarkerData>[] => {
         return Array.from(this.getState().markers.values());
@@ -127,7 +218,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'markers'.)
     // Gets all markers.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getMarkers = (): ReadonlyMap<string, MarkerData> => {
         return this.getState().markers;
@@ -135,7 +226,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'zones'.)
     // Gets all zones.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getZones = (): ReadonlyMap<string, ZoneData> => {
         return this.getState().zones;
@@ -143,7 +234,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'zones'.)
     // Gets the zone with the given ID, or undefined if no such zone exists.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getZone = (id: string): Readonly<ZoneData> | undefined => {
         return this.getState().zones.get(id);
@@ -151,7 +242,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'zones'.)
     // Gets all zones as a copy.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     // todo remove or replace with getZones, since it returns a ReadonlyMap which should be sufficient for immutability
     getAllZones = (): readonly Readonly<ZoneData>[] => {
@@ -165,27 +256,37 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // Sets the name of the marker with the given ID. Returns false if no such marker exists or if the name is invalid (e.g. blank).
     setMarkerName = (markerId: string, name: string): boolean => {
-        if(!name) return false;
-        this.updateState(state => ({...state, markers: new Map(state.markers).set(markerId, {...state.markers.get(markerId)!, name: name})}));
+        if (!name) return false;
+        this.updateState(state => ({ ...state, markers: new Map(state.markers).set(markerId, { ...state.markers.get(markerId)!, name: name }) }));
         return true;
     }
 
     // Adds a line with the given data. Returns false if any of the marker IDs in the line data do not exist or if there are fewer than 2 marker IDs.
     addLineData = (lineData: LineData): boolean => {
         const state = this.getState();
-
-        if (lineData.markerIds.length < 2) {
+        const existingLine = state.lines.get(lineData.id);
+        const routeId = this.getLineRouteId(lineData, state.markers);
+        if (!routeId) {
             return false;
         }
 
-        for (const markerId of lineData.markerIds) {
-            if (!state.markers.has(markerId)) {
-                return false;
-            }
+        const nextLineData: LineData = {
+            ...lineData,
+            //AI fix-preserve isolateRoute visibility when refreshing line paths and use isHiddenForVisibleRoute helper
+            hidden: lineData.hidden ?? existingLine?.hidden ?? this.isHiddenForVisibleRoute(routeId),
+        };
+
+        // AI-generated fix: if the line already exists and the markers are the same, don't redraw the line.
+        if (
+            existingLine &&
+            existingLine.hidden === nextLineData.hidden &&
+            this.areMarkerIdsEqual(existingLine.markerIds, nextLineData.markerIds)
+        ) {
+            return true;
         }
 
         const nextLines = new Map(state.lines);
-        nextLines.set(lineData.id, lineData);
+        nextLines.set(nextLineData.id, nextLineData);
         this.setState({ ...state, lines: nextLines });
         return true;
     };
@@ -216,14 +317,64 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return true;
     };
 
+    // Helper that hides all markers and lines that do not associate with the given route ID.
+    // If routeId is "default", it shows all markers that aren't associated with a route.
+    // If routeId is undefined, it shows all markers and lines.
+    isolateRoute = (routeId?: "default" | string): boolean => {
+        const state = this.getState();
+        const markers = new Map(state.markers);
+        const lines = new Map(state.lines);
+
+        if(!routeId) {
+            // Show all markers.
+            for(const [, marker] of markers) {
+                if(marker.hidden) {
+                    markers.set(marker.id, { ...marker, hidden: false });
+                }
+            }
+        }
+        else {
+            // Show all markers associated with the route ID, and hide all others.
+            for(const [, marker] of markers) {
+                if(marker.ownerRouteId === routeId) {
+                    if(marker.hidden) {
+                        markers.set(marker.id, { ...marker, hidden: false });
+                    }
+                }
+                else {
+                    if(!marker.hidden) {
+                        markers.set(marker.id, { ...marker, hidden: true });
+                    }
+                }
+            }
+        }
+
+        //AI fix-update every line for the selected route
+        for (const [, line] of lines) {
+            const lineRouteId = this.getLineRouteId(line, markers);
+            const nextHidden = routeId ? lineRouteId !== routeId : false;
+            if (line.hidden !== nextHidden) {
+                lines.set(line.id, { ...line, hidden: nextHidden });
+            }
+        }
+
+        this.updateState(state => ({ ...state, markers, lines }));
+        return true;
+    }
+
     // Sets the 'go to' request, which causes the map to pan and zoom to the requested location.
     goTo = (request: GoToRequest) => {
         this.updateState(state => ({ ...state, goToRequest: request }));
     }
 
+    goToFeatureGroup = (featureIds: readonly string[]) => {
+        if(featureIds.length === 0) return;
+        this.updateState(state => ({ ...state, goToFeatureGroupRequest: { featureIds } }));
+    }
+
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'lines'.)
     // Gets all lines.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getLines = (): ReadonlyMap<string, LineData> => {
         return this.getState().lines;
@@ -231,7 +382,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'lines'.)
     // Gets the line with the given ID, or undefined if no such line exists.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     getLine = (id: string): Readonly<LineData> | undefined => {
         return this.getState().lines.get(id);
@@ -239,7 +390,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variable 'lines'.)
     // Gets all lines as a copy.
-    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components 
+    // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
     // todo remove or replace with getLines, since it returns a ReadonlyMap which should be sufficient for immutability
     getAllLines = (): readonly Readonly<LineData>[] => {

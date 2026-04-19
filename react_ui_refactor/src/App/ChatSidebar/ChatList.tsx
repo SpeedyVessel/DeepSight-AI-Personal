@@ -1,6 +1,6 @@
-import { CircularProgress, Icon, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Paper } from "@mui/material";
+import { CircularProgress, Icon, IconButton, List, ListItem, ListItemIcon, ListItemText, Paper } from "@mui/material";
 import { Chat } from "../types";
-import { Delete, FiberManualRecord, KeyboardDoubleArrowRight } from "@mui/icons-material";
+import { Delete, FiberManualRecord } from "@mui/icons-material";
 import { useDataStoreValue } from "../DataStore";
 import { useCallback } from "react";
 import { EditableTypography } from "../../MiscElements";

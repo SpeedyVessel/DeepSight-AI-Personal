@@ -24,3 +24,9 @@ body {
 .markdown-container > * {
   margin: 0;
 }
+
+.markdown-container hr {
+  border: 0;
+  border-top: 2px solid;
+  margin: 0.9rem 0;
+}
