@@ -1,11 +1,11 @@
-import Feature from "ol/Feature.js";
-import Point from "ol/geom/Point.js";
-import Style from "ol/style/Style.js";
-import Icon from "ol/style/Icon.js";
-import Stroke from "ol/style/Stroke.js";
-import Fill from "ol/style/Fill.js";
-import Text from "ol/style/Text.js";
-import { fromLonLat } from "ol/proj.js";
+import Feature from "ol/Feature";
+import Point from "ol/geom/Point";
+import Style from "ol/style/Style";
+import Icon from "ol/style/Icon";
+import Stroke from "ol/style/Stroke";
+import Fill from "ol/style/Fill";
+import Text from "ol/style/Text";
+import { fromLonLat } from "ol/proj";
 
 import type { HeatFeature, ZoneFeature, LonLat } from "../types";
 

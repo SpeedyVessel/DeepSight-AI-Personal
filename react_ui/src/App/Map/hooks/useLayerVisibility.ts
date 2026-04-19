@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import type { RefObject } from "react";
 
-import type VectorLayer from "ol/layer/Vector.js";
-import type HeatmapLayer from "ol/layer/Heatmap.js";
+import type VectorLayer from "ol/layer/Vector";
+import type HeatmapLayer from "ol/layer/Heatmap";
 
 interface LayerVisibilityParams {
     showZones: boolean;
