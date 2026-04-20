@@ -1,3 +1,4 @@
+import { flattenRoute } from "../../Helpers/Serialization";
 import { DataStoreBase, StateInterfaceBase } from "../DataStore";
 import { AppEventBase, AppSidebar, AppSidebarVisibilityChangedEvent, MarkerData } from "../types";
 
@@ -80,6 +81,19 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         if(!this.getState().sidebarOpen) return;
         this.updateState(state => ({...state, sidebarOpen: false}));
         this.emitEvent({type: 'appSidebarVisibilityChanged', sidebar: AppSidebar.Navigation, visible: false});
+    }
+
+    exportData = () => {
+        const routes = {routes: this.getState().routes.map(r => flattenRoute(r.routeId))};
+        const blob = new Blob([JSON.stringify(routes, undefined, 4)], {type: 'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `navigation_data_${new Date().toISOString()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
     }
 
     isSidebarOpen = (): boolean => { return this.getState().sidebarOpen; }
