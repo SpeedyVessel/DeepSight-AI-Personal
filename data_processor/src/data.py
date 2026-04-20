@@ -174,6 +174,16 @@ def handle_piracy_parsed(message_data):
         logger.warning("handle_piracy_parsed: empty parsed_data, skipping.")
         return
 
+    # AI-Generated: Check for parsing errors indicated by the LLM and log a warning if found, skipping database insert for this record. 
+    # This allows us to avoid storing potentially unreliable data while still tracking that an attempt was made to parse this incident.
+    if parsed_data.get('parse_error'):
+        logger.warning(
+            "handle_piracy_parsed: parse_error for grid %s, skipping insert. Reason: %s",
+            grid,
+            parsed_data.get('parse_error_reason', 'unknown parse failure')
+        )
+        return
+
     source_id = db_access.get_source_id(url)
     if source_id is None:
         source_id = db_access.insert_data_source(url)

@@ -11,6 +11,37 @@ import random
 load_dotenv(find_dotenv())
 load_dotenv('data_processor/.env')
 
+def _coerce_timestamptz(value, field_name, allow_none=False):
+    """AI-Generated: Validate application timestamps before they reach Postgres."""
+    if value in (None, ""):
+        if allow_none:
+            return None
+        raise ValueError(f"{field_name} is required")
+
+    if isinstance(value, datetime):
+        dt = value
+    elif isinstance(value, str):
+        candidate = value.strip()
+        if not candidate:
+            if allow_none:
+                return None
+            raise ValueError(f"{field_name} is required")
+
+        if candidate.endswith("Z"):
+            candidate = f"{candidate[:-1]}+00:00"
+
+        try:
+            dt = datetime.fromisoformat(candidate)
+        except ValueError as exc:
+            raise ValueError(f"Invalid {field_name}: {value!r}") from exc
+    else:
+        raise ValueError(f"Invalid {field_name} type: {type(value).__name__}")
+
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+
+    return dt.astimezone(timezone.utc)
+
 class DB_Access:
     def __init__(self):
         self.logger = logging.getLogger("Data_Processor")
@@ -321,8 +352,8 @@ class DB_Access:
             cur = conn.cursor()
             try:
                 location = parsed_data.get('location', {})
-                incident_date = parsed_data.get('incident_date')
-                report_date = parsed_data.get('report_date')
+                incident_date = _coerce_timestamptz(parsed_data.get('incident_date'), 'incident_date')
+                report_date = _coerce_timestamptz(parsed_data.get('report_date'), 'report_date', allow_none=True)
                 latitude = location.get('latitude')
                 longitude = location.get('longitude')
                 attack_type = parsed_data.get('attack_type')
