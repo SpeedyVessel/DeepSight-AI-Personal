@@ -3,7 +3,7 @@ import { IconButton, Snackbar, SnackbarCloseReason } from "@mui/material";
 import { useState } from "react";
 import Markdown from "react-markdown";
 
-const OnboardingMessage = `## Welcome to Deepsight AI!
+const OnboardingMessage = `## Welcome to DeepSight AI!
 * Click on the map to add a marker.
 * Left click a marker to open information about the marker's location.
 * Right click a marker to remove it.
