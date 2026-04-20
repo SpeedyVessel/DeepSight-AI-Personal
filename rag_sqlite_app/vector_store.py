@@ -34,7 +34,7 @@ EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
 EMBEDDER = OllamaEmbeddings(model=EMBED_MODEL, base_url=OLLAMA_HOST)
 COLLECTION_NAME = os.getenv(
     "MILVUS_COLLECTION_NAME",
-    f"weather_mgrs_data_{EMBED_MODEL.replace('-', '_').replace(':', '_')}"
+    f"weather_mgrs_data_{EMBED_MODEL.replace('-', '_')}"
 )
 
 VECTOR_STORE = None
