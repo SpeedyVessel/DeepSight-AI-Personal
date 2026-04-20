@@ -16,8 +16,6 @@ const OnboardingMessage = `## Welcome to Deepsight AI!
 * Open the right sidebar to view all chats for markers and routes.
 `
 
-
-
 export function OnboardingSnackbar() {
     const [open, setOpen] = useState(true);
 
