@@ -1,4 +1,4 @@
-import { flattenRoute } from "../../Helpers/Serialization";
+import { flattenMarker, flattenRoute } from "../../Helpers/Serialization";
 import { DataStoreBase, StateInterfaceBase } from "../DataStore";
 import { AppEventBase, AppSidebar, AppSidebarVisibilityChangedEvent, MarkerData } from "../types";
 
@@ -84,7 +84,11 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
     }
 
     exportData = () => {
-        const routes = {routes: this.getState().routes.map(r => flattenRoute(r.routeId))};
+        const free_markers = AppState.MapData.getAllMarkers().filter(v => v.ownerRouteId === 'default');
+        const routes = {
+            routes: this.getState().routes.map(r => flattenRoute(r.routeId)),
+            freeMarkers: free_markers.map(m => flattenMarker(m.id))
+        };
         const blob = new Blob([JSON.stringify(routes, undefined, 4)], {type: 'application/json'});
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
