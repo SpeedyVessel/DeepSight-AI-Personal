@@ -42,7 +42,9 @@
 ### Prerequisites:
 - Docker Desktop installed and running
 - Navigate to project root: `cd path/to/deepsight_ai`
-  
+- Shortcut to build and run in detached mode: docker compose --profile full up --build -d
+- Shortcut to close, but not lose data: docker compose --profile full down
+
     ### 1. Build docker dev image
     - run `docker-compose --profile webscraper build`
         - this builds the image for the container with developer options that can be configured in docker-compose.override.yml file

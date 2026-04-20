@@ -16,7 +16,7 @@ class Config:
     MAX_RETRIES = int(os.getenv('MAX_RETRIES', 3))
     TIMEOUT = int(os.getenv('TIMEOUT_SECONDS', 10))
 
-    SCRAPE_INTERVAL_SECONDS = int(os.getenv('SCRAPE_INTERVAL_SECONDS', 600))
+    SCRAPE_INTERVAL_SECONDS = int(os.getenv('SCRAPE_INTERVAL_SECONDS', 86400))
     OUTPUT_FORMAT = os.getenv('OUTPUT_FORMAT', 'both')
     BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     DATA_DIR = os.getenv('DATA_DIR', os.path.join(BASE_DIR, 'dev_output', 'webscraper_data'))

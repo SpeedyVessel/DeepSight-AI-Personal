@@ -3,6 +3,8 @@ import time
 import logging
 from typing import Any
 import uuid
+import mgrs
+import hashlib
 
 ### Prompt ###
 
@@ -42,6 +44,12 @@ LOCATION INSTRUCTIONS:
   * You MUST estimate the central coordinates for that region using your geographic knowledge
   * Set precision_rating="region"
 - Reserve latitude=0.0, longitude=0.0, precision_rating="unknown" ONLY when absolutely no location is mentioned
+
+DATE INSTRUCTIONS:
+- When a day of the month is not specified and vague terms like Early, Mid, or Late are used:
+    - use 1 for Early
+    - use 15 for Mid
+    - use 28 for Late
 
 CRITICAL: If any geographic name appears (ocean, sea, gulf, country, island, port, strait), provide coordinate
 estimates using your knowledge of world geography. Do not default to unknown.
@@ -88,18 +96,45 @@ Return ONLY valid JSON with exactly these two fields:
 
 ### Helpers ###
 
-def _needs_geo_estimation(parsed_data: dict) -> bool:
+def _strip_markdown_fences(text: str) -> str:
+    """Strip markdown code fences that Mistral sometimes wraps JSON responses in."""
+    text = text.strip()
+    if text.startswith("```"):
+        # Remove opening fence (```json or ``` etc.)
+        text = text[text.index("\n") + 1:] if "\n" in text else text
+        # Remove closing fence
+        if text.endswith("```"):
+            text = text[:-3].strip()
+    return text
+
+def _needs_geo_estimation(location: dict) -> bool:
     """
     Returns True if the parse result has geographic text but no coordinates.
     This is the routing condition between piracy.geo_estimate and piracy.parsed.
     """
-    location = parsed_data.get('location', {})
     if location.get('precision_rating') != 'unknown':
         return False
     if location.get('latitude') != 0.0 or location.get('longitude') != 0.0:
         return False
     desc = location.get('location_description', '')
     return bool(desc and desc != 'Location not specified' and len(desc) > 5)
+
+def _latlng_to_mgrs(parsed_data: dict, precision: int = 4) -> str:
+    """
+    TODO: Lifted from base_scraper. Likely needs moved to central location for
+    consistency should logic need to change. Currently no defined central between
+    the two however. Though minor changes were needed since working with a dict.
+    maybe just an Global for the precision is needed.
+
+    Converts lat/lon to MGRS.
+    """
+    location = parsed_data.get('location', {})
+    latitude = location.get('latitude') or 0.0
+    longitude = location.get('longitude') or 0.0
+    converter = mgrs.MGRS()
+    mgrs_string = converter.toMGRS(latitude, longitude, MGRSPrecision=precision)
+
+    return mgrs_string
 
 def _fix_date(parsed_date: str) -> str: 
     date_list = parsed_date.casefold().split("-")
@@ -121,18 +156,17 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
     """
 
     # Extract message data
-    grid = message.get('grid')
+    grid = message.get('grid', '')
     raw_text = message.get('raw_text', '')
-    request_id = message.get('request_id') # TODO: Decide if source_id is replacing this or something else.
+    # request_id = message.get('request_id') # TODO: Decide if source_id is replacing this or something else.
     url = message.get('url', 'unknown') # TODO: Might need changed to hash
-    source_name = message.get('source_name', 'unknown') # TODO: Do we need this?
     source_id = message.get('source_id')
     # There should always be a source ID
     if not source_id:
-        logging.warning(f"Parse: No source_id in message for grid: {grid}, up stream pipeline failure likely.")
+        logging.warning(f"Parse: No source_id in message for source: {source_id}, up stream pipeline failure likely.")
         # TODO: Do we want to skip here as well?
 
-    logging.info(f"\n--- Piracy Parse Request Received for grid: {grid} ---")
+    logging.info(f"\n--- Piracy Parse Request Received for source: {source_id} ---")
 
     if not raw_text:
         logging.warning("Parse: Empty raw_text received, skipping.")
@@ -146,7 +180,7 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
         logging.info("Parse: LLM response received.")
 
         try:
-            parsed_data = json.loads(llm_response.strip())
+            parsed_data = json.loads(_strip_markdown_fences(llm_response))
         except json.JSONDecodeError:
             logging.warning(f"Parse: LLM did not return valid JSON. Raw response: {llm_response}")
             parsed_data = {"raw_llm_response": llm_response.strip(), "parse_error": True}
@@ -175,21 +209,22 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
 
         # Attach source metadata for downstream jobs
         parsed_data['source_id'] = source_id
-        parsed_data['source_name'] = source_name
+        parsed_data['hash_id'] = hashlib.sha256(raw_text.encode()).hexdigest()
 
         response_payload = {
-            'grid': grid,
             'url': url,
             'parsed_data': parsed_data,
             'timestamp': time.time(),
         }
 
         # Routing decision
-        if not parsed_data.get('parse_error') and _needs_geo_estimation(parsed_data):
+        if not parsed_data.get('parse_error') and _needs_geo_estimation(parsed_data.get('location', {})):
             publisher.publish("piracy.geo_estimate", response_payload)
             logging.info(f"Parse: Routed to geo estimation for grid: {grid} "
                          f"(region: {parsed_data['location'].get('location_description')})")
         else:
+            response_payload['grid'] = _latlng_to_mgrs(parsed_data)
+            logging.info(f"Parsed Grid: {response_payload['grid']}")
             publisher.publish("piracy.parsed", response_payload)
             logging.info(f"--- Parse Complete for grid: {grid} ---")
 
@@ -225,7 +260,7 @@ def handle_geo_estimate_request(message: dict, llm: Any, publisher: Any) -> None
         logging.info("Geo Estimate: LLM response received.")
 
         try:
-            coords = json.loads(llm_response.strip())
+            coords = json.loads(_strip_markdown_fences(llm_response))
             lat = coords.get('latitude')
             lon = coords.get('longitude')
 
@@ -246,6 +281,8 @@ def handle_geo_estimate_request(message: dict, llm: Any, publisher: Any) -> None
         traceback.print_exc()
 
     # Always publish to piracy.parsed regardless of estimation success
+    message['grid'] = _latlng_to_mgrs(parsed_data['location'])
+    logging.info(f"Parsed Geo Est. Grid: {message['grid']}")
     message['parsed_data'] = parsed_data
     message['timestamp'] = time.time()
     publisher.publish("piracy.parsed", message)
@@ -291,7 +328,7 @@ def handle_threat_classify_request(message: dict, llm: Any, publisher: Any) -> N
         logging.info("Threat Classify: LLM response received.")
 
         try:
-            classification = json.loads(llm_response.strip())
+            classification = json.loads(_strip_markdown_fences(llm_response))
             threat_level = classification.get('threat_level', 'low')
             violence_level = classification.get('violence_level', 'none')
 

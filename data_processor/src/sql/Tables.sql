@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS piracy_incidents (
     incident_id VARCHAR(40) PRIMARY KEY,
     hash_id INT NOT NULL REFERENCES source_hashes(hash_id) ON DELETE CASCADE,
     source_id INT NOT NULL REFERENCES sources(source_id) ON DELETE CASCADE,
-    location_id INT NOT NULL REFERENCES locations(location_id) ON DELETE CASCADE, --TODO this int is supposed to be the MGRS, which is not an INT
+    location_id INT NOT NULL REFERENCES locations(location_id) ON DELETE CASCADE,
     incident_date TIMESTAMPTZ NOT NULL, -- date of incident
     report_date TIMESTAMPTZ, -- date incident was reported
     latitude DECIMAL(7, 4) CHECK (latitude BETWEEN -90 AND 90),

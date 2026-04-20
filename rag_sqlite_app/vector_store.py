@@ -138,7 +138,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
                 value_str = safe_str_cast(value, default_prefix="N/A")
                 details.append(f" - {key_name}: {value_str}")
 
-        mgrs_coord = safe_str_cast(record.get("grid"), "38NNG2002445900")
+        mgrs_coord = safe_str_cast(record.get("grid"), "UNKNOWN")
         label = "Security/Piracy details" if is_piracy else "Weather/Environmental metrics"
         record_type = "piracy" if is_piracy else "weather"
 
