@@ -134,8 +134,9 @@ export default function ChatView() {
                                 onChange={(event) => { setInputText(event.target.value)}} 
                                 disabled={routeChatIsBusy}
                                 value={inputText}
-                                onKeyUp={sendIfEnterPressed}/>,
-                            <IconButton onClick={send}>
+                                onKeyUp={sendIfEnterPressed}
+                                key={"input"}/>,
+                            <IconButton onClick={send} key={"sendbtn"}>
                                 <Send/>
                             </IconButton>]
                         )

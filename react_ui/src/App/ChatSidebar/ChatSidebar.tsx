@@ -3,8 +3,8 @@ import { EditableTypography, Sidebar, SidebarDirection } from "../../MiscElement
 import Typography from "@mui/material/Typography";
 import ChatList from "./ChatList";
 import ChatView from "./ChatView";
-import { Box, Icon, IconButton } from "@mui/material";
-import { ArrowBack, Close, Delete } from "@mui/icons-material";
+import { Box, Button, Icon, IconButton } from "@mui/material";
+import { ArrowBack, Close, Delete, Download } from "@mui/icons-material";
 import { useDataStoreValue } from "../DataStore";
 
 // AI bugfix- fix regression with 'Chat' title size after ChatTitle refactor.
@@ -12,6 +12,9 @@ function DefaultChatTitle() {
     return (
         <Box id="title-container" sx={{display: 'flex', flexDirection: 'row', flex: '0 0 auto', minHeight: 0, padding: 1, paddingBottom: 0, alignItems: 'center', cursor: 'default'}}>
             <Typography variant="h5" component="div" sx={{flexGrow: 1}}>Chat</Typography>
+            <Button variant="contained" onClick={AppState.Chat.exportData} sx={{flexGrow: 0, flexShrink: 0}} title="Export">
+                Export
+            </Button>
             <IconButton onClick={AppState.Chat.closeSidebar} sx={{flexGrow: 0, flexShrink: 0}} title="Close Sidebar">
                 <Close />
             </IconButton>

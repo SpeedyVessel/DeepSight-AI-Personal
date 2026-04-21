@@ -1,3 +1,4 @@
+import { flattenChat } from "../../Helpers/Serialization";
 import { DataStoreBase, StateInterfaceBase } from "../DataStore";
 import { AppSidebar, AppSidebarVisibilityChangedEvent, Chat, ChatMessage, ChatMessageSource, ChatRemovedEvent, MarkerData, NewChatEvent, NewChatMessageEvent } from "../types";
 
@@ -47,6 +48,19 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         if(!this.getState().sidebarOpen) return;
         this.updateState(state => ({...state, sidebarOpen: false}));
         this.emitEvent({type: 'appSidebarVisibilityChanged', sidebar: AppSidebar.Chat, visible: false});
+    }
+
+    exportData = () => {
+        const chats = {chats: this.getState().chats.map(c => flattenChat(c.id))};
+        const blob = new Blob([JSON.stringify(chats, undefined, 4)], {type: 'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `navigation_data_${new Date().toISOString()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
     }
 
     isSidebarOpen = (): boolean => { return this.getState().sidebarOpen; }

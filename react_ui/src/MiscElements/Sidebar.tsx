@@ -1,6 +1,7 @@
-import { Box, Divider, IconButton, Paper, SxProps, Theme, Typography, useTheme } from "@mui/material";
+import { Box, Button, Divider, IconButton, Paper, SxProps, Theme, Typography, useTheme } from "@mui/material";
 import CloseIcon from '@mui/icons-material/Close';
 import { ReactNode, useEffect, useRef, useState } from "react";
+import { Download } from "@mui/icons-material";
 
 export enum SidebarDirection {
     Left,
@@ -16,6 +17,7 @@ export interface SidebarProps {
     open?: boolean;
     onCloseRequested?: () => void;
     sx?: SxProps;
+    onExport?: () => void; // If given, an export button will appear next to the close button, and this callback is called when clicked. No effect if `title` is not a string. 
 }
 
 let sidebarCounter = 1; // used for assigning a numerical ID to each Sidebar, incremented on each new sidebar. Used for zIndex/depth calculation
@@ -110,7 +112,7 @@ function resolveStyles(theme: Theme, from: SidebarDirection, zIndex: number, has
     
 // Generic sidebar component that can be used for both the chat and navigation sidebars, as well as any future sidebars we may want to add. 
 // Handles the sliding in and out animation, as well as the zIndex stacking of multiple open sidebars.
-export default function Sidebar({ children, onCloseRequested, sx, title, open, from = SidebarDirection.Left }: SidebarProps) {
+export default function Sidebar({ children, onCloseRequested, sx, title, open, from = SidebarDirection.Left, onExport }: SidebarProps) {
     if(children === undefined || children === null) 
         throw new Error("Sidebar component requires children to render");
 
@@ -149,6 +151,9 @@ export default function Sidebar({ children, onCloseRequested, sx, title, open, f
                 <Paper sx={resolveStyles(theme, from, currentZIndex, true, sx, open)} elevation={1}>
                     <Box id="title-container" sx={{display: 'flex', flexDirection: 'row', flex: '0 0 auto', minHeight: 0, padding: 1, paddingBottom: 0, alignItems: 'center', cursor: 'default'}}>
                         <Typography variant="h5" component="div" sx={{flexGrow: 1}}>{title}</Typography>
+                        <Button variant="contained" onClick={() => onExport?.()} sx={{flexGrow: 0, flexShrink: 0, display: onExport ? undefined : 'none'}} title="Export">
+                            Export
+                        </Button>
                         <IconButton onClick={() => onCloseRequested?.()} sx={{flexGrow: 0, flexShrink: 0}} title="Close Sidebar">
                             <CloseIcon />
                         </IconButton>

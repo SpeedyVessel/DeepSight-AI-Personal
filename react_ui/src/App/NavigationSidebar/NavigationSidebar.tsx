@@ -10,7 +10,7 @@ export default function NavigationSidebar() {
     const navSidebarOpen = useDataStoreValue('Navigation', s => s.sidebarOpen);
 
     return (
-        <Sidebar open={navSidebarOpen} onCloseRequested={() => AppState.Navigation.closeSidebar()} title="Navigation" from={SidebarDirection.Left}>
+        <Sidebar open={navSidebarOpen} onCloseRequested={() => AppState.Navigation.closeSidebar()} onExport={() => AppState.Navigation.exportData()} title="Navigation" from={SidebarDirection.Left}>
             <Box sx={{width: 'min(100vw, 30em)'}}>
                 <Paper elevation={3} sx={{width: '100%', height: '100%', padding: 0}}>
                     {/*Can add more accordions for settings/user accounts, grid/weather/risk overlays, etc*/}
