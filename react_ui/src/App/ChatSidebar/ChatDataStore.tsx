@@ -148,16 +148,17 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         return Endpoint.analyzeRoute({route_id: chat.linkedId, marker_ids: markerIds, on_update: (count, total) => {
             if(this.getChat(chat.id)) AppState.Chat.setLoading(chat.id, `Analyzing route... (${count}/${total})`);
         }}).then(response => {
-            if(!this.getChat(chat.id)) return;
-            this.clearMessages(chat.id);
-            AppState.Chat.newChatMessage(chat.id, response.summary, ChatMessageSource.System);
+            if(!this.getChat(chat.id)) return; // discard the response if the chat is gone
+            this.clearMessages(chat.id); // clear the messages of the chat, since route chats can only have one result at a time
+            AppState.Chat.newChatMessage(chat.id, response.summary, ChatMessageSource.System); // add the result as a message
         }, rejection => {
-            if(!this.getChat(chat.id)) return;
+            if(!this.getChat(chat.id)) return; // discard the rejection if the chat is gone
             console.warn(rejection);
             const stringifiedReject = rejection.toString?.() ?? JSON.stringify(rejection);
             AppState.Chat.newChatMessage(chat.id, stringifiedReject, ChatMessageSource.System, true);
         }).finally(() => {
-            if(!this.getChat(chat.id)) return;
+            /* Clear the loading state and mark unread if needed */
+            if(!this.getChat(chat.id)) return; // don't worry about post processing if the chat is gone
             AppState.Chat.setLoading(chat.id, undefined);
             const state = this.getState();
             const currentChatIndex = state.chats.findIndex(v => v.id === chat.id);
