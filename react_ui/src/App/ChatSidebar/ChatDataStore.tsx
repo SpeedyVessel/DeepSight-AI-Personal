@@ -50,6 +50,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         this.emitEvent({type: 'appSidebarVisibilityChanged', sidebar: AppSidebar.Chat, visible: false});
     }
 
+    // Exports the chats as a JSON.
     exportData = () => {
         const chats = {chats: this.getState().chats.map(c => flattenChat(c.id))};
         const blob = new Blob([JSON.stringify(chats, undefined, 4)], {type: 'application/json'});
@@ -82,13 +83,14 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
     }
 
     // Command to create a new chat associated with a given marker. Optionally can switch to the new chat in the sidebar immediately.
-    // todo use id instead of marker?
-    newChat = (marker: MarkerData, switchToChat: boolean = true) => { // Note: Consumers expect this to never fail
+    // Note: Consumers expect this to never fail
+    newChat = (marker: MarkerData, switchToChat: boolean = true, openSidebar = true) => {
         switchToChat = true; // fix: force switchToChat since all logic depends on getting the sidebar focused chat
-        const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], linkedId: marker.id, name: marker.name || marker.mgrs};        const newIndex = switchToChat ? 0 : this.getState().chatIndex;
+        const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], linkedId: marker.id, name: marker.name || marker.mgrs};
+        const newIndex = switchToChat ? 0 : this.getState().chatIndex;
         this.updateState(state => ({...state, chatIndex: newIndex, chats: [newChat, ...state.chats]}));
         this.emitEvent({type: 'newChat', chat: newChat});
-        if(switchToChat) this.openSidebar();
+        if(openSidebar) this.openSidebar();
     }
 
     // Command to set the name of a chat. Returns an error if no chat with the given ID exists or if the new name is invalid.

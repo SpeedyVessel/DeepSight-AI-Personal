@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { EventBus } from "../Helpers";
 
-//potential todo/bug avoidance thing- apply 'DeepReadonly' type modifier that makes all data of a type recursively readonly
 // todo design improvement: useDataStoreValue could return a tuple for setters, similar to useState
 
 export type DataStoreListener = () => void;
@@ -97,8 +96,10 @@ export class DataStoreBase<StateInterface extends StateInterfaceBase, EventTypeM
     private _listeners = new Set<DataStoreListener>();
 }
 
+// Helper type to derive the 'state' type from the IAppState keys.
 export type StateInterfaceType<StoreKey extends keyof IAppState> = ReturnType<IAppState[StoreKey]['getState']>;
 
+// Helper to use a data store value.
 export function useDataStoreValue<StoreKey extends keyof IAppState, DataType>(key: StoreKey, selectorFn: (state: StateInterfaceType<StoreKey>) => DataType) {
     if(!AppState[key]) throw new Error(`Can't call useDataStoreValue with store ${key} because it doesn't exist yet!`);
     return useSyncExternalStore(AppState[key].subscribe, () => selectorFn(AppState[key].getState() as StateInterfaceType<StoreKey>))

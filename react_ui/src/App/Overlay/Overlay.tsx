@@ -33,7 +33,8 @@ const RouteAutocompleteStyle: SxProps = {
     padding: 1
 };
 
-// Component for the overlay that holds the MGRS and question input fields, as well as the buttons to open the navigation and chat sidebars. 
+// Component for the overlay that holds the MGRS and question input fields, as well as the buttons to open the navigation and chat sidebars
+// and basic route selector. 
 // This is fixed to the top of the screen and stretches across the width of the screen, but doesn't take up much vertical space.
 export default function Overlay() {
     const routes = useDataStoreValue("Navigation", (state) => state.routes);
@@ -53,6 +54,7 @@ export default function Overlay() {
         return routeOptions.filter(option => option.label.toLowerCase().includes(normalizedInput));
     }, [currentOption.label]);
     
+    // Changes the active route when the user selects a different option in the route selector.
     const onOptionChange = useCallback((_e: any, value: RouteOption | null) => {
         return AppState.Navigation.setActiveRoute(value?.routeId ?? 'default');
     }, []);

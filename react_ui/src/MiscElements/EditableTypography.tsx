@@ -1,6 +1,7 @@
 import { Typography, TypographyProps } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+// Props for EditableTypography.
 export type EditableTypographyProps = TypographyProps & {
     onTextChange: (newValue: string) => void;
 }

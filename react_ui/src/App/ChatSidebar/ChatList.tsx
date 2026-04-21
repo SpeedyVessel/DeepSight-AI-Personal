@@ -5,12 +5,6 @@ import { useDataStoreValue } from "../DataStore";
 import { useCallback } from "react";
 import { EditableTypography } from "../../MiscElements";
 
-export interface ChatListProps {
-    chats: ReadonlyArray<Readonly<Chat>>;
-    onDeleteRequested: (id: string) => void;
-    onNavigateRequested: (id: string) => void;
-}
-
 // Component for rendering the list of chats in the chat sidebar. 
 // Each chat is rendered as a ListItem with the chat's name and last message date, and has buttons to navigate to the chat and to delete the chat.
 export default function ChatList() {

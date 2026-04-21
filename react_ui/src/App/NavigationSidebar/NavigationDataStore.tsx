@@ -83,8 +83,9 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         this.emitEvent({type: 'appSidebarVisibilityChanged', sidebar: AppSidebar.Navigation, visible: false});
     }
 
+    // Exports the routes and markers as a JSON.
     exportData = () => {
-        const free_markers = AppState.MapData.getAllMarkers().filter(v => v.ownerRouteId === 'default');
+        const free_markers = AppState.MapData.getAllMarkers().filter(v => v.ownerRouteId === 'default'); // Gathers all non-route markers.
         const routes = {
             routes: this.getState().routes.map(r => flattenRoute(r.routeId)),
             freeMarkers: free_markers.map(m => flattenMarker(m.id))

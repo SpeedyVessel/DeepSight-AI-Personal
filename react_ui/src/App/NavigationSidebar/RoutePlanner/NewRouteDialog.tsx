@@ -1,18 +1,22 @@
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from "@mui/material";
 import { KeyboardEvent, useCallback, useState } from "react";
 
+// Enum for which one of the buttons was clicked (or activated) by the user in a NewRouteDialogEvent.
 export enum NewRouteDialogEventSource {
     Ok,
     Cancel
 }
 
+// Return type of a NewRouteDialogEvent.
 export type NewRouteDialogErrorMessage = string;
 
+// Props for NewRouteDialog.
 export interface NewRouteDialogProps {
     // If source is 'Ok', routeName will be whatever the last input was, return a string to output an error message,
     // otherwise the dialog closes.
     // If source is 'Cancel', routeName is always undefined and will always close, regardless of whether you return
     // an error message.
+    // This is basically an input validation callback.
     onAction: (source: NewRouteDialogEventSource, routeName?: string) => NewRouteDialogErrorMessage | void;
 }
 

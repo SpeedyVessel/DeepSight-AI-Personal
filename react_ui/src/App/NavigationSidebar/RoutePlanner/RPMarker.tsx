@@ -4,9 +4,10 @@ import { MarkerData } from "../../types";
 import { useCallback } from "react";
 import { EditableTypography } from "../../../MiscElements";
 
+// Props for RPMarker.
 export interface RPMarkerProps {
-    readonly marker: MarkerData;
-    onRequestRemove: (marker: Readonly<MarkerData>) => void;
+    readonly marker: MarkerData; // The marker data for the marker this entry in the route planner.
+    onRequestRemove: (marker: Readonly<MarkerData>) => void; // Callback invoked when the user requests the removal of the marker.
 }
 
 const ContainerStyle: SxProps = {display: 'flex', gap: 1, alignItems: 'center', flexDirection: 'row', width: '100%', minWidth: 0}
@@ -17,8 +18,10 @@ const BtnStyle: SxProps = { flex: '0 1 auto' }
 // Component for rendering a marker's information within a route in the route planner. 
 // Shows the marker's name (or MGRS if no name is set) and has buttons to pan to the marker on the map and to remove the marker from the route.
 export default function RPMarker({marker, onRequestRemove}: RPMarkerProps) {
+    // Invoked when the user wants to pan to the marker.
     const onPan = useCallback(() => AppState.Navigation.panToMarker(marker), [marker]);
 
+    // Invoked when the user wants to rename the marker.
     const onNameChange = useCallback((newName: string) => {
         if(!AppState.MapData.setMarkerName(marker.id, newName)) {
             console.error("Failed to set marker name to " + newName);

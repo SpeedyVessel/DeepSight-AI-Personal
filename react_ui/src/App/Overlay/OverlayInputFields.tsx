@@ -104,6 +104,7 @@ export default function OverlayInputFields() {
         let markerData = mgrsInputMarkerId ? AppState.MapData.getMarker(mgrsInputMarkerId) : undefined;
         let createdMarkerData: MarkerData | undefined;
         const unregister = markerData ? undefined : AppState.MapData.onEvent('markerAdded', ({ marker }) => { createdMarkerData = marker; });
+        
         // AI-detected bugfix: always create marker if we don't have valid marker data, and harden checks against stale state
         const panSuccess = panToInputMGRS(undefined, !markerData);
         unregister?.();
@@ -112,24 +113,19 @@ export default function OverlayInputFields() {
             return;
         }
 
+        // Try to assign the marker data to the created marker data, if one was created
         if(!markerData) {
             markerData = createdMarkerData;
         }
 
-        if(!markerData && selectedMarker) {
-            markerData = AppState.MapData.getMarker(selectedMarker);
-        }
-
+        // If we still don't have the marker data, then it's an error (missing marker/state sync mismatch)
         if(!markerData) {
             console.error('Failed to resolve marker data for chat after panning to MGRS coordinate.', { mgrs: mgrsValue, selectedMarker, mgrsInputMarkerId });
             return;
         }
 
-        if(!AppState.MapData.getMarker(markerData.id)) {
-            console.error('Resolved marker data for chat no longer exists in store after panning to MGRS coordinate.', { mgrs: mgrsValue, markerId: markerData.id });
-            return;
-        }
-
+        // Create the new chat and switch to it. This also sets the new chat as the sidebar focused chat.
+        // newChat never fails.
         AppState.Chat.newChat(markerData, true);
         const chat = AppState.Chat.getSidebarFocusedChat();
         if(!chat) {

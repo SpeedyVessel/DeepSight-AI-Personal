@@ -6,6 +6,9 @@ import { styled } from '@mui/material/styles';
 import { useDataStoreValue } from "../DataStore";
 import Markdown from "react-markdown";
 
+// Default style for a user message.
+// Appears as a chat bubble that takes up
+// to 75% of the available width.
 const UserMessageStyle: SxProps = {
     maxWidth: '75%',
     position: 'relative',
@@ -16,6 +19,8 @@ const UserMessageStyle: SxProps = {
     hyphens: 'auto'
 }
 
+// Default style for a system message.
+// Takes up the full amount of available width.
 const SystemMessageStyle: SxProps = {
     width: '100%',
     position: 'relative',
@@ -48,13 +53,16 @@ const ShimmerText = styled(Typography)(({ theme }) => ({
 }));
 /** End AI-Generated shimmer text **/
 
+// Shows the given text as a 'loading' message in the chat.
 function ChatLoading({text = "Loading..."}: {text?: string}) {
     return (
         <ShimmerText>{text}</ShimmerText>
     )
 }
 
-const MarkdownAllowedElements = [
+// Allowed elements for the markdown renderer. Really only allows
+// 'presentation' elements.
+export const MarkdownAllowedElements = [
     "p",
     "br",
     "strong",

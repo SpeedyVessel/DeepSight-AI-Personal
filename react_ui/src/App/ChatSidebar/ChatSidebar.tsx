@@ -7,6 +7,7 @@ import { Box, Button, Icon, IconButton } from "@mui/material";
 import { ArrowBack, Close, Delete, Download } from "@mui/icons-material";
 import { useDataStoreValue } from "../DataStore";
 
+// Default chat title that's shown when a chat isn't selected (ChatList is in view).
 // AI bugfix- fix regression with 'Chat' title size after ChatTitle refactor.
 function DefaultChatTitle() {
     return (
@@ -22,7 +23,7 @@ function DefaultChatTitle() {
     );
 }
 
-// Helper for the sidebar title with all of the buttons when in a ChatView.
+// Helper for the sidebar title with all of the buttons when in a ChatView (individual chat).
 function ChatTitle() {
     const chats = useDataStoreValue('Chat', state => state.chats);
     const chatIndex = useDataStoreValue('Chat', state => state.chatIndex);
@@ -31,6 +32,7 @@ function ChatTitle() {
     const chat = chats[chatIndex];
     if(!chat) return <DefaultChatTitle />;
 
+    // Handles name change requests for the chat.
     const onNameChange = (newName: string) => {
         if(AppState.Chat.setChatName(chat.id, newName)) {
             console.error("Failed to set chat name to " + newName);

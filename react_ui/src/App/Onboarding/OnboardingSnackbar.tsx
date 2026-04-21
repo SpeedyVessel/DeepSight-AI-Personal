@@ -2,7 +2,9 @@ import { Close } from "@mui/icons-material";
 import { IconButton, Snackbar, SnackbarCloseReason } from "@mui/material";
 import { useState } from "react";
 import Markdown from "react-markdown";
+import { MarkdownAllowedElements } from "../ChatSidebar/ChatView";
 
+// Onboarding message shown to users when they first open the page.
 const OnboardingMessage = `## Welcome to DeepSight AI!
 * Left-click on the map to add a marker.
 * Left-click a marker to open information about the marker's location.
@@ -17,16 +19,18 @@ const OnboardingMessage = `## Welcome to DeepSight AI!
 * Double-click a chat, route, or marker name to rename it.
 `
 
+// Renders the above OnboardingMessage as a Snackbar in Markdown.
 export function OnboardingSnackbar() {
     const [open, setOpen] = useState(true);
 
+    // Handles when the user closes the snackbar.
     const handleClose = (_event?: React.SyntheticEvent | Event, reason?: SnackbarCloseReason) => {
         if(reason === 'clickaway' || reason === 'escapeKeyDown') return;
         setOpen(false);
     }
 
     return (
-        <Snackbar   message={<Markdown>{OnboardingMessage}</Markdown>} 
+        <Snackbar   message={<Markdown allowedElements={MarkdownAllowedElements}>{OnboardingMessage}</Markdown>} 
                     action={<IconButton onClick={handleClose} size="small" color="inherit" title="Close"><Close/></IconButton>} 
                     open={open} 
                     onClose={handleClose}
