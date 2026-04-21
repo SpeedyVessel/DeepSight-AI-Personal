@@ -41,7 +41,7 @@ export default function ChatList() {
                                     </IconButton>}
                                 className="hover-auto">
                         <ListItemIcon>
-                            {chat.unread ? <FiberManualRecord /> : chat.loadingText ? <CircularProgress /> : <Icon />}
+                            {chat.loadingText ? <CircularProgress /> : chat.unread ? <FiberManualRecord /> : <Icon/>}
                         </ListItemIcon>
                         <ListItemText primary={resolveName(chat)} secondary={new Intl.DateTimeFormat().format(chat.lastDate)}/>
                     </ListItem>

@@ -210,7 +210,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
             isError: renderAsError
         }
 
-        const newChat = {...chat, messages: [...chat.messages, newMessage], loadingText: source === ChatMessageSource.User ? loadingText : undefined};
+        const newChat = {...chat, messages: [...chat.messages, newMessage], loadingText: source === ChatMessageSource.User ? loadingText : undefined, lastDate: Date.now()};
         const newChats = [...this.getState().chats];
         newChats[idIndex] = newChat;
         this.updateState(state => ({...state, chats: [...newChats]}))

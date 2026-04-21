@@ -65,16 +65,17 @@ export interface ChatMessage {
     readonly isError?: boolean;
 }
 
+// Represents a single chat. Must be linked to either a marker or route.
 export interface Chat {
-    readonly id: string;
-    readonly linkedId: string; // either marker or route id
-    readonly startDate: number;
-    readonly isForRoute?: boolean;
-    name: string;
-    lastDate: number;
-    messages: ChatMessage[]; // potential optimization: use a treemap keyed by date
-    loadingText?: string; // If set, indicates that the chat is currently waiting for a response and the text to show while waiting. 
-    unread?: boolean;
+    readonly id: string; // ID of this chat
+    readonly linkedId: string; // either marker or route ID
+    readonly startDate: number; // creation date of this chat
+    readonly isForRoute?: boolean; // whether the linkedId refers to a route or marker ID
+    readonly name: string; // the name of the chat; defaults to the grid coordinate of the marker or route name of the route
+    readonly lastDate: number; // the last time this chat was updated
+    readonly messages: ChatMessage[]; // the list of messages that belongs to this chat
+    readonly loadingText?: string; // If set, indicates that the chat is currently waiting for a response and the text to show while waiting. 
+    readonly unread?: boolean; // If set and not loading, shows a dot next to the chat.
 }
 
 export interface NewChatMessageEvent extends AppEventBase<"newChatMessage"> {
