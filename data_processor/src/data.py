@@ -188,6 +188,17 @@ def handle_piracy_parsed(message_data):
         )
         return
 
+    # small skip for incidents that have wonky dates so I can end to end test while that's being worked out                      incident_date = parsed_data.get('incident_date')
+    incident_date = parsed_data.get('incident_date')
+    if not incident_date:
+        logger.warning("handle_piracy_parsed: skipping record with missing incident_date")
+        return
+    try:
+        datetime.fromisoformat(incident_date.replace('Z', '+00:00'))
+    except (ValueError, AttributeError):
+        logger.warning(f"handle_piracy_parsed: skipping record with wonky incident_date='{incident_date}'")
+        return
+
     source_id = db_access.get_source_id(url)
     if source_id is None:
         source_id = db_access.insert_data_source(url)
