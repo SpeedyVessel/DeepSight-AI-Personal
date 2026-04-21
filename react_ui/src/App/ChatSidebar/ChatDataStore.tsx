@@ -85,7 +85,6 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
     // Command to create a new chat associated with a given marker. Optionally can switch to the new chat in the sidebar immediately.
     // Note: Consumers expect this to never fail
     newChat = (marker: MarkerData, switchToChat: boolean = true, openSidebar = true) => {
-        switchToChat = true; // fix: force switchToChat since all logic depends on getting the sidebar focused chat
         const newChat: Chat = {id: crypto.randomUUID(), startDate: Date.now(), lastDate: Date.now(), messages: [], linkedId: marker.id, name: marker.name || marker.mgrs};
         const newIndex = switchToChat ? 0 : this.getState().chatIndex;
         this.updateState(state => ({...state, chatIndex: newIndex, chats: [newChat, ...state.chats]}));

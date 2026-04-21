@@ -126,7 +126,7 @@ export default function OverlayInputFields() {
 
         // Create the new chat and switch to it. This also sets the new chat as the sidebar focused chat.
         // newChat never fails.
-        AppState.Chat.newChat(markerData, true);
+        AppState.Chat.newChat(markerData, true, true);
         const chat = AppState.Chat.getSidebarFocusedChat();
         if(!chat) {
             return setQuestionInputError(QuestionInputError.FailedToFindCreatedChat);
