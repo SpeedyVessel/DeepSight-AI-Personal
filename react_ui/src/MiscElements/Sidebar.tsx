@@ -1,4 +1,4 @@
-import { Box, Divider, IconButton, Paper, SxProps, Theme, Typography, useTheme } from "@mui/material";
+import { Box, Button, Divider, IconButton, Paper, SxProps, Theme, Typography, useTheme } from "@mui/material";
 import CloseIcon from '@mui/icons-material/Close';
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Download } from "@mui/icons-material";
@@ -151,9 +151,9 @@ export default function Sidebar({ children, onCloseRequested, sx, title, open, f
                 <Paper sx={resolveStyles(theme, from, currentZIndex, true, sx, open)} elevation={1}>
                     <Box id="title-container" sx={{display: 'flex', flexDirection: 'row', flex: '0 0 auto', minHeight: 0, padding: 1, paddingBottom: 0, alignItems: 'center', cursor: 'default'}}>
                         <Typography variant="h5" component="div" sx={{flexGrow: 1}}>{title}</Typography>
-                        <IconButton onClick={() => onExport?.()} sx={{flexGrow: 0, flexShrink: 0, display: onExport ? undefined : 'none'}} title="Export">
-                            <Download/>
-                        </IconButton>
+                        <Button variant="contained" onClick={() => onExport?.()} sx={{flexGrow: 0, flexShrink: 0, display: onExport ? undefined : 'none'}} title="Export">
+                            Export
+                        </Button>
                         <IconButton onClick={() => onCloseRequested?.()} sx={{flexGrow: 0, flexShrink: 0}} title="Close Sidebar">
                             <CloseIcon />
                         </IconButton>

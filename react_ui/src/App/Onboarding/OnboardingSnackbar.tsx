@@ -14,7 +14,7 @@ const OnboardingMessage = `## Welcome to DeepSight AI!
     - You can use the dropdown below the button that opens the left sidebar to quickly switch between routes.
     - Click the 'evaluate' button to evaluate the route for weather and piracy information.
 * Open the right sidebar to view all chats for markers and routes.
-* Double-click a chat, route, or marker name to rename it
+* Double-click a chat, route, or marker name to rename it.
 `
 
 export function OnboardingSnackbar() {
