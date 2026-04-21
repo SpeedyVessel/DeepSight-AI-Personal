@@ -6,44 +6,44 @@ export enum AppSidebar {
 
 // Base type for events.
 export interface AppEventBase<TType extends string = string> {
-    type: TType; // The name of the event.
+    readonly type: TType; // The name of the event.
 }
 
 // Sidebar visibility change event
 export interface AppSidebarVisibilityChangedEvent extends AppEventBase<'appSidebarVisibilityChanged'> {
-    sidebar: AppSidebar; // The affected sidebar.
-    visible: boolean; // Whether it's currently visible.
+    readonly sidebar: AppSidebar; // The affected sidebar.
+    readonly visible: boolean; // Whether it's currently visible.
 }
 
 // Describes a single marker on the map.
 // When creating, you can use the mgrs utilities to convert between lat/long <-> mgrs
 // as needed.
 export interface MarkerData {
-    id: string; // The ID of the marker.
-    lat: number; // The latitude of the marker.
-    lon: number; // The longitude of the marker.
-    mgrs: string; // The MGRS of the marker.
-    timestamp: number; // Time when the marker was created.
-    ownerRouteId: "default" | string; // Owning route ID, or "default" if the marker doesn't belong to a route.
-    name?: string; // The user-supplied name of the marker.
-    hidden?: boolean; // Whether the marker is hidden on the map.
+    readonly id: string; // The ID of the marker.
+    readonly lat: number; // The latitude of the marker.
+    readonly lon: number; // The longitude of the marker.
+    readonly mgrs: string; // The MGRS of the marker.
+    readonly timestamp: number; // Time when the marker was created.
+    readonly ownerRouteId: "default" | string; // Owning route ID, or "default" if the marker doesn't belong to a route.
+    readonly name?: string; // The user-supplied name of the marker.
+    readonly hidden?: boolean; // Whether the marker is hidden on the map.
 }
 
 // Describes a zone that's drawn on the map between coordinates.
 export interface ZoneData {
-    id: string; // The ID of the zone.
-    name: string; // The name of the zone.
-    coordinates: Array<[number, number]>; // The coordinates of the zone.
-    riskScore: number; // The risk score of the zone.
-    reason?: string; // Reason for the zone's existence.
-    owner?: string; // Owner of the zone.
+    readonly id: string; // The ID of the zone.
+    readonly name: string; // The name of the zone.
+    readonly coordinates: Array<[number, number]>; // The coordinates of the zone.
+    readonly riskScore: number; // The risk score of the zone.
+    readonly reason?: string; // Reason for the zone's existence.
+    readonly owner?: string; // Owner of the zone.
 }
 
 // Describes a line that's drawn on the map between multiple markers.
 export interface LineData {
-    id: string; // The ID of the line.
-    markerIds: readonly string[]; // The markers that the line draws between.
-    hidden?: boolean; // Whether the line is hidden.
+    readonly id: string; // The ID of the line.
+    readonly markerIds: readonly string[]; // The markers that the line draws between.
+    readonly hidden?: boolean; // Whether the line is hidden.
 }
 
 // Enum used in ChatMessages to describe the source of the message.
@@ -84,7 +84,7 @@ export interface Chat {
     readonly isForRoute?: boolean; // whether the linkedId refers to a route or marker ID
     readonly name: string; // the name of the chat; defaults to the grid coordinate of the marker or route name of the route
     readonly lastDate: number; // the last time this chat was updated
-    readonly messages: ChatMessage[]; // the list of messages that belongs to this chat
+    readonly messages: DeepReadonly<ChatMessage[]>; // the list of messages that belongs to this chat
     readonly loadingText?: string; // If set, indicates that the chat is currently waiting for a response and the text to show while waiting. 
     readonly unread?: boolean; // If set and not loading, shows a dot next to the chat.
 }

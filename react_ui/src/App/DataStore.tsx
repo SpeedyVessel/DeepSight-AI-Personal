@@ -3,9 +3,12 @@ import { EventBus } from "../Helpers";
 
 // todo design improvement: useDataStoreValue could return a tuple for setters, similar to useState
 
+// Used by useDataStoreValue to listen for changes.
 export type DataStoreListener = () => void;
+
+// The base type of any state object that a data store uses.
 export interface StateInterfaceBase {
-    name: string;
+    readonly name: string;
 }
 
 // Base class for external data store that holds state for a specific domain (chat, map, navigation, etc)

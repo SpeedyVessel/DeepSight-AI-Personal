@@ -5,6 +5,7 @@ import OverlayInputFields from "./OverlayInputFields";
 import { useDataStoreValue } from "../DataStore";
 import { useCallback, useMemo } from "react";
 
+// Object type that the Autocomplete uses for sources.
 interface RouteOption {
     label: string;
     routeId: "default" | string;

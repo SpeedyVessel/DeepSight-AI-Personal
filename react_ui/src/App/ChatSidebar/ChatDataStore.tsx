@@ -2,12 +2,14 @@ import { flattenChat } from "../../Helpers/Serialization";
 import { DataStoreBase, StateInterfaceBase } from "../DataStore";
 import { AppSidebar, AppSidebarVisibilityChangedEvent, Chat, ChatMessage, ChatMessageSource, ChatRemovedEvent, MarkerData, NewChatEvent, NewChatMessageEvent } from "../types";
 
+// State object type for chat data store.
 export interface ChatState extends StateInterfaceBase {
-    sidebarOpen: boolean;
-    chats: Chat[];
-    chatIndex: number;
+    readonly sidebarOpen: boolean;
+    readonly chats: Chat[];
+    readonly chatIndex: number;
 }
 
+// Event map for chat data store.
 export interface ChatEventMap {
     'appSidebarVisibilityChanged': AppSidebarVisibilityChangedEvent;
     'newChat': NewChatEvent;
@@ -15,17 +17,20 @@ export interface ChatEventMap {
     'chatRemoved': ChatRemovedEvent;
 }
 
+// Codes for various errors from chat data store commands.
 export enum ChatErrorCode {
     ChatIdNotFound,
     MarkerIdNotFound,
     NetworkError
 }
 
+// Error type for chat data store commands.
 export interface ChatError {
     readonly msg: string;
     readonly code: ChatErrorCode;
 }
 
+// Type helper for asserting that an object is a ChatError.
 export function IsChatError(obj: any): obj is ChatError {
     return typeof obj['msg'] === 'string';
 }

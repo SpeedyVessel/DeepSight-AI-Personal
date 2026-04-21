@@ -86,9 +86,8 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     // Internal helper to add marker data.
     private addMarkerData = (markerData: MarkerData): boolean => {
         const state = this.getState();
-        markerData.hidden = this.isHiddenForVisibleRoute(markerData.ownerRouteId); // AI-generated: use helper to determine visibility
         const nextMarkers = new Map(state.markers);
-        nextMarkers.set(markerData.id, markerData);
+        nextMarkers.set(markerData.id, {...markerData, hidden: this.isHiddenForVisibleRoute(markerData.ownerRouteId)}); // AI-generated: use helper to determine visibility
         this.setState({ ...state, markers: nextMarkers });
         this.emitEvent({ type: "markerAdded", marker: markerData });
         return true;
@@ -367,6 +366,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         this.updateState(state => ({ ...state, goToRequest: request }));
     }
 
+    // Pans such that a group of features (markers, zones, or lines) are in view.
     goToFeatureGroup = (featureIds: readonly string[]) => {
         if(featureIds.length === 0) return;
         this.updateState(state => ({ ...state, goToFeatureGroupRequest: { featureIds } }));

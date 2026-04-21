@@ -23,6 +23,7 @@ enum QuestionInputError {
     FailedToFindCreatedChat = "Internal error: Failed to find created chat!"
 }
 
+// Renders the input fields in the overlay (mgrs, question, and go button)
 export default function OverlayInputFields() {
     const [mgrsInputHasError, setMgrsInputHasError] = useState(false); // If we should show error message for MGRS input
     const [questionInputError, setQuestionInputError] = useState(QuestionInputError.None); // Error to show for the question input, if any.

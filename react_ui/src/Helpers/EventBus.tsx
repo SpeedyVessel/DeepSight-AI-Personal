@@ -1,3 +1,4 @@
+// Destructor returned by 'on' for use in useEffect.
 export type UnsubscribeFunction = () => void;
 
 // A simple event bus implementation that allows components to subscribe to and emit events. 

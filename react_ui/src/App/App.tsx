@@ -9,6 +9,7 @@ import { ChatDataStore } from "./ChatSidebar/ChatDataStore";
 import { MapDataStore } from "./Map/MapDataStore";
 import { OnboardingSnackbar } from "./Onboarding/OnboardingSnackbar";
 
+// The app theme (forced to dark because it contrasts better with the map).
 const theme = createTheme({
   // force dark mode for now, since it contrasts better with the map.
   colorSchemes: {
@@ -44,6 +45,7 @@ NavigationDataStore.initialize();
 ChatDataStore.initialize();
 MapDataStore.initialize();
 
+// The main App component (React entry point).
 export default function App() {
   return (
     <ThemeProvider theme={theme}>
@@ -61,5 +63,3 @@ export default function App() {
     </ThemeProvider>
   );
 }
-
-
