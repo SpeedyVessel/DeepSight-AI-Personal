@@ -1,4 +1,4 @@
-import { CircularProgress, Icon, IconButton, List, ListItem, ListItemIcon, ListItemText, Paper } from "@mui/material";
+import { Box, CircularProgress, Icon, IconButton, List, ListItem, ListItemIcon, ListItemText, Paper } from "@mui/material";
 import { Chat } from "../types";
 import { Delete, FiberManualRecord } from "@mui/icons-material";
 import { useDataStoreValue } from "../DataStore";
@@ -13,13 +13,15 @@ export default function ChatList() {
     // Helper for rendering a chat's name as an EditableTypography, which allows renaming the chat.
     const resolveName = useCallback((chat: Chat) => {
         return (
-            <EditableTypography variant="subtitle1" onTextChange={(newName) => {
-                if(AppState.Chat.setChatName(chat.id, newName)) {
-                    console.error("Failed to set chat name to " + newName);
-                }
-            }} onClick={(e) => e.stopPropagation()}>
-                {chat.name}
-            </EditableTypography>
+            <Box sx={{display: 'inline-flex', maxWidth: '100%'}}>
+                <EditableTypography sx={{whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0}} variant="subtitle1" onTextChange={(newName) => {
+                    if(AppState.Chat.setChatName(chat.id, newName)) {
+                        console.error("Failed to set chat name to " + newName);
+                    }
+                }} onClick={(e) => e.stopPropagation()}>
+                    {chat.name}
+                </EditableTypography>
+            </Box>
         )
     }, []);
 
@@ -37,7 +39,7 @@ export default function ChatList() {
                         <ListItemIcon>
                             {chat.loadingText ? <CircularProgress /> : chat.unread ? <FiberManualRecord /> : <Icon/>}
                         </ListItemIcon>
-                        <ListItemText sx={{flex: 'unset'}} primary={resolveName(chat)} secondary={new Intl.DateTimeFormat().format(chat.lastDate)}/>
+                        <ListItemText primary={resolveName(chat)} secondary={new Intl.DateTimeFormat().format(chat.lastDate)}/>
                     </ListItem>
                 ))}
             </List>
