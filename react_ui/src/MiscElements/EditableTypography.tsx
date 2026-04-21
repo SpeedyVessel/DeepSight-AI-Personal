@@ -36,8 +36,6 @@ export function EditableTypography(props: EditableTypographyProps) {
         e.stopPropagation();
     }, []);
 
-    // todo- should we add a click handler and stop propagation?
-
     // Makes the Typography non-contentEditable and calls onTextChange if the text was changed. Called on blur (when the user clicks away or presses enter).
     // Much more efficient than listening in onInput.
     const onNameBlur = useCallback((e: React.FocusEvent<HTMLSpanElement>) => {
