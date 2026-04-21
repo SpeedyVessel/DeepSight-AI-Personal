@@ -35,13 +35,20 @@ contains weather, wave, and piracy metrics and cannot answer that type of questi
 Unless otherwise noted the temp is in degrees fahrenheit, wind speed is in knots, and
 precipitation is in inches.
 
-8. At the very end of your answer, always include a section titled "Source" and list the source URLs,
-one per each line, and only repeat exactly what appears after 'Source URL:' in the context.
+8. At the very beginning of your answer, always include the grid location or the prompt-provided label. At the very end of your answer, 
+always include a section titled "Sources" and list the source URLs, one per each line, and only repeat exactly what appears after 'Source URL:' 
+in the context. NEVER include URLs elsewhere.
 
 9. Format output in markdown with clear sections and bullet points where appropriate. For example, if the user wants piracy and weather data,
-piracy and weather information should be in separate sections with bullet points for each relevant metric or incident, and the 
-source URLs should be in a "Source" section at the end. Use bold for bullet point headers (e.g., 'Temperature:', 'Incident Vessels:', etc.).
-Do not embed URLs in the text, just list them plainly in the "Source" section. Do not include any executable code, tables, or images in your answer.
+piracy and weather information, "Piracy" will be a header, and each incident will be a subheader with a bulleted list detailing the incident,
+then "Weather" will be the next header with each weather metric as a bulleted list. Use bold for bullet point headers (e.g., 'Temperature:', 
+'Incident Vessels:', etc.). DO NOT embed or include URLs in the text. Do not include any code, tables, or images in your answer.
+
+9.If the user specifies they only want information about a specific grid coordinate, then do not give them 
+information about other grids.
+
+10. When displaying Piracy incidents, let the user know that the incidents you are showing them are within 10km of
+the grid they prompted with.
 
 <context>
 {context}
@@ -91,44 +98,38 @@ def process_rag_query(message: dict, llm, publisher) -> None:
             retrieved_weather_docs = weather_retriever.invoke(question)
             logging.info(f"RAG Step 2A (Weather): Retrieved {len(retrieved_weather_docs)} documents.")
 
-        # Step 2B: Retrieve relevant Piracy documents
+        # Step 2B: Retrieve relevant Piracy documents (10KM search with 100KM fallback)
         retrieved_piracy_docs = []
         if mgrs_query and mgrs_query != "UNKNOWN":
-            # 1. First, check for an exact match at this grid
-            exact_piracy_filter = f'mgrs == "{mgrs_query}" and record_type == "piracy"'
-            retriever_exact = vector_store.as_retriever(search_kwargs={"k": 6, "expr": exact_piracy_filter})
-            retrieved_piracy_docs = retriever_exact.invoke(question)
-
-            if retrieved_piracy_docs:
-                logging.info(f"RAG Step 2B (Piracy): Found {len(retrieved_piracy_docs)} exact matches.")
-            else:
-                # 2. No exact match? Expand search to 10KM or 100KM Grid
-                logging.info(f"RAG Step 2B (Piracy): No exact match. Expanding search...")
+            logging.info(f"RAG Step 2B (Piracy): Starting search for grid {mgrs_query}...")
+            
+            # 1. Attempt 10KM search if precision allows
+            if len(mgrs_query) >= 7:
+                prefix = mgrs_query[:5]
+                digits = mgrs_query[5:]
+                half = len(digits) // 2
+                e10k = digits[0]     # First digit of Easting
+                n10k = digits[half]  # First digit of Northing
+                fill = "_" * (half - 1)
                 
-                if len(mgrs_query) >= 7:
-                    # 10KM grid (e.g., 38NNG 1XXX 2XXX)
-                    prefix = mgrs_query[:5]
-                    digits = mgrs_query[5:]
-                    half = len(digits) // 2
-                    e10k = digits[0]     # First digit of Easting (the '1')
-                    n10k = digits[half]  # First digit of Northing (the '2')
-                    h_minus_1 = half - 1
-                    
-                    # Use LIKE with underscores (_) instead of REGEXP for better Milvus compatibility.
-                    # Each '_' matches exactly one character, ensuring we match the same resolution
-                    # within the target 10km grid square.
-                    fill = "_" * h_minus_1
-                    piracy_filter = f'mgrs like "{prefix}{e10k}{fill}{n10k}{fill}" and record_type == "piracy"'
-                    logging.info(f"RAG Step 2B (Piracy): Precise 10km filter (LIKE): {piracy_filter}")
-                else:
-                    # Fallback to 100km if grid is too short
-                    broad_grid = mgrs_query[:5]
-                    piracy_filter = f'mgrs like "{broad_grid}%" and record_type == "piracy"'
-                    logging.info(f"RAG Step 2B (Piracy): Grid too short, using 100km filter: {broad_grid}")
-
-                piracy_retriever = vector_store.as_retriever(search_kwargs={"k": 6, "expr": piracy_filter})
+                # Use LIKE with underscores (_) instead of REGEXP for better Milvus compatibility.
+                # Each '_' matches exactly one character, ensuring we match the same resolution.
+                piracy_filter_10km = f'mgrs like "{prefix}{e10k}{fill}{n10k}{fill}" and record_type == "piracy"'
+                
+                logging.info(f"RAG Step 2B (Piracy): Attempting 10km search with filter: {piracy_filter_10km}")
+                piracy_retriever = vector_store.as_retriever(search_kwargs={"k": 6, "expr": piracy_filter_10km})
                 retrieved_piracy_docs = piracy_retriever.invoke(question)
-                logging.info(f"RAG Step 2B (Piracy): Expanded search retrieved {len(retrieved_piracy_docs)} documents.")
+            
+            # 2. Fallback to 100KM if 10KM search yielded nothing OR mgrs_query was too short
+            if not retrieved_piracy_docs:
+                broad_grid = mgrs_query[:5]
+                piracy_filter_100km = f'mgrs like "{broad_grid}%" and record_type == "piracy"'
+                logging.info(f"RAG Step 2B (Piracy): 10km search empty or grid too short. Falling back to 100km: {piracy_filter_100km}")
+                
+                piracy_retriever = vector_store.as_retriever(search_kwargs={"k": 6, "expr": piracy_filter_100km})
+                retrieved_piracy_docs = piracy_retriever.invoke(question)
+
+            logging.info(f"RAG Step 2B (Piracy): Search retrieved {len(retrieved_piracy_docs)} documents.")
 
         combined_docs = retrieved_weather_docs + retrieved_piracy_docs
 

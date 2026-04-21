@@ -1,0 +1,357 @@
+import { useEffect } from "react";
+import type { MutableRefObject, RefObject } from "react";
+import * as mgrs from "mgrs";
+
+import OLMap from "ol/Map";
+import View from "ol/View";
+import TileLayer from "ol/layer/Tile";
+import VectorLayer from "ol/layer/Vector";
+import HeatmapLayer from "ol/layer/Heatmap";
+import XYZ from "ol/source/XYZ";
+import VectorSource from "ol/source/Vector";
+import Feature from "ol/Feature";
+import Point from "ol/geom/Point";
+import Polygon from "ol/geom/Polygon";
+import Overlay from "ol/Overlay";
+import { fromLonLat, toLonLat } from "ol/proj";
+import type MapBrowserEvent from "ol/MapBrowserEvent";
+
+import type {
+    FeatureProperties,
+    LatLon,
+    LonLat,
+    MapEvent,
+    MarkerFeature,
+    OpenLayersTestProps,
+    ZoneFeature,
+} from "../types";
+import { isMarkerFeature, isZoneFeature } from "../types";
+import type { MarkerData, ZoneData } from "../../types";
+import {
+    DEFAULT_CENTER,
+    DEFAULT_ZOOM,
+    POPUP_STYLE,
+    TILE_URL,
+    createZonePopupHTML,
+    generateId,
+    makeHeatPoint,
+    markerStyle,
+    polygonRiskStyle,
+} from "../utils/openLayersHelpers";
+
+interface UseMapInitializationParams {
+    mapDivRef: RefObject<HTMLDivElement | null>;
+    mapRef: MutableRefObject<OLMap | null>;
+    zonesSourceRef: MutableRefObject<VectorSource>;
+    markersSourceRef: MutableRefObject<VectorSource>;
+    linesSourceRef: MutableRefObject<VectorSource>;
+    heatSourceRef: MutableRefObject<VectorSource>;
+    zonesLayerRef: MutableRefObject<VectorLayer<VectorSource>>;
+    markersLayerRef: MutableRefObject<VectorLayer<VectorSource>>;
+    linesLayerRef: MutableRefObject<VectorLayer<VectorSource>>;
+    heatLayerRef: MutableRefObject<HeatmapLayer>;
+    zonePopupElRef: MutableRefObject<HTMLDivElement | null>;
+    zonePopupOverlayRef: MutableRefObject<Overlay | null>;
+    markerPopupHostRef: MutableRefObject<HTMLDivElement | null>;
+    markerPopupOverlayRef: MutableRefObject<Overlay | null>;
+    seedZones: OpenLayersTestProps["seedZones"];
+    seedHeatPoints: OpenLayersTestProps["seedHeatPoints"];
+    onInfoRef: MutableRefObject<OpenLayersTestProps["onInfo"]>;
+    onLastClickRef: MutableRefObject<OpenLayersTestProps["onLastClick"]>;
+    onMapEventRef: MutableRefObject<OpenLayersTestProps["onMapEvent"]>;
+    closeMarkerPopup: () => void;
+    openMarkerPopup: (markerId: string) => void;
+    addMarkerData: (markerData: MarkerData) => boolean;
+    removeMarker: (id: string) => boolean;
+}
+
+export function useMapInitialization(params: UseMapInitializationParams): void {
+    const {
+        mapDivRef,
+        mapRef,
+        zonesSourceRef,
+        markersSourceRef,
+        linesSourceRef,
+        heatSourceRef,
+        zonesLayerRef,
+        markersLayerRef,
+        linesLayerRef,
+        heatLayerRef,
+        zonePopupElRef,
+        zonePopupOverlayRef,
+        markerPopupHostRef,
+        markerPopupOverlayRef,
+        seedZones,
+        seedHeatPoints,
+        onInfoRef,
+        onLastClickRef,
+        onMapEventRef,
+        closeMarkerPopup,
+        openMarkerPopup,
+        addMarkerData,
+        removeMarker,
+    } = params;
+
+    useEffect(() => {
+        if (!mapDivRef.current) return;
+
+        const mapDiv = mapDivRef.current;
+        const preventContextMenu = (e: MouseEvent) => e.preventDefault();
+        mapDiv.addEventListener("contextmenu", preventContextMenu);
+
+        const raster = new TileLayer({
+            source: new XYZ({ url: TILE_URL, maxZoom: 19 }),
+        });
+
+        const view = new View({
+            center: fromLonLat(DEFAULT_CENTER),
+            zoom: DEFAULT_ZOOM,
+        });
+
+        const map = new OLMap({
+            target: mapDiv,
+            layers: [
+                raster,
+                heatLayerRef.current,
+                zonesLayerRef.current,
+                linesLayerRef.current,
+                markersLayerRef.current,
+            ],
+            view,
+        });
+
+        const zonePopupEl = document.createElement("div");
+        Object.assign(zonePopupEl.style, POPUP_STYLE);
+
+        const zonePopup = new Overlay({
+            element: zonePopupEl,
+            positioning: "bottom-center",
+            stopEvent: true,
+            offset: [0, -14],
+        });
+
+        map.addOverlay(zonePopup);
+        zonePopupElRef.current = zonePopupEl;
+        zonePopupOverlayRef.current = zonePopup;
+
+        const markerPopupHost = document.createElement("div");
+        markerPopupHost.style.pointerEvents = "auto";
+
+        const markerPopup = new Overlay({
+            element: markerPopupHost,
+            positioning: "bottom-center",
+            stopEvent: true,
+            offset: [0, -14],
+        });
+
+        map.addOverlay(markerPopup);
+        markerPopupHostRef.current = markerPopupHost;
+        markerPopupOverlayRef.current = markerPopup;
+
+        const zonesToSeed = seedZones ?? [];
+
+        zonesSourceRef.current.clear();
+        heatSourceRef.current.clear();
+
+        const seededZones = new globalThis.Map<string, ZoneData>();
+        zonesToSeed.forEach((zone, index) => {
+            const id = `zone-${index}`;
+            const feature = new Feature(new Polygon([zone.coordinates.map((coord) => fromLonLat(coord))]));
+
+            const zoneProps: ZoneFeature = {
+                id,
+                type: "zone",
+                name: zone.name,
+                riskScore: zone.riskScore,
+                reason: zone.reason,
+                owner: zone.owner,
+                coordinates: zone.coordinates,
+            };
+
+            seededZones.set(id, {
+                id,
+                name: zone.name,
+                coordinates: zone.coordinates,
+                riskScore: zone.riskScore,
+                reason: zone.reason,
+                owner: zone.owner,
+            });
+
+            feature.setId(id);
+            feature.setProperties(zoneProps);
+            feature.setStyle(polygonRiskStyle(zone.name, zone.riskScore));
+            zonesSourceRef.current.addFeature(feature);
+        });
+        AppState.MapData.setZones(seededZones);
+
+        const heatPointsToSeed = seedHeatPoints ?? [];
+
+        heatSourceRef.current.addFeatures(
+            heatPointsToSeed.map((pt, i) => makeHeatPoint(`heat-${i}`, pt.lon, pt.lat, pt.weight, pt.name))
+        );
+
+        const updateInfo = () => {
+            const zoom = view.getZoom() ?? 0;
+            const center = toLonLat(view.getCenter() ?? fromLonLat(DEFAULT_CENTER)) as LonLat;
+            const centerLatLon: LatLon = [center[1], center[0]];
+            onInfoRef.current?.({ zoom, centerLatLon });
+        };
+
+        map.on("moveend", updateInfo);
+        updateInfo();
+
+        // @ts-expect-error - OL typings are wrong about event type
+        const clickHandler = (evt: MapBrowserEvent<UIEvent>) => {
+            const lonLat = toLonLat(evt.coordinate) as LonLat;
+            const latLon: LatLon = [lonLat[1], lonLat[0]];
+            onLastClickRef.current?.(latLon);
+
+            const clickedFeature = map.forEachFeatureAtPixel(evt.pixel, (f) => f) as Feature | undefined;
+
+            if (clickedFeature) {
+                const props = clickedFeature.getProperties() as FeatureProperties;
+
+                onMapEventRef.current?.({
+                    type: "featureClicked",
+                    featureType: props.type,
+                    featureId: props.id,
+                    coordinates: latLon,
+                } as MapEvent);
+
+                if (isMarkerFeature(props)) {
+                    zonePopupOverlayRef.current?.setPosition(undefined);
+                    openMarkerPopup(props.id);
+                    return;
+                }
+
+                if (isZoneFeature(props)) {
+                    onMapEventRef.current?.({
+                        type: "zoneClicked",
+                        zoneId: props.id,
+                        coordinates: latLon,
+                    } as MapEvent);
+
+                    if (zonePopupElRef.current) {
+                        zonePopupElRef.current.innerHTML = createZonePopupHTML(props);
+                    }
+                    zonePopupOverlayRef.current?.setPosition(evt.coordinate);
+                    closeMarkerPopup();
+                    return;
+                }
+            } else {
+                zonePopupOverlayRef.current?.setPosition(undefined);
+                closeMarkerPopup();
+            }
+
+            if (!markersLayerRef.current.getVisible()) return;
+
+            const markerMgrs = mgrs.forward([lonLat[0], lonLat[1]], 5) as string;
+            const markerId = generateId();
+            const markerAdded = addMarkerData({
+                id: markerId,
+                lat: latLon[0],
+                lon: latLon[1],
+                mgrs: markerMgrs,
+                timestamp: Date.now(),
+                name: "",
+                ownerRouteId: AppState.Navigation.getActiveRouteId(),
+            });
+            if (!markerAdded) {
+                return;
+            }
+
+            const marker = new Feature({ geometry: new Point(fromLonLat(lonLat)) });
+            const markerProps: MarkerFeature = {
+                id: markerId,
+                type: "marker",
+                name: "Marker",
+                lonLat,
+                mgrs: markerMgrs,
+            };
+
+            marker.setId(markerId);
+            marker.setProperties(markerProps);
+            marker.setStyle(markerStyle());
+            markersSourceRef.current.addFeature(marker);
+
+            onMapEventRef.current?.({
+                type: "markerAdded",
+                coordinates: latLon,
+                markerId,
+            } as MapEvent);
+        };
+
+        // @ts-expect-error - OL typings are wrong about event type
+        const contextMenuHandler = (evt: MapBrowserEvent<UIEvent>) => {
+            if (!markersLayerRef.current.getVisible()) return;
+
+            const clickedFeature = map.forEachFeatureAtPixel(evt.pixel, (f) => f) as Feature | undefined;
+            if (!clickedFeature) return;
+
+            const props = clickedFeature.getProperties() as FeatureProperties;
+            if (!isMarkerFeature(props)) return;
+
+            const markerId = props.id;
+            const lonLat = props.lonLat;
+            const latLon: LatLon = [lonLat[1], lonLat[0]];
+
+            if (!removeMarker(markerId)) {
+                return;
+            }
+
+            markersSourceRef.current.removeFeature(clickedFeature);
+            zonePopupOverlayRef.current?.setPosition(undefined);
+            closeMarkerPopup();
+
+            onMapEventRef.current?.({
+                type: "markerRemoved",
+                markerId,
+                coordinates: latLon,
+            } as MapEvent);
+        };
+
+        map.on("singleclick", clickHandler);
+        // @ts-expect-error - OL typings are wrong about event type
+        map.on("contextmenu", contextMenuHandler);
+        mapRef.current = map;
+
+        return () => {
+            map.un("singleclick", clickHandler);
+            // @ts-expect-error - OL typings are wrong about event type
+            map.un("contextmenu", contextMenuHandler);
+            map.un("moveend", updateInfo);
+            mapDiv.removeEventListener("contextmenu", preventContextMenu);
+            map.setTarget(undefined);
+            mapRef.current = null;
+            zonePopupElRef.current = null;
+            zonePopupOverlayRef.current = null;
+            markerPopupHostRef.current = null;
+            markerPopupOverlayRef.current = null;
+        };
+    }, [
+        mapDivRef,
+        mapRef,
+        zonesSourceRef,
+        markersSourceRef,
+        linesSourceRef,
+        heatSourceRef,
+        zonesLayerRef,
+        markersLayerRef,
+        linesLayerRef,
+        heatLayerRef,
+        zonePopupElRef,
+        zonePopupOverlayRef,
+        markerPopupHostRef,
+        markerPopupOverlayRef,
+        seedZones,
+        seedHeatPoints,
+        onInfoRef,
+        onLastClickRef,
+        onMapEventRef,
+        closeMarkerPopup,
+        openMarkerPopup,
+        addMarkerData,
+        removeMarker,
+    ]);
+}
+
