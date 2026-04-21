@@ -13,6 +13,8 @@ import { useDataStoreValue } from "../../DataStore";
 import type { SidebarResponse } from "../../../API/API";
 import { EditableTypography } from "../../../MiscElements";
 import { styled } from "@mui/material/styles";
+import Markdown from "react-markdown";
+import { MarkdownAllowedElements } from "../../ChatSidebar/ChatView";
 
 type GridWeatherData = NonNullable<NonNullable<SidebarResponse["weather"]>["data"]>;
 
@@ -557,7 +559,11 @@ export default function MarkerPopup(props: MarkerPopupProps) {
                                         sx={resolveChatMessageStyle(msg.source, msg.isError)}
                                         elevation={msg.source === ChatMessageSource.System ? 2 : 10}
                                     >
-                                        {msg.data}
+                                        <Markdown   allowedElements={MarkdownAllowedElements} 
+                                                    unwrapDisallowed={true} 
+                                                    components={{a: () => null, img: () => null}}>
+                                            {msg.data}
+                                        </Markdown>
                                     </Paper>
                                 ))}
                                 {chatLoading && markerChat && <ShimmerText variant="caption">Loading...</ShimmerText>}
