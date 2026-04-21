@@ -141,7 +141,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
             return false;
         }
 
-        //AI-Generated fix
+        //AI-Generated fix- don't analyze a route that's already being analyzed
         if(chat.loadingText) {
             console.warn(`applyRouteAnalysisToChat skipped because chat id '${chatId}' is already loading!`);
             return false;
