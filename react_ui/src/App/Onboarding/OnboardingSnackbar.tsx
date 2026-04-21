@@ -4,9 +4,9 @@ import { useState } from "react";
 import Markdown from "react-markdown";
 
 const OnboardingMessage = `## Welcome to DeepSight AI!
-* Click on the map to add a marker.
-* Left click a marker to open information about the marker's location.
-* Right click a marker to remove it.
+* Left-click on the map to add a marker.
+* Left-click a marker to open information about the marker's location.
+* Right-click a marker to remove it.
 * The MGRS input is populated by the last marker to be created or opened.
     - Asking a question in the question input about that MGRS will create a new chat about that coordinate.
 * Open the left sidebar to add a new route.
