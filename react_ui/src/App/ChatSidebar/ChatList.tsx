@@ -37,7 +37,7 @@ export default function ChatList() {
                         <ListItemIcon>
                             {chat.loadingText ? <CircularProgress /> : chat.unread ? <FiberManualRecord /> : <Icon/>}
                         </ListItemIcon>
-                        <ListItemText primary={resolveName(chat)} secondary={new Intl.DateTimeFormat().format(chat.lastDate)}/>
+                        <ListItemText sx={{flex: 'unset'}} primary={resolveName(chat)} secondary={new Intl.DateTimeFormat().format(chat.lastDate)}/>
                     </ListItem>
                 ))}
             </List>
