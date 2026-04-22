@@ -3,7 +3,6 @@ import { Chat, ChatMessage, ChatMessageSource } from "../types";
 import { Send } from "@mui/icons-material";
 import { KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { styled } from '@mui/material/styles';
-import { useDataStoreValue } from "../DataStore";
 import Markdown from "react-markdown";
 
 // Default style for a user message.
@@ -83,14 +82,14 @@ export const MarkdownAllowedElements = [
     "h6"
 ];
 
-// Renders a 'Chat' object as a list of messages between the user and the system.
-export default function ChatView() {
-    const [inputText, setInputText] = useState("");
-    const chatIndex = useDataStoreValue('Chat', state => state.chatIndex);
-    const chats = useDataStoreValue('Chat', state => state.chats);
-    const messageContainerRef = useRef<HTMLDivElement>()
+export interface ChatViewProps {
+    chat: Chat | null;
+}
 
-    const chat: Chat | undefined = chats[chatIndex];
+// Renders a 'Chat' object as a list of messages between the user and the system.
+export default function ChatView({chat}: ChatViewProps) {
+    const [inputText, setInputText] = useState("");
+    const messageContainerRef = useRef<HTMLDivElement>()
     const routeChatIsBusy = !!chat?.loadingText;
 
     // Callback for when the user sends a message. Only triggers onSendMessage when not empty.
@@ -110,6 +109,17 @@ export default function ChatView() {
     useEffect(() => {
         messageContainerRef.current?.scrollTo({top: messageContainerRef.current.scrollHeight, behavior: 'smooth'})
     }, [chat?.messages.length])
+
+    // On new message, if the chat it belongs to is this chat, set unread for this chat to false.
+    useEffect(() => AppState.Chat.onEvent('newChatMessage', e => {
+        if(e.message.chatId === chat?.id)
+            AppState.Chat.setUnread(e.message.chatId, false);
+    }), [chat])
+
+    // AI suggestion - make extra sure unread is cleared
+    useEffect(() => {
+        if(chat?.unread) AppState.Chat.setUnread(chat.id, false);
+    }, [chat?.id, chat?.unread])
 
     if(!chat) return null;
 

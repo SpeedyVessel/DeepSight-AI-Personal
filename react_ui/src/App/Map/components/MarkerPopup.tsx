@@ -285,7 +285,7 @@ export default function MarkerPopup(props: MarkerPopupProps) {
 
     useEffect(() => {
         if (tab !== 1 || markerChat) return;
-        AppState.Chat.newChat(marker, false, false);
+        AppState.Chat.newChat(marker, false);
     }, [tab, markerChat, marker]);
 
     useEffect(() => {

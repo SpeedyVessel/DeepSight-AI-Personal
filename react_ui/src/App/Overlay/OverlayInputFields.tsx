@@ -1,7 +1,7 @@
 import { Box, Button, FormHelperText, IconButton, InputAdornment, SxProps, TextField } from "@mui/material";
 import { useState, useCallback, KeyboardEvent, useEffect } from 'react';
 import { isValidMGRS } from "../../Helpers";
-import { ChatMessageSource, MarkerData } from "..";
+import { MarkerData } from "..";
 import { IsChatError } from "../ChatSidebar/ChatDataStore";
 import { useDataStoreValue } from "../DataStore";
 import { GpsFixed } from "@mui/icons-material";
@@ -126,13 +126,7 @@ export default function OverlayInputFields() {
         }
 
         // Create the new chat and switch to it. This also sets the new chat as the sidebar focused chat.
-        // newChat never fails.
-        AppState.Chat.newChat(markerData, true, true);
-        const chat = AppState.Chat.getSidebarFocusedChat();
-        if(!chat) {
-            return setQuestionInputError(QuestionInputError.FailedToFindCreatedChat);
-        }
-        const newMessageResult = AppState.Chat.newChatMessage(chat.id, questionValue, ChatMessageSource.User);
+        const newMessageResult = AppState.Chat.newChat(markerData, true, questionValue);
         if(newMessageResult instanceof Promise) {
             setQuestionInputValue("");
         }

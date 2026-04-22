@@ -2,13 +2,32 @@ import { Box, CircularProgress, Icon, IconButton, List, ListItem, ListItemIcon, 
 import { Chat } from "../types";
 import { Delete, FiberManualRecord } from "@mui/icons-material";
 import { useDataStoreValue } from "../DataStore";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { EditableTypography } from "../../MiscElements";
+
+// Props for chat list
+export interface ChatListProps {
+    filter?: (chat: Chat) => boolean; // Optional filter function to apply to chat list. Return true to keep the chat in the list.
+}
+
+const timeFormat: Intl.DateTimeFormatOptions = {
+    month: 'numeric', 
+    day:'numeric', 
+    year: 'numeric', 
+    hour: 'numeric', 
+    minute: 'numeric', 
+    second: 'numeric'
+}
+
 
 // Component for rendering the list of chats in the chat sidebar. 
 // Each chat is rendered as a ListItem with the chat's name and last message date, and has buttons to navigate to the chat and to delete the chat.
-export default function ChatList() {
-    const chats = useDataStoreValue('Chat', state => state.chats);
+export default function ChatList({filter}: ChatListProps) {
+    const allChats = useDataStoreValue('Chat', state => state.chats);
+    const chats = useMemo(() => {
+        if(!filter) return allChats.toSorted((a, b) => b.lastDate - a.lastDate);
+        return allChats.filter(filter).sort((a, b) => b.lastDate - a.lastDate);
+    }, [allChats, filter])
 
     // Helper for rendering a chat's name as an EditableTypography, which allows renaming the chat.
     const resolveName = useCallback((chat: Chat) => {
@@ -28,7 +47,7 @@ export default function ChatList() {
     return (
         <Paper sx={{width: '100%'}} elevation={0}>
             <List sx={{width: '100%'}}>
-                {chats.map((chat, index) => (
+                {chats.map(chat => (
                     <ListItem   onClick={() => AppState.Chat.focusChatInSidebar(chat.id)} 
                                 key={chat.id} 
                                 secondaryAction={
@@ -39,7 +58,7 @@ export default function ChatList() {
                         <ListItemIcon>
                             {chat.loadingText ? <CircularProgress /> : chat.unread ? <FiberManualRecord /> : <Icon/>}
                         </ListItemIcon>
-                        <ListItemText primary={resolveName(chat)} secondary={new Intl.DateTimeFormat().format(chat.lastDate)}/>
+                        <ListItemText primary={resolveName(chat)} secondary={new Intl.DateTimeFormat(undefined, timeFormat).format(chat.lastDate)}/>
                     </ListItem>
                 ))}
             </List>

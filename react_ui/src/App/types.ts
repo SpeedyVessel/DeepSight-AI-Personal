@@ -94,6 +94,11 @@ export interface NewChatMessageEvent extends AppEventBase<"newChatMessage"> {
     readonly message: ChatMessage; // The added message.
 }
 
+// Event dispatched when any component wants the sidebar to show a particular Chat in a ChatView.
+export interface RequestChatSidebarFocusChatEvent extends AppEventBase<"requestChatSidebarFocusChat"> {
+    readonly id: string; // The ID of the chat to show.
+}
+
 // Event dispatched when a failure happens with a chat.
 export interface ChatFailedEvent extends AppEventBase<"chatFailed"> {
     readonly errorMsg: string; // The error message. 

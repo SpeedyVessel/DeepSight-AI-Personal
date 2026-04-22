@@ -8,6 +8,7 @@ import { NavigationDataStore } from "./NavigationSidebar/NavigationDataStore";
 import { ChatDataStore } from "./ChatSidebar/ChatDataStore";
 import { MapDataStore } from "./Map/MapDataStore";
 import { OnboardingSnackbar } from "./Onboarding/OnboardingSnackbar";
+import { useEffect } from "react";
 
 // The app theme (forced to dark because it contrasts better with the map).
 const theme = createTheme({
@@ -47,6 +48,18 @@ MapDataStore.initialize();
 
 // The main App component (React entry point).
 export default function App() {
+  // Global effect: removes chats associated with a marker when that marker is removed.
+  useEffect(() => AppState.MapData.onEvent('markerRemoved', ({marker}) => {
+      const affectedChats = AppState.Chat.getChatsForMarker(marker);
+      affectedChats.forEach(c => AppState.Chat.removeChat(c.id));
+  }), []);
+
+  //AI-Generated fix/Global effect: removes chats associated with a route when that route is removed.
+  useEffect(() => AppState.Navigation.onEvent('removeRoute', ({routeId}) => {
+      const affectedChats = AppState.Chat.getChats().filter(c => c.isForRoute && c.linkedId === routeId);
+      affectedChats.forEach(c => AppState.Chat.removeChat(c.id));
+  }), []);
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
