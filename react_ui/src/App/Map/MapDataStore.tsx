@@ -196,7 +196,9 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return Array.from(this.getState().markers.values());
     };
 
-    // Clears all markers and lines. Emits a 'markersCleared' event with the list of removed marker IDs.
+    // Clears all markers and lines. 
+    // Emits a 'markersCleared' event with the list of removed marker IDs,
+    // and a 'markerRemoved' event for each removed marker.
     clearMarkers = (): boolean => {
         const state = this.getState();
         const markerIds = Array.from(state.markers.keys());
