@@ -200,9 +200,11 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     clearMarkers = (): boolean => {
         const state = this.getState();
         const markerIds = Array.from(state.markers.keys());
+        const markers = Array.from(state.markers.values())
         // AI-detected bugfix: update selectedMarkerId if the selected marker is removed
         this.setState({ ...state, markers: EMPTY_MARKERS, lines: EMPTY_LINES, selectedMarkerId: undefined });
         this.emitEvent({ type: "markersCleared", markerIds });
+        markers.forEach(m => this.emitEvent({type: 'markerRemoved', marker: m}));
         return true;
     };
 

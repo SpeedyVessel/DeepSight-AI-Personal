@@ -10,6 +10,7 @@ export interface ChatListProps {
     filter?: (chat: Chat) => boolean; // Optional filter function to apply to chat list. Return true to keep the chat in the list.
 }
 
+// DateTime options for chat list rendering.
 const timeFormat: Intl.DateTimeFormatOptions = {
     month: 'numeric', 
     day:'numeric', 
@@ -18,7 +19,6 @@ const timeFormat: Intl.DateTimeFormatOptions = {
     minute: 'numeric', 
     second: 'numeric'
 }
-
 
 // Component for rendering the list of chats in the chat sidebar. 
 // Each chat is rendered as a ListItem with the chat's name and last message date, and has buttons to navigate to the chat and to delete the chat.
