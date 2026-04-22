@@ -1,11 +1,11 @@
 import { flattenChat } from "../../Helpers/Serialization";
 import { DataStoreBase, StateInterfaceBase } from "../DataStore";
-import { AppSidebar, AppSidebarVisibilityChangedEvent, Chat, ChatMessage, ChatMessageSource, ChatRemovedEvent, MarkerData, NewChatEvent, NewChatMessageEvent } from "../types";
+import { AppSidebar, AppSidebarVisibilityChangedEvent, Chat, ChatMessage, ChatMessageSource, ChatRemovedEvent, DeepReadonly, MarkerData, NewChatEvent, NewChatMessageEvent } from "../types";
 
 // State object type for chat data store.
 export interface ChatState extends StateInterfaceBase {
     readonly sidebarOpen: boolean;
-    readonly chats: Chat[];
+    readonly chats: DeepReadonly<Chat[]>;
     readonly chatIndex: number;
 }
 
