@@ -73,3 +73,9 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
     * [RPMarker](./src/App/NavigationSidebar/RoutePlanner/RPMarker.tsx): A single [Route](./src/App/NavigationSidebar/NavigationDataStore.tsx#L6) is rendered in the sidebar as a list of these components. They effectively render a `MarkerData` (**TODO link to MarkerData with line number**) as a list item, and facilitate panning to the marker's location, renaming the marker (by double clicking the name, which is an [EditableTypography](./src/MiscElements/EditableTypography.tsx)), and deleting the marker.
 * Component file: [NavigationSidebar.tsx](./src/App/NavigationSidebar/NavigationSidebar.tsx)
 * Data Store file: [NavigationDataStore.tsx](./src/App/NavigationSidebar/NavigationDataStore.tsx)
+
+### Onboarding Snackbar
+* Currently, it's a very simple MUI `Snackbar` that renders markdown describing how to use the app.
+* Component file: [OnboardingSnackbar.tsx](./src/App/Onboarding/OnboardingSnackbar.tsx)
+
+### Overlay
