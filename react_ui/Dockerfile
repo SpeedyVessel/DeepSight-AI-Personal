@@ -16,4 +16,4 @@ COPY . .
 EXPOSE 5173
  
 # Commands to run the app, startDev just builds it with the source map for debugging
-CMD ["npm", "run", "startDev"]
+CMD ["npm", "run", "containerDev"]
