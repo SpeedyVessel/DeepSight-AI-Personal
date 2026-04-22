@@ -19,6 +19,8 @@ import { useLineFeatureSync, useMarkerFeatureSync, useZoneFeaturePrune } from ".
 import { useMapInitialization } from "./hooks/useMapInitialization";
 import { HEATMAP_CONFIG } from "./utils/openLayersHelpers";
 
+// OpenLayersTest coordinates map lifecycle, store synchronization, and popup rendering.
+// State stays in data stores; this component keeps OpenLayers in sync with that state.
 export default function OpenLayersTest(props: OpenLayersTestProps) {
     const {
         showZones,
@@ -33,6 +35,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         seedHeatPoints,
     } = props;
 
+    // Reactive slices from MapData; these drive feature reconciliation hooks.
     const markers = useDataStoreValue("MapData", (state) => state.markers);
     const zones = useDataStoreValue("MapData", (state) => state.zones);
     const lines = useDataStoreValue("MapData", (state) => state.lines);
@@ -46,6 +49,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const mapDivRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<OLMap | null>(null);
 
+    // Stable OpenLayers sources/layers are kept in refs so they survive rerenders.
     const zonesSourceRef = useRef(new VectorSource());
     const markersSourceRef = useRef(new VectorSource());
     const linesSourceRef = useRef(new VectorSource());
@@ -67,6 +71,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const markerPopupHostRef = useRef<HTMLDivElement | null>(null);
     const markerPopupOverlayRef = useRef<Overlay | null>(null);
 
+    // Mirror mutable values in refs for OpenLayers callbacks that outlive a render frame.
     const markersRef = useRef(markers);
     const onInfoRef = useRef(onInfo);
     const onLastClickRef = useRef(onLastClick);
@@ -112,6 +117,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         markerPopupOverlayRef.current?.setPosition(undefined);
     }, []);
 
+    // Loads sidebar weather/risk data lazily per marker MGRS and caches results.
     const maybeFetchGridSection = useCallback((mgrsText?: string | null) => {
         if (!mgrsText || !globalThis.Endpoint?.getGridSections) {
             return;
@@ -160,6 +166,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         }
     }, [markers, popupMarkerId, closeMarkerPopup]);
 
+    // One-time OL map/layer/event wiring lives in this hook.
     useMapInitialization({
         mapDivRef,
         mapRef,
@@ -190,6 +197,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         onMarkersCount?.(markers.size);
     }, [markers.size, onMarkersCount]);
 
+    // Reconcile store state -> OpenLayers features.
     useMarkerFeatureSync({
         markers,
         source: markersSourceRef.current,
@@ -217,6 +225,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         heatLayer: heatLayerRef,
     });
 
+    // Parent passes an incrementing clear token. Any token change clears map state once.
     useEffect(() => {
         if (requestClearMarkers == null) return;
 
@@ -226,9 +235,11 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         closeMarkerPopup();
     }, [requestClearMarkers, clearMarkers, closeMarkerPopup]);
 
+    // Camera commands are emitted by stores and consumed here.
     useGoToRequest(goToRequest, mapRef);
     useGoToFeatureGroupRequest(goToFeatureGroupRequest, mapRef, [markersSourceRef.current, zonesSourceRef.current, linesSourceRef.current, heatSourceRef.current]);
 
+    // Popup content is derived from selected marker id and cached sidebar payloads.
     const popupMarker = popupMarkerId ? markers.get(popupMarkerId) : undefined;
     const popupGridSections = popupMarker?.mgrs ? gridSectionsByMgrs.get(popupMarker.mgrs) : undefined;
     const popupWeatherData = popupGridSections?.weather?.data;

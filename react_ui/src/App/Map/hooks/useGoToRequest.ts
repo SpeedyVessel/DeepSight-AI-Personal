@@ -9,6 +9,7 @@ import { GoToFeatureGroupRequest, GoToRequest } from "../types";
 import VectorSource from "ol/source/Vector";
 import { extend, Extent } from "ol/extent";
 
+// Pans/zooms to a single coordinate request issued by MapDataStore.
 export function useGoToRequest(goToRequest: GoToRequest | undefined, mapRef: RefObject<OLMap | null>): void {
     useEffect(() => {
         if (!goToRequest || !mapRef.current) return;
@@ -21,6 +22,7 @@ export function useGoToRequest(goToRequest: GoToRequest | undefined, mapRef: Ref
     }, [goToRequest, mapRef]);
 }
 
+// Fits the map viewport to a group of feature ids across multiple OL sources.
 export function useGoToFeatureGroupRequest(goToFeatureGroupRequest: GoToFeatureGroupRequest | undefined, mapRef: RefObject<OLMap | null>, sources: VectorSource[]): void {
     useEffect(() => {
         if (!goToFeatureGroupRequest || !mapRef.current) return;
@@ -44,6 +46,7 @@ export function useGoToFeatureGroupRequest(goToFeatureGroupRequest: GoToFeatureG
         }
         if(!extent) return;
 
-        mapRef.current.getView().fit(extent, { duration: ANIMATION_DURATION, padding: [200, 50, 50, 50] }); // 200 is a guestimate to account for the top overlay
+        // Extra top padding prevents the top overlay from covering fitted content.
+        mapRef.current.getView().fit(extent, { duration: ANIMATION_DURATION, padding: [200, 50, 50, 50] });
     }, [goToFeatureGroupRequest, mapRef]);
 }

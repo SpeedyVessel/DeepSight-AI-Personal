@@ -13,6 +13,8 @@ import type { LineFeature, LonLat, MapEvent, MarkerFeature, ZoneFeature } from "
 import type { LineData, MarkerData, ZoneData } from "../../types";
 import { lineStyle, markerStyle, polygonRiskStyle } from "../utils/openLayersHelpers";
 
+// These hooks reconcile store state to OpenLayers VectorSource content.
+// Think of them as "diff and apply" layers for map features.
 interface MarkerSyncParams {
     markers: ReadonlyMap<string, MarkerData>;
     source: VectorSource;
@@ -26,6 +28,7 @@ export function useMarkerFeatureSync(params: MarkerSyncParams): void {
     const { markers, source, popupMarkerId, closeMarkerPopup, zonePopupOverlayRef, onMapEventRef } = params;
 
     useEffect(() => {
+        // Phase 1: prune features that no longer exist in store state.
         for (const feature of Array.from(source.getFeatures())) {
             const featureId = feature.getId();
             if (typeof featureId === "string" && !markers.has(featureId)) {
@@ -35,6 +38,8 @@ export function useMarkerFeatureSync(params: MarkerSyncParams): void {
                     closeMarkerPopup();
                 }
 
+                // No reliable coordinate is available during prune, so this event carries
+                // only the removed marker id for consumers that need cleanup behavior.
                 onMapEventRef.current?.({
                     type: "markerRemoved",
                     markerId: featureId,
@@ -43,6 +48,7 @@ export function useMarkerFeatureSync(params: MarkerSyncParams): void {
             }
         }
 
+        // Phase 2: upsert current store markers into OL source.
         for (const [markerId, markerData] of markers.entries()) {
             const existingFeature = source.getFeatureById(markerId);
             if (existingFeature) {
@@ -84,6 +90,7 @@ export function useLineFeatureSync(params: LineSyncParams): void {
     const { lines, markers, source } = params;
 
     useEffect(() => {
+        // Phase 1: prune features that no longer exist in store state.
         for (const feature of Array.from(source.getFeatures())) {
             const featureId = feature.getId();
             if (typeof featureId === "string" && !lines.has(featureId)) {
@@ -91,6 +98,7 @@ export function useLineFeatureSync(params: LineSyncParams): void {
             }
         }
 
+        // Phase 2: rebuild or update line geometry from the current marker set.
         for (const [lineId, line] of lines.entries()) {
             const coordinates: LonLat[] = [];
             let missingMarker = false;
@@ -111,7 +119,8 @@ export function useLineFeatureSync(params: LineSyncParams): void {
             const lineProps: LineFeature = { id: lineId, type: "line", markerIds: [...line.markerIds] };
             const existingFeature = source.getFeatureById(lineId);
             if (existingFeature) {
-                //AI fix-refresh existing line geometry when marker ids change
+                // Existing line IDs are stable, but geometry must be refreshed when
+                // marker order/contents change.
                 existingFeature.setGeometry(new LineString(coordinates.map((coord) => fromLonLat(coord))));
                 existingFeature.setProperties(lineProps);
                 const style = existingFeature.getStyle();
@@ -135,6 +144,7 @@ export function useLineFeatureSync(params: LineSyncParams): void {
 
 export function useZoneFeaturePrune(zones: ReadonlyMap<string, ZoneData>, source: VectorSource): void {
     useEffect(() => {
+        // Phase 1: prune features that no longer exist in store state.
         for (const feature of Array.from(source.getFeatures())) {
             const featureId = feature.getId();
             if (typeof featureId === "string" && !zones.has(featureId)) {

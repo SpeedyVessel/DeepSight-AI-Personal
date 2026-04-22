@@ -1,4 +1,4 @@
-﻿/**
+/**
  * MapView
  *
  * Thin wrapper that hosts the OpenLayers map and translates map events into
@@ -55,7 +55,7 @@ export default function MapView(props: MapViewProps) {
 
     const markers = useMapData((state) => state.markers);
 
-    // Handle map events and notify parent
+    // Translate low-level map events into optional consumer callbacks.
     const handleMapEvent = useCallback((event: MapEvent) => {
         // Notify generic event handler
         onMapEvent?.(event);
@@ -95,3 +95,4 @@ export default function MapView(props: MapViewProps) {
         </div>
     );
 }
+
