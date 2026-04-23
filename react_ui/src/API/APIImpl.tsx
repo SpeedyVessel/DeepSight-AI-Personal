@@ -89,44 +89,46 @@ export default function Initialize() {
                     const o = await submitRes.json() // returns { job_id: string, status: 'QUEUED' }
                     const job_id = o.job_id
 
-                    // 2. Poll for result
-                    const maxAttempts = 2400 // 60 seconds at 500ms intervals
-                    let attempts = 0
+                    // 2. Open SSE stream and wait for result (kept the var_name as pollresponse but not necessary)
+                    // es.close keeps the eventsource from trying to reconnect constantly
+                    console.log(`[SSE] Opening stream for job_id=${job_id}`)
+                    return new Promise<PollResponse>((resolve, reject) => {
+                        const es = new EventSource(`${API_BASE}/results/${job_id}/stream`)
 
-                    while (attempts < maxAttempts) {
-                        await new Promise(resolve => setTimeout(resolve, 500))
+                        // keep in sync with server timeout (currently set to 2 minutes)
+                        const clientTimeout = setTimeout(() => {
+                            console.warn(`[SSE] Client-side timeout for job_id=${job_id}`)
+                            es.close()
+                            reject(new Error('Request timeout'))
+                        }, 120000)
 
-                        try {
-                            const pollRes = await fetch(`${API_BASE}/results/${job_id}`)
-
-                            if (pollRes.ok) {
-                                const result = await pollRes.json()
-                                return {
-                                    summary: result.summary,
-                                    sections: result.sections,
-                                    grid: grid,
-                                    job_id: result.job_id,
-                                    status: result.status,
-                                    updated_at: result.updated_at
-                                }
-                            }
-
-                        if (pollRes.status === 404) {
-                            // Result not ready yet, keep polling
-                            attempts++
-                            continue
+                        es.onmessage = (e) => {
+                            console.log(`[SSE] Result received for job_id=${job_id}`)
+                            clearTimeout(clientTimeout)
+                            es.close()
+                            const result = JSON.parse(e.data)
+                            resolve({
+                                summary: result.summary,
+                                sections: result.sections,
+                                grid: grid,
+                                job_id: result.job_id,
+                                status: result.status,
+                                updated_at: result.updated_at,
+                            })
                         }
 
-                        // Some other error
-                        throw new Error(`Poll failed: ${pollRes.status}`)
+                        es.addEventListener('timeout', () => {
+                            clearTimeout(clientTimeout)
+                            es.close()
+                            reject(new Error('Server timeout waiting for result'))
+                        })
 
-                        } catch (pollError) {
-                            console.warn(`Poll attempt ${attempts + 1} failed:`, pollError)
-                            attempts++
+                        es.onerror = () => {
+                            clearTimeout(clientTimeout)
+                            es.close()
+                            reject(new Error('SSE connection failed'))
                         }
-                    }
-
-                    throw new Error(`Request timeout - no response after ${maxAttempts} attempts!`)
+                    })
                 } 
                 catch (error) {
                     console.error('Analyze error:', error)

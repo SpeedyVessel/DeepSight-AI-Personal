@@ -1,10 +1,11 @@
 from uuid import uuid4
 from threading import Thread
-import time, json, datetime as dt
+import asyncio, time, json, datetime as dt
 import pika, logging, os, signal, sys
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from contextlib import asynccontextmanager
 
@@ -61,6 +62,15 @@ def on_result(msg):
             "sections": sections or None,
             "updated_at": msg.get("timestamp") or dt.datetime.utcnow().isoformat() + "Z",
         }
+        # Set a SSE handler on a job if there is one waiting
+        if job_id in PENDING and _loop:
+            _loop.call_soon_threadsafe(PENDING[job_id].set)
+            logger.info(f"[SSE] Signaled waiter for job_id={job_id}")
+        else:
+            logger.info(f"[SSE] Result stored for job_id={job_id}, no active waiter")
+        # Automatically pops jobs from loop after 5 minutes
+        if _loop is not None:
+            _loop.call_later(300,RESULTS.pop, job_id, None)
     if grid and sections:
         GRID_SECTIONS[grid] = {
             "grid": grid,
@@ -110,6 +120,10 @@ GRID_SECTIONS_QUEUE = "grid_sections"
 # -------------------- In-memory stores -------------------
 RESULTS: dict[str, dict] = {}
 GRID_SECTIONS: dict[str, dict] = {}
+# these are for our SSE adoption. Pending: matches job_id's to asyncio flags
+PENDING: dict[str, asyncio.Event] = {}
+# _loop is used for our async (fastAPI) and rabitMMQ thread communicaiton (I think of it like a thread queue)
+_loop: asyncio.AbstractEventLoop | None = None
 
 # -------------------- Consumer (background thread) -------
 
@@ -162,6 +176,10 @@ app.add_middleware(
     CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
 )
 
+@app.on_event("startup")
+async def _capture_loop():
+    global _loop
+    _loop = asyncio.get_running_loop()
 # -------------------- API: health ------------------------
 @app.get("/health")
 def health():
@@ -205,13 +223,36 @@ async def analyze(body: AnalyzeRequest):
     
     return AnalyzeQueuedResponse(job_id=job_id, status="QUEUED")
 
-# -------------------- API: poll results -------------------
-@app.get("/results/{job_id}")
-def get_results(job_id: str):
-    item = RESULTS.get(job_id)
-    if not item:
-        raise HTTPException(404, "result not ready")
-    return item
+# -------------------- API: SSE results -------------------
+#currently have the timeout be 2 minutes, but basically opens a steam and waits for a response (SSE) vs polling
+@app.get("/results/{job_id}/stream")
+async def stream_result(job_id: str):
+    async def event_generator():
+        # Register the waiter FIRST, then check RESULTS, if on_result fires between the check and the register,
+        # we'd wait forever on an event that never gets set.
+        event = asyncio.Event()
+        PENDING[job_id] = event
+        try:
+            if job_id in RESULTS:
+                yield f"data: {json.dumps(RESULTS[job_id])}\n\n"
+                return
+            try:
+                await asyncio.wait_for(event.wait(), timeout=120.0)
+                logger.info(f"[SSE] Waiter woke up, sending result for job_id={job_id}")
+                yield f"data: {json.dumps(RESULTS.get(job_id, {}))}\n\n"
+            except asyncio.TimeoutError:
+                logger.warning(f"[SSE] Timeout waiting for result for job_id={job_id}")
+                yield "event: timeout\ndata: {}\n\n"
+        finally:
+            logger.info(f"[SSE] Cleaning up waiter for job_id={job_id}")
+            PENDING.pop(job_id, None)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        # had some issues with testing, no buffering or caching our stream stops weird timeout behavior
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 @app.get("/grid/{grid}/sections")
 def get_grid_sections(grid: str):
