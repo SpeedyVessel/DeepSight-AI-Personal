@@ -18,7 +18,7 @@
   - Handle incoming UI grid requests
   - Inserts or finds 'location_id' for each grid
   - Check if a grid already has weather or wave data
-  - Trigger scrapers when data is missing
+  - Trigger weather/wave scrapers when data is missing (piracy scrapers are scheduled to run every 24 hours)
   - Store all returned weather/wave data 
   - Maintain hashes to detect when source changes
   - Build structured datasets for the RAG component
@@ -28,9 +28,9 @@
   ### Core 2 is the “flow controller” of the platform. It determines *when* to scrape, *when* to reuse data, and *when* to passresults to the LLM.
   - UI Request -> Data Processor
     - The UI sends a request with { grid, query, request_id }.
-    - The processor checks whether the grid already exists in weather_readings or wave_readings.
+    - The processor checks whether the grid already exists in weather_readings, wave_readings, or piracy_incidents.
       - If data exists → go directly to RAG
-      - If missing → trigger scrapers
+      - If missing → trigger weather/wave scrapers
     - Creates an entry in `request_tracker` so the system know when both weather and wave data return
     - When both scrapers finish
       - Store readings in the database
@@ -41,7 +41,7 @@
   - UI sends a grid request  
   - Data Processor checks for existing readings  
   - If found → skip scraping and process immediately  
-  - If missing → trigger weather + wave scrapers  
+  - If missing → trigger weather/wave scrapers  
   - Store incoming data and update request status  
   - Build dataset and send to RAG  
   - Store LLM response and return it to UI
@@ -49,6 +49,7 @@
 - `user.input` → UI requests  
 - `newdata.weather` → Weather scraper output  
 - `newdata.wave` → Wave scraper output  
+- `piracy.parsed` → Piracy scraper output
 - `hash.store` → Store new source hashes  
 - `hash.request` → Retrieve stored hashes  
 - `rag.response` → RAG → Data Processor responses  
@@ -57,8 +58,9 @@
   - `sources`  -> Stores the soure URLs used by the scrapers (each URL = one data source)
   - `locations`  -> Stores each unique MGRS grid requested by the system
   - `source_hashes` -> Tracks the latest hash for each (source_id, location_id) pair so the system can detect when upstream datachanges.
-  - `weather_readings`  -> Stores weather data returned by weather API for a specfic grid
-  - `wave_readings`  -> Stores wave data returned by Wave API for specific grid
+  - `weather_readings`  -> Stores weather data returned by weather API for a specific grid
+  - `wave_readings`  -> Stores wave data returned by Wave API for a specific grid
+  - `piracy_incidents` → Stores piracy incident data returned by piracy scrapers for a specific grid
   - `cyclone_fix`  -> Stores cyclone data, for when cyclone data is available
   - `llm_responses`  -> Stores the final LLM summary sent back to the UI for that request
   - `request_tracker` -> Tracks each UI request until both scrapers (weather + wave) complete.
@@ -88,15 +90,16 @@
   ### 2. To bring the data_processor container up
   - run `docker-compose --profile db up`
     - Starts data_processor, postgres, and rmq_broker (since they are dependencies)
-    - Useful for debuggin data_processor only
+    - Useful for debugging data_processor only
 
   ### 3: To build the full system
   - run `docker-compose --profile full build`
   
   ### 4. To bring up the full system
-  - run `docker-compose --profile full up`
+  - run `docker-compose --profile full up -d`
     - Starts everything: UI, API server, scrapers, data processor, RAG, Milvus, etc.
     - Useful for integration testing or full-pipeline testing
+    - The -d option prevents logging from appearing in your terminal. You can view logs in Docker Desktop.
   
   ### 5. To build Data Processor with Webscraper and UI 
   - run `docker-compose --profile webdb build`
