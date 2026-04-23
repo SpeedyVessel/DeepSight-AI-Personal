@@ -2,35 +2,42 @@ import { flattenMarker, flattenRoute } from "../../Helpers/Serialization";
 import { DataStoreBase, StateInterfaceBase } from "../DataStore";
 import { AppEventBase, AppSidebar, AppSidebarVisibilityChangedEvent, MarkerData } from "../types";
 
+// Object that describes a route.
 export interface Route {
-    routeName: string;
-    routeId: string;
+    readonly routeName: string;
+    readonly routeId: string;
 }
 
+// State object type for navigation data store.
 export interface NavigationState extends StateInterfaceBase {
-    sidebarOpen: boolean;
-    newRouteDialogOpen: boolean;
-    routes: Route[];
-    openRouteIndex: number;
+    readonly sidebarOpen: boolean;
+    readonly newRouteDialogOpen: boolean;
+    readonly routes: Route[];
+    readonly openRouteIndex: number;
 }
 
+// Event object for when a new route is added.
 export interface NewRouteEvent extends AppEventBase<'newRoute'>{
-    route: Route;
+    readonly route: Route;
 }
 
+// Event object for when a route is removed
 export interface RemoveRouteEvent extends AppEventBase<'removeRoute'>{
-    routeId: string;
+    readonly routeId: string;
 }
 
+// Event object for when a marker is panned to from the route planner
 export interface FocusMarkerEvent extends AppEventBase<'focusMarker'>{
-    markerId: string;
+    readonly markerId: string;
 }
 
+// Event object for when a route is renamed.
 export interface RouteNameChangedEvent extends AppEventBase<'routeNameChanged'>{
-    routeId: string;
-    newName: string;
+    readonly routeId: string;
+    readonly newName: string;
 }
 
+// Event map for navigation data store.
 export interface NavigationEventMap {
     'appSidebarVisibilityChanged': AppSidebarVisibilityChangedEvent;
     'newRoute': NewRouteEvent;
@@ -39,19 +46,23 @@ export interface NavigationEventMap {
     'routeNameChanged': RouteNameChangedEvent;
 }
 
+// Enum for errors returned from addRoute
 export enum AddRouteError {
     BlankName = "Route name can't be blank!",
     DuplicateName = "Route with name already exists!"
 }
 
+// Enum for errors returned from removeRoute
 export enum RemoveRouteError {
     UnknownRoute = "Route with given ID doesn't exist!"
 }
 
+// Enum for errors returned from setActiveRoute or toggleActiveRoute
 export enum SetActiveRouteError {
     UnknownRoute = "Route with given ID doesn't exist!"
 }
 
+// Enum for errors returned from setRouteName
 export enum SetRouteNameError {
     BlankName = "Route name can't be blank!",
     UnknownRoute = "Route with given ID doesn't exist!",
@@ -83,8 +94,9 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         this.emitEvent({type: 'appSidebarVisibilityChanged', sidebar: AppSidebar.Navigation, visible: false});
     }
 
+    // Exports the routes and markers as a JSON.
     exportData = () => {
-        const free_markers = AppState.MapData.getAllMarkers().filter(v => v.ownerRouteId === 'default');
+        const free_markers = AppState.MapData.getAllMarkers().filter(v => v.ownerRouteId === 'default'); // Gathers all non-route markers.
         const routes = {
             routes: this.getState().routes.map(r => flattenRoute(r.routeId)),
             freeMarkers: free_markers.map(m => flattenMarker(m.id))

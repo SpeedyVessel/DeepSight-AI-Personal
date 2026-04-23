@@ -3,6 +3,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Download } from "@mui/icons-material";
 
+// Direction enum that indicates which side of the screen the sidebar comes out from.
 export enum SidebarDirection {
     Left,
     Right,
@@ -10,23 +11,24 @@ export enum SidebarDirection {
     Bottom
 }
 
+// Props for Sidebar component.
 export interface SidebarProps {
-    children: ReactNode;
-    title?: string | ReactNode;
-    from?: SidebarDirection;
-    open?: boolean;
-    onCloseRequested?: () => void;
-    sx?: SxProps;
+    children: ReactNode; // Content of the component.
+    title?: string | ReactNode; // Title of the sidebar. If not a string, then you must handle making 'helper' buttons (back, close, etc).
+    from?: SidebarDirection; // Direction the sidebar comes out from.
+    open?: boolean; // Whether the sidebar is currently open.
+    onCloseRequested?: () => void; // Callback invoked when the 'close' button is clicked. No effect when 'title' isn't a string.
+    sx?: SxProps; // MUI style to forward. Some things may get overwritten to facilitate transforms.
     onExport?: () => void; // If given, an export button will appear next to the close button, and this callback is called when clicked. No effect if `title` is not a string. 
 }
 
 let sidebarCounter = 1; // used for assigning a numerical ID to each Sidebar, incremented on each new sidebar. Used for zIndex/depth calculation
 const BASE_ZINDEX = 1000; // base zIndex for the first sidebar, each subsequent active sidebar will be stacked on top with a higher zIndex
 
-// used to dynamically update the zindices of active sidebars as they are opened and closed, 
+// Used to dynamically update the zindices of active sidebars as they are opened and closed, 
 // ensuring the most recently opened sidebar is always on top and zindex values stay consistent.
-// there may be better ways to approach/optimize this (maybe with useContext?), but this is a simple solution that works for now.
-// if you're wondering 'why bother shifting down zindices at all, why not just keep incrementing for each new sidebar 
+// There may be better ways to approach/optimize this, but this is a simple solution that works for now.
+// If you're wondering 'why bother shifting down zindices at all, why not just keep incrementing for each new sidebar 
 // and never reuse old zindices?' - this is to prevent zIndex values from growing indefinitely as sidebars are opened and closed over time, 
 // which could potentially lead to issues if the zIndex values become too large, and there's the issue that we don't want zIndexSetters to
 // linger in the array if the element should be destroyed, and we also don't want an indefinitely growing sparse array with undefined values, 

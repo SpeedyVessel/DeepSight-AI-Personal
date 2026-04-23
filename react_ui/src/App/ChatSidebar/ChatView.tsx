@@ -3,9 +3,11 @@ import { Chat, ChatMessage, ChatMessageSource } from "../types";
 import { Send } from "@mui/icons-material";
 import { KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { styled } from '@mui/material/styles';
-import { useDataStoreValue } from "../DataStore";
 import Markdown from "react-markdown";
 
+// Default style for a user message.
+// Appears as a chat bubble that takes up
+// to 75% of the available width.
 const UserMessageStyle: SxProps = {
     maxWidth: '75%',
     position: 'relative',
@@ -16,6 +18,8 @@ const UserMessageStyle: SxProps = {
     hyphens: 'auto'
 }
 
+// Default style for a system message.
+// Takes up the full amount of available width.
 const SystemMessageStyle: SxProps = {
     width: '100%',
     position: 'relative',
@@ -48,13 +52,16 @@ const ShimmerText = styled(Typography)(({ theme }) => ({
 }));
 /** End AI-Generated shimmer text **/
 
+// Shows the given text as a 'loading' message in the chat.
 function ChatLoading({text = "Loading..."}: {text?: string}) {
     return (
         <ShimmerText>{text}</ShimmerText>
     )
 }
 
-const MarkdownAllowedElements = [
+// Allowed elements for the markdown renderer. Really only allows
+// 'presentation' elements.
+export const MarkdownAllowedElements = [
     "p",
     "br",
     "strong",
@@ -75,14 +82,14 @@ const MarkdownAllowedElements = [
     "h6"
 ];
 
-// Renders a 'Chat' object as a list of messages between the user and the system.
-export default function ChatView() {
-    const [inputText, setInputText] = useState("");
-    const chatIndex = useDataStoreValue('Chat', state => state.chatIndex);
-    const chats = useDataStoreValue('Chat', state => state.chats);
-    const messageContainerRef = useRef<HTMLDivElement>()
+export interface ChatViewProps {
+    chat: Chat | null;
+}
 
-    const chat: Chat | undefined = chats[chatIndex];
+// Renders a 'Chat' object as a list of messages between the user and the system.
+export default function ChatView({chat}: ChatViewProps) {
+    const [inputText, setInputText] = useState("");
+    const messageContainerRef = useRef<HTMLDivElement>()
     const routeChatIsBusy = !!chat?.loadingText;
 
     // Callback for when the user sends a message. Only triggers onSendMessage when not empty.
@@ -103,12 +110,23 @@ export default function ChatView() {
         messageContainerRef.current?.scrollTo({top: messageContainerRef.current.scrollHeight, behavior: 'smooth'})
     }, [chat?.messages.length])
 
+    // On new message, if the chat it belongs to is this chat, set unread for this chat to false.
+    useEffect(() => AppState.Chat.onEvent('newChatMessage', e => {
+        if(e.message.chatId === chat?.id)
+            AppState.Chat.setUnread(e.message.chatId, false);
+    }), [chat])
+
+    // AI suggestion - make extra sure unread is cleared
+    useEffect(() => {
+        if(chat?.unread) AppState.Chat.setUnread(chat.id, false);
+    }, [chat?.id, chat?.unread])
+
     if(!chat) return null;
 
     return (
         <Paper elevation={2} sx={{width: '100%', height: '100%'}}>
             <Box sx={{display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflow: 'hidden'}}>
-                <Box ref={messageContainerRef} id="message-container" sx={{flexGrow: 1, width: '100%', display: 'flex', flexDirection: 'column', gap: 1, padding: 1, minHeight: 0, overflowY: 'auto'}}>
+                <Box ref={messageContainerRef} sx={{flexGrow: 1, width: '100%', display: 'flex', flexDirection: 'column', gap: 1, padding: 1, minHeight: 0, overflowY: 'auto'}}>
                     {chat.messages.map(msg =>
                         <Paper  key={msg.id} 
                                 sx={ResolveMessageStyle(msg)} 
@@ -123,7 +141,7 @@ export default function ChatView() {
                     )}
                     {chat.loadingText ? (<ChatLoading text={chat.loadingText}/>) : undefined}
                 </Box>
-                <Box id="input-container" sx={{display: "flex", width: '100%', flexDirection: 'row', minHeight: 0, flexShrink: 0, padding: 1, paddingTop: 0.5, gap: 1, borderTop: 1, borderColor: 'divider', backgroundColor: 'background.paper'}}>
+                <Box sx={{display: "flex", width: '100%', flexDirection: 'row', minHeight: 0, flexShrink: 0, padding: 1, gap: 1, borderTop: 1, borderColor: 'divider', backgroundColor: 'background.paper'}}>
                     {chat.isForRoute ? (
                         <Button variant="contained" sx={{flexGrow: 1, minHeight: 48}} onClick={() => AppState.Chat.applyRouteAnalysisToChat(chat.id)} title="Reanalyze the route, discarding the current analysis" disabled={routeChatIsBusy}>
                             Reanalyze Route

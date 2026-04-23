@@ -1,5 +1,6 @@
 import * as mgrs from 'mgrs'
 
+// Parts of an MGRS grid coordinate.
 export interface MRGSParts {
     zone: number;
     band: string;

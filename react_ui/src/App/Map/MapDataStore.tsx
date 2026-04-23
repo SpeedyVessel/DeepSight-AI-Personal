@@ -90,10 +90,8 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     // Internal helper to add marker data.
     private addMarkerData = (markerData: MarkerData): boolean => {
         const state = this.getState();
-        // New markers should respect the currently active route visibility filter.
-        markerData.hidden = this.isHiddenForVisibleRoute(markerData.ownerRouteId);
         const nextMarkers = new Map(state.markers);
-        nextMarkers.set(markerData.id, markerData);
+        nextMarkers.set(markerData.id, {...markerData, hidden: this.isHiddenForVisibleRoute(markerData.ownerRouteId)}); // AI-generated: use helper to determine visibility
         this.setState({ ...state, markers: nextMarkers });
         this.emitEvent({ type: "markerAdded", marker: markerData });
         return true;
@@ -205,13 +203,17 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return Array.from(this.getState().markers.values());
     };
 
-    // Clears all markers and lines. Emits a 'markersCleared' event with the list of removed marker IDs.
+    // Clears all markers and lines. 
+    // Emits a 'markersCleared' event with the list of removed marker IDs,
+    // and a 'markerRemoved' event for each removed marker.
     clearMarkers = (): boolean => {
         const state = this.getState();
         const markerIds = Array.from(state.markers.keys());
-        // Clear selection if the selected marker no longer exists.
+        const markers = Array.from(state.markers.values())
+        // AI-detected bugfix: update selectedMarkerId if the selected marker is removed
         this.setState({ ...state, markers: EMPTY_MARKERS, lines: EMPTY_LINES, selectedMarkerId: undefined });
         this.emitEvent({ type: "markersCleared", markerIds });
+        markers.forEach(m => this.emitEvent({type: 'markerRemoved', marker: m}));
         return true;
     };
 
@@ -265,7 +267,9 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     // Sets the name of the marker with the given ID. Returns false if no such marker exists or if the name is invalid (e.g. blank).
     setMarkerName = (markerId: string, name: string): boolean => {
         if (!name) return false;
-        this.updateState(state => ({ ...state, markers: new Map(state.markers).set(markerId, { ...state.markers.get(markerId)!, name: name }) }));
+        const marker = this.getState().markers.get(markerId);
+        if(!marker) return false;
+        this.updateState(state => ({ ...state, markers: new Map(state.markers).set(markerId, { ...marker, name: name }) }));
         return true;
     }
 
@@ -378,6 +382,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         this.updateState(state => ({ ...state, goToRequest: request }));
     }
 
+    // Pans such that a group of features (markers, zones, or lines) are in view.
     goToFeatureGroup = (featureIds: readonly string[]) => {
         if(featureIds.length === 0) return;
         // Map view consumes this request and fits the camera to all feature extents.
