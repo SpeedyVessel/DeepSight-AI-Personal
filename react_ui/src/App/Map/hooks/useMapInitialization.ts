@@ -4,6 +4,7 @@ import * as mgrs from "mgrs";
 
 import OLMap from "ol/Map";
 import View from "ol/View";
+import {defaults as defaultControls} from "ol/control/defaults"
 import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
 import HeatmapLayer from "ol/layer/Heatmap";
@@ -118,6 +119,13 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
                 markersLayerRef.current,
             ],
             view,
+
+            // Remove the small gray buttons for zooming and rotating (the overlay
+            // covers them anyways)
+            controls: defaultControls({
+                zoom: false,
+                rotate: false
+            })
         });
 
         const zonePopupEl = document.createElement("div");
