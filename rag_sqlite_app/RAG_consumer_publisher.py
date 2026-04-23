@@ -93,7 +93,7 @@ if __name__ == '__main__':
 # ---- Pre-initialize Milvus + models to avoid first-hit latency ----
 
     try:
-        warm_start_vector_store(LLM,"weather_mgrs_data")
+        warm_start_vector_store(LLM)
 
     except Exception as e:
         logging.error(f"Warm Start: unexpected error: {e}")

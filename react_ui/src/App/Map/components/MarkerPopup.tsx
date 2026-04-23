@@ -14,6 +14,9 @@ import ChatView from "../../ChatSidebar/ChatView";
 import { ChatTitle } from "../../ChatSidebar/ChatSidebar";
 import ChatList from "../../ChatSidebar/ChatList";
 
+// MarkerPopup renders marker-scoped weather + chat UX inside an OL overlay host.
+// Weather prefers backend grid-section data, then falls back to coordinate-based
+// Open-Meteo data so the popup stays useful when section data is missing.
 type GridWeatherData = NonNullable<NonNullable<SidebarResponse["weather"]>["data"]>;
 
 export interface MarkerPopupProps {
