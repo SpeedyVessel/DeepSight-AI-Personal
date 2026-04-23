@@ -260,7 +260,9 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     // Sets the name of the marker with the given ID. Returns false if no such marker exists or if the name is invalid (e.g. blank).
     setMarkerName = (markerId: string, name: string): boolean => {
         if (!name) return false;
-        this.updateState(state => ({ ...state, markers: new Map(state.markers).set(markerId, { ...state.markers.get(markerId)!, name: name }) }));
+        const marker = this.getState().markers.get(markerId);
+        if(!marker) return false;
+        this.updateState(state => ({ ...state, markers: new Map(state.markers).set(markerId, { ...marker, name: name }) }));
         return true;
     }
 

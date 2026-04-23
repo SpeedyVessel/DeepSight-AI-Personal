@@ -1,20 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, CircularProgress, IconButton, Paper, Tab, Tabs, TextField, Typography, keyframes } from "@mui/material";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Box, CircularProgress, IconButton, Paper, Tab, Tabs, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
-import SendIcon from "@mui/icons-material/Send";
 import WbSunnyOutlinedIcon from "@mui/icons-material/WbSunnyOutlined";
 import WbCloudyOutlinedIcon from "@mui/icons-material/WbCloudyOutlined";
 import CloudOutlinedIcon from "@mui/icons-material/CloudOutlined";
 import ThunderstormOutlinedIcon from "@mui/icons-material/ThunderstormOutlined";
 import GrainOutlinedIcon from "@mui/icons-material/GrainOutlined";
 import type { MarkerData } from "../../types";
-import { ChatMessageSource } from "../../types";
 import { useDataStoreValue } from "../../DataStore";
 import type { SidebarResponse } from "../../../API/API";
 import { EditableTypography } from "../../../MiscElements";
-import { styled } from "@mui/material/styles";
-import Markdown from "react-markdown";
-import { MarkdownAllowedElements } from "../../ChatSidebar/ChatView";
+import ChatView from "../../ChatSidebar/ChatView";
+import { ChatTitle } from "../../ChatSidebar/ChatSidebar";
+import ChatList from "../../ChatSidebar/ChatList";
 
 type GridWeatherData = NonNullable<NonNullable<SidebarResponse["weather"]>["data"]>;
 
@@ -86,48 +84,6 @@ interface OpenMeteoResponse {
     current?: OpenMeteoCurrent;
     hourly?: OpenMeteoHourly;
     daily?: OpenMeteoDaily;
-}
-
-const USER_MESSAGE_STYLE = {
-    maxWidth: "75%",
-    position: "relative",
-    padding: 1,
-    marginLeft: "auto",
-    overflowWrap: "break-word",
-    wordWrap: "break-word",
-    hyphens: "auto",
-} as const;
-
-const SYSTEM_MESSAGE_STYLE = {
-    width: "100%",
-    position: "relative",
-    overflowWrap: "break-word",
-    wordWrap: "break-word",
-    hyphens: "auto",
-} as const;
-
-const shimmer = keyframes`
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-`;
-
-const ShimmerText = styled(Typography)({
-    display: "inline-block",
-    background: "linear-gradient(90deg, #b8c0cc 25%, #ffffff 50%, #b8c0cc 75%)",
-    backgroundSize: "200% auto",
-    color: "transparent",
-    WebkitBackgroundClip: "text",
-    backgroundClip: "text",
-    animation: `${shimmer} 2s linear infinite`,
-});
-
-function resolveChatMessageStyle(source: ChatMessageSource, isError?: boolean) {
-    const style = source === ChatMessageSource.System ? SYSTEM_MESSAGE_STYLE : USER_MESSAGE_STYLE;
-    if (isError) {
-        return { ...style, color: "#ff8383" };
-    }
-
-    return style;
 }
 
 function weatherCodeToCondition(code?: number): string {
@@ -276,40 +232,14 @@ export default function MarkerPopup(props: MarkerPopupProps) {
     const { marker, pixel, anchored = false, tab, onTabChange, onClose, weatherData } = props;
     const [coordinateWeather, setCoordinateWeather] = useState<OpenMeteoResponse | null>(null);
     const [loadingCoordinateWeather, setLoadingCoordinateWeather] = useState(true);
-    const [chatInput, setChatInput] = useState("");
-    const chats = useDataStoreValue("Chat", (state) => state.chats);
-    const chatMessagesRef = useRef<HTMLDivElement | null>(null);
-
-    const markerChat = useMemo(() => chats.find((chat) => chat.linkedId === marker.id) ?? null, [chats, marker.id]);
-    const chatLoading = !!markerChat?.loadingText;
-
-    useEffect(() => {
-        if (tab !== 1 || markerChat) return;
-        AppState.Chat.newChat(marker, false);
-    }, [tab, markerChat, marker]);
-
-    useEffect(() => {
-        if (tab !== 1) return;
-        chatMessagesRef.current?.scrollTo({
-            top: chatMessagesRef.current.scrollHeight,
-            behavior: "smooth",
-        });
-    }, [tab, markerChat?.messages.length, chatLoading]);
-
-    const sendChatMessage = useCallback(() => {
-        const text = chatInput.trim();
-        if (!markerChat || !text) return;
-
-        AppState.Chat.newChatMessage(markerChat.id, text, ChatMessageSource.User);
-        setChatInput("");
-    }, [chatInput, markerChat]);
-
-    const onChatInputKeyUp = useCallback((event: React.KeyboardEvent) => {
-        if (event.key === "Enter") {
-            sendChatMessage();
-        }
-    }, [sendChatMessage]);
-
+    const allChats = useDataStoreValue('Chat', s => s.chats);
+    const chats = useMemo(() => 
+        allChats.filter(c => !c.isForRoute && c.linkedId === props.marker.id)
+        .sort((a, b) => b.lastDate - a.lastDate), 
+    [allChats, props.marker.id])
+    const [focusedChatID, setFocusedChatID] = useState<string | null>(null);
+    const focusedChat = (focusedChatID ? chats.find(c => c.id === focusedChatID) : null) || null;
+    
     useEffect(() => {
         const controller = new AbortController();
         setLoadingCoordinateWeather(true);
@@ -381,6 +311,24 @@ export default function MarkerPopup(props: MarkerPopupProps) {
             console.error("Failed to set marker name to " + newName);
         }
     }, [marker.id]);
+
+    const onNewChatRequested = useCallback((markerId: string) => {
+        if(markerId !== props.marker.id) return;
+        let chatId = "";
+        const destructor = AppState.Chat.onEvent('newChat', e => chatId = e.chat.id);
+        AppState.Chat.newChat(props.marker, false);
+        destructor();
+        if(!chatId) return;
+        setFocusedChatID(chatId);
+    }, [props.marker, props.marker.id]);
+
+    // When a chat is removed, if the chat was focused, unfocus it.
+    useEffect(() => AppState.Chat.onEvent('chatRemoved', e => {
+        setFocusedChatID(v => v === e.chat.id ? null : v);
+    }), [])
+
+    // AI-fix: Clear focused chat ID when marker ID changes.
+    useEffect(() => setFocusedChatID(null), [props.marker.id]);
 
     return (
         <Paper
@@ -535,60 +483,16 @@ export default function MarkerPopup(props: MarkerPopupProps) {
                 )}
 
                 {tab === 1 && (
-                    <Paper sx={{ width: "100%", height: 320 }} elevation={0}>
-                        <Box sx={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", overflow: "hidden" }}>
-                            <Box
-                                ref={chatMessagesRef}
-                                sx={{
-                                    flexGrow: 1,
-                                    width: "100%",
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    gap: 1,
-                                    padding: 1,
-                                    minHeight: 0,
-                                    overflowY: "auto",
-                                    border: "1px solid rgba(255,255,255,0.16)",
-                                    bgcolor: "rgba(26,26,26,0.9)",
-                                }}
-                            >
-                                {!markerChat && <ShimmerText variant="body2">Preparing marker chat...</ShimmerText>}
-                                {markerChat?.messages.map((msg) => (
-                                    <Paper
-                                        key={msg.id}
-                                        sx={resolveChatMessageStyle(msg.source, msg.isError)}
-                                        elevation={msg.source === ChatMessageSource.System ? 2 : 10}
-                                    >
-                                        <Markdown   allowedElements={MarkdownAllowedElements} 
-                                                    unwrapDisallowed={true} 
-                                                    components={{a: () => null, img: () => null}}>
-                                            {msg.data}
-                                        </Markdown>
-                                    </Paper>
-                                ))}
-                                {chatLoading && markerChat && <ShimmerText variant="caption">Loading...</ShimmerText>}
-                            </Box>
-
-                            <Box sx={{ display: "flex", width: "100%", flexDirection: "row", minHeight: 0, mt: 1 }}>
-                                <TextField
-                                    placeholder="Ask about this marker..."
-                                    variant="outlined"
-                                    size="small"
-                                    sx={{ flexGrow: 1 }}
-                                    onChange={(event) => setChatInput(event.target.value)}
-                                    disabled={chatLoading || !markerChat}
-                                    value={chatInput}
-                                    onKeyUp={onChatInputKeyUp}
-                                />
-                                <IconButton onClick={sendChatMessage} disabled={!markerChat || chatLoading || !chatInput.trim()}>
-                                    <SendIcon />
-                                </IconButton>
-                            </Box>
+                    <Box sx={{display: 'flex', flexDirection: 'column', gap: 1, height: 396, minHeight: 0} /*Eyeballed height seems to work*/}>
+                        <ChatTitle focusedChat={focusedChat} onUnfocusChatRequested={() => setFocusedChatID(null)} explicitMarkerId={props.marker.id} onNewChatRequested={onNewChatRequested}/>
+                        <Box sx={{flex: '1 1 0', minHeight: 0, overflow: "hidden"} /*AI-Fix: overflow issues*/}>
+                            {!chats.length ? 
+                                <Typography sx={{margin: 1}}>No chats currently, start a chat by clicking the New Chat button!</Typography> : 
+                                    focusedChat ? <ChatView chat={focusedChat}/> : <ChatList chats={chats} onFocusChatRequested={id => setFocusedChatID(id)}/>}
                         </Box>
-                    </Paper>
+                    </Box>
                 )}
             </Box>
         </Paper>
     );
 }
-

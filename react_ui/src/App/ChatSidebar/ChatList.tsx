@@ -1,13 +1,13 @@
 import { Box, CircularProgress, Icon, IconButton, List, ListItem, ListItemIcon, ListItemText, Paper } from "@mui/material";
-import { Chat } from "../types";
+import { Chat, DeepReadonly } from "../types";
 import { Delete, FiberManualRecord } from "@mui/icons-material";
-import { useDataStoreValue } from "../DataStore";
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 import { EditableTypography } from "../../MiscElements";
 
 // Props for chat list
 export interface ChatListProps {
-    filter?: (chat: Chat) => boolean; // Optional filter function to apply to chat list. Return true to keep the chat in the list.
+    readonly chats: DeepReadonly<Chat[]>
+    onFocusChatRequested: (chatId: string) => void;
 }
 
 // DateTime options for chat list rendering.
@@ -22,13 +22,7 @@ const timeFormat: Intl.DateTimeFormatOptions = {
 
 // Component for rendering the list of chats in the chat sidebar. 
 // Each chat is rendered as a ListItem with the chat's name and last message date, and has buttons to navigate to the chat and to delete the chat.
-export default function ChatList({filter}: ChatListProps) {
-    const allChats = useDataStoreValue('Chat', state => state.chats);
-    const chats = useMemo(() => {
-        if(!filter) return allChats.toSorted((a, b) => b.lastDate - a.lastDate);
-        return allChats.filter(filter).sort((a, b) => b.lastDate - a.lastDate);
-    }, [allChats, filter])
-
+export default function ChatList({chats, onFocusChatRequested}: ChatListProps) {
     // Helper for rendering a chat's name as an EditableTypography, which allows renaming the chat.
     const resolveName = useCallback((chat: Chat) => {
         return (
@@ -45,10 +39,10 @@ export default function ChatList({filter}: ChatListProps) {
     }, []);
 
     return (
-        <Paper sx={{width: '100%'}} elevation={0}>
+        <Paper sx={{width: '100%', height: '100%', minHeight: 0, overflowY: 'auto'}} elevation={0}>
             <List sx={{width: '100%'}}>
                 {chats.map(chat => (
-                    <ListItem   onClick={() => AppState.Chat.focusChatInSidebar(chat.id)} 
+                    <ListItem   onClick={() => onFocusChatRequested(chat.id)} 
                                 key={chat.id} 
                                 secondaryAction={
                                     <IconButton edge='end' onClick={(e) => {e.stopPropagation(); AppState.Chat.removeChat(chat.id)}} title="Remove Chat">
