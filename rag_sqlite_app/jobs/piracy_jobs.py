@@ -8,7 +8,7 @@ import hashlib
 
 ### Prompt ###
 
-# TODO: Potentially move prompt templates into their own folder/independant file per prompt.
+# TODO: Potentially move prompt templates into their own folder/independent file per prompt.
 
 # TODO: Test the effects of "You are a maritime security analyst," on the results. Theoretically, it should
 # improve smaller model's performance.

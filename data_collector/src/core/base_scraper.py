@@ -72,7 +72,7 @@ class BaseScraper(ABC):
             except requests.exceptions.RequestException as e:
                 self.logger.error(f"Attempt {attempt + 1} failed: {e}")
 
-        # added loop here to loop through list of dictionaries scraped from GeoDatabase
+        # added loop here to loop through list of dictionaries (each dict being a piracy incident) scraped from NGA
         # otherwise parse_content will run as normal (no loop)
         if site_data is not None:
             items = site_data if isinstance(site_data, list) else [site_data]
@@ -84,7 +84,7 @@ class BaseScraper(ABC):
         else:
             self.logger.error(f"Failed to scrape {self.url} after {self.max_retries} attempts")
 
-    #hashes entire dataset as one blob needs logic in individual scraper (runs once)
+    # hashes entire dataset as one blob needs logic in individual scraper (runs once)
     def on_batch_hash(self, items):
         pass
 
