@@ -14,6 +14,9 @@ import type { SidebarResponse } from "../../../API/API";
 import { EditableTypography } from "../../../MiscElements";
 import { styled } from "@mui/material/styles";
 
+// MarkerPopup renders marker-scoped weather + chat UX inside an OL overlay host.
+// Weather prefers backend grid-section data, then falls back to coordinate-based
+// Open-Meteo data so the popup stays useful when section data is missing.
 type GridWeatherData = NonNullable<NonNullable<SidebarResponse["weather"]>["data"]>;
 
 export interface MarkerPopupProps {
