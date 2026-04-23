@@ -14,6 +14,8 @@ interface LayerVisibilityParams {
     heatLayer: RefObject<HeatmapLayer | null>;
 }
 
+// Applies UI visibility toggles to OL layers.
+// Lines follow marker visibility because they are route context for markers.
 export function useLayerVisibility(params: LayerVisibilityParams): void {
     const { showZones, showMarkers, showHeatIncidents, zonesLayer, markersLayer, linesLayer, heatLayer } = params;
 

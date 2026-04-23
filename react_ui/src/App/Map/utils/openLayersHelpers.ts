@@ -9,16 +9,19 @@ import { fromLonLat } from "ol/proj";
 
 import type { HeatFeature, ZoneFeature, LonLat } from "../types";
 
+// Central place for map constants and style factories used by hooks/components.
 export const TILE_URL = "https://{a-d}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png";
 export const DEFAULT_CENTER: LonLat = [0, 0];
 export const DEFAULT_ZOOM = 2;
 export const ANIMATION_DURATION = 650;
 
+// Heatmap tuning used for incident intensity rendering.
 export const HEATMAP_CONFIG = {
     blur: 26,
     radius: 16,
 } as const;
 
+// Styling for the simple non-React zone popup overlay.
 export const POPUP_STYLE = {
     background: "rgba(30,30,30,0.95)",
     color: "#fff",
@@ -54,6 +57,7 @@ export function generateId(): string {
     return crypto.randomUUID();
 }
 
+// Shared marker pin style for map-created marker features.
 export function markerStyle(): Style {
     return new Style({
         image: new Icon({
@@ -64,6 +68,7 @@ export function markerStyle(): Style {
     });
 }
 
+// Shared style for route/connection lines.
 export function lineStyle(): Style {
     return new Style({
         stroke: new Stroke({

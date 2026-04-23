@@ -40,6 +40,8 @@ import {
     polygonRiskStyle,
 } from "../utils/openLayersHelpers";
 
+// Creates the OpenLayers map instance, seeds initial features, and wires
+// click/context-menu behavior. This runs once and cleans up on unmount.
 interface UseMapInitializationParams {
     mapDivRef: RefObject<HTMLDivElement | null>;
     mapRef: MutableRefObject<OLMap | null>;
@@ -100,6 +102,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
         const preventContextMenu = (e: MouseEvent) => e.preventDefault();
         mapDiv.addEventListener("contextmenu", preventContextMenu);
 
+        // Base layer + overlays are added in draw order (bottom -> top).
         const raster = new TileLayer({
             source: new XYZ({ url: TILE_URL, maxZoom: 19 }),
         });
@@ -128,6 +131,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
             })
         });
 
+        // Two OL overlays: one for simple zone HTML, one React portal host for marker popup.
         const zonePopupEl = document.createElement("div");
         Object.assign(zonePopupEl.style, POPUP_STYLE);
 
@@ -156,6 +160,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
         markerPopupHostRef.current = markerPopupHost;
         markerPopupOverlayRef.current = markerPopup;
 
+        // Seed initial zones/heat points from props (used for demos/tests/bootstrap).
         const zonesToSeed = seedZones ?? [];
 
         zonesSourceRef.current.clear();
@@ -214,6 +219,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
             const latLon: LatLon = [lonLat[1], lonLat[0]];
             onLastClickRef.current?.(latLon);
 
+            // Resolve the feature under the cursor for this interaction.
             const clickedFeature = map.forEachFeatureAtPixel(evt.pixel, (f) => f) as Feature | undefined;
 
             if (clickedFeature) {
@@ -251,6 +257,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
                 closeMarkerPopup();
             }
 
+            // Respect marker-layer visibility: hidden marker layer disables add/remove interactions.
             if (!markersLayerRef.current.getVisible()) return;
 
             const markerMgrs = mgrs.forward([lonLat[0], lonLat[1]], 5) as string;
@@ -289,10 +296,13 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
             } as MapEvent);
         };
 
+        // Right-click removes a marker directly from both store and OL layer.
         // @ts-expect-error - OL typings are wrong about event type
         const contextMenuHandler = (evt: MapBrowserEvent<UIEvent>) => {
+            // Respect marker-layer visibility: hidden marker layer disables add/remove interactions.
             if (!markersLayerRef.current.getVisible()) return;
 
+            // Resolve the feature under the cursor for this interaction.
             const clickedFeature = map.forEachFeatureAtPixel(evt.pixel, (f) => f) as Feature | undefined;
             if (!clickedFeature) return;
 
@@ -318,11 +328,14 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
             } as MapEvent);
         };
 
+        // Left-click: select existing feature OR add marker on empty space.
         map.on("singleclick", clickHandler);
+        // Right-click: remove marker when one is under the cursor.
         // @ts-expect-error - OL typings are wrong about event type
         map.on("contextmenu", contextMenuHandler);
         mapRef.current = map;
 
+        // Full teardown prevents leaked map handlers/overlays when component unmounts.
         return () => {
             map.un("singleclick", clickHandler);
             // @ts-expect-error - OL typings are wrong about event type
