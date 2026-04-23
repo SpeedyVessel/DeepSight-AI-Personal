@@ -4,6 +4,8 @@ import * as mgrs from "mgrs";
 import { GoToFeatureGroupRequest, GoToRequest } from "./types";
 import App from "../App";
 
+// MapDataStore is the canonical source of truth for map entities.
+// OpenLayers layers mirror this state but do not own it.
 export interface MapDataState extends StateInterfaceBase {
     markers: ReadonlyMap<string, MarkerData>;
     zones: ReadonlyMap<string, ZoneData>;
@@ -38,7 +40,9 @@ export interface MapDataEventMap {
     'markersCleared': MapMarkersClearedEvent;
 }
 
-const EMPTY_MARKERS: ReadonlyMap<string, MarkerData> = new Map(); // potential optimization: multimap or Map<routeId, MarkerData[]> if we lookup by routeId more often than markerId
+// Shared immutable empty maps. Reusing these avoids unnecessary allocations
+// whenever a collection is fully cleared.
+const EMPTY_MARKERS: ReadonlyMap<string, MarkerData> = new Map();
 const EMPTY_ZONES: ReadonlyMap<string, ZoneData> = new Map();
 const EMPTY_LINES: ReadonlyMap<string, LineData> = new Map();
 
@@ -47,13 +51,13 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES });
     }
 
-    // AI-generated helper: Compares given routeId to currently visible routeId to determine if it references a hidden route.
+    // AI-generated helper: If Navigation is filtering to a single route, entities from other routes are hidden.
     private isHiddenForVisibleRoute = (routeId: "default" | string): boolean => {
         const visibleRouteId = AppState.Navigation.getVisibleRouteId();
         return visibleRouteId ? visibleRouteId !== routeId : false;
     };
 
-    //AI fix-derive a route id for each line
+    // Lines inherit route ownership from their first marker.
     private getLineRouteId = (lineData: LineData, markers: ReadonlyMap<string, MarkerData>): "default" | string | null => {
         if (lineData.markerIds.length < 2) {
             return null;
@@ -68,7 +72,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return marker.ownerRouteId;
     };
 
-    //AI fix-skip rewriting identical line paths (for comparing markers in LineData)
+    // AI fix: Prevent unnecessary line rewrites when marker paths are unchanged.
     private areMarkerIdsEqual = (left: readonly string[], right: readonly string[]): boolean => {
         if (left.length !== right.length) {
             return false;
@@ -86,7 +90,8 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     // Internal helper to add marker data.
     private addMarkerData = (markerData: MarkerData): boolean => {
         const state = this.getState();
-        markerData.hidden = this.isHiddenForVisibleRoute(markerData.ownerRouteId); // AI-generated: use helper to determine visibility
+        // New markers should respect the currently active route visibility filter.
+        markerData.hidden = this.isHiddenForVisibleRoute(markerData.ownerRouteId);
         const nextMarkers = new Map(state.markers);
         nextMarkers.set(markerData.id, markerData);
         this.setState({ ...state, markers: nextMarkers });
@@ -120,13 +125,14 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         const nextMarkers = new Map(state.markers);
         nextMarkers.delete(id);
 
+        // Any line touching a removed marker is removed as part of route cleanup.
         const nextLines = new Map(state.lines);
         for (const [lineId, line] of state.lines.entries()) {
             if (!line.markerIds.includes(id)) {
                 continue;
             }
 
-            //AI fix-keep route lines after marker removal
+            // AI fix: Keep the line if at least two markers remain connected.
             const nextMarkerIds = line.markerIds.filter(markerId => markerId !== id);
             if (nextMarkerIds.length < 2) {
                 nextLines.delete(lineId);
@@ -136,7 +142,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             nextLines.set(lineId, { ...line, markerIds: nextMarkerIds });
         }
 
-        // AI-detected bugfix: update selectedMarkerId if the selected marker is removed
+        // AI fix: Clear selection if the selected marker no longer exists.
         this.setState({ ...state, markers: nextMarkers, lines: nextLines, selectedMarkerId: state.selectedMarkerId === id ? undefined : state.selectedMarkerId });
         this.emitEvent({ type: "markerRemoved", marker });
         return true;
@@ -147,7 +153,8 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return Array.from(this.getState().markers.values()).filter(marker => marker.ownerRouteId === routeId);
     }
 
-    // Removes all markers and lines associated with a given route ID. Returns true on success. Emits a 'markerRemoved' event for each removed marker.
+    // Removes all markers and lines associated with a given route ID. Returns true on success.
+    // Emits a 'markerRemoved' event for each removed marker so dependent UI can cleanup.
     removeMarkersByRouteId = (routeId: string): boolean => {
         const state = this.getState();
         const markerIdsToRemove = new Set(Array.from(state.markers.entries())
@@ -167,6 +174,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             }
         }
 
+        // Any line touching a removed marker is removed as part of route cleanup.
         const nextLines = new Map(state.lines);
         for (const [lineId, line] of state.lines.entries()) {
             if (line.markerIds.some(markerId => markerIdsToRemove.has(markerId))) {
@@ -201,7 +209,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     clearMarkers = (): boolean => {
         const state = this.getState();
         const markerIds = Array.from(state.markers.keys());
-        // AI-detected bugfix: update selectedMarkerId if the selected marker is removed
+        // Clear selection if the selected marker no longer exists.
         this.setState({ ...state, markers: EMPTY_MARKERS, lines: EMPTY_LINES, selectedMarkerId: undefined });
         this.emitEvent({ type: "markersCleared", markerIds });
         return true;
@@ -272,11 +280,12 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
         const nextLineData: LineData = {
             ...lineData,
-            //AI fix-preserve isolateRoute visibility when refreshing line paths and use isHiddenForVisibleRoute helper
+            // AI fix: Preserve existing hidden state when refreshing line geometry. If this
+            // is a new line, derive visibility from the active route filter.
             hidden: lineData.hidden ?? existingLine?.hidden ?? this.isHiddenForVisibleRoute(routeId),
         };
 
-        // AI-generated fix: if the line already exists and the markers are the same, don't redraw the line.
+        // Idempotent update: if nothing changed, skip state churn.
         if (
             existingLine &&
             existingLine.hidden === nextLineData.hidden &&
@@ -285,6 +294,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             return true;
         }
 
+        // Any line touching a removed marker is removed as part of route cleanup.
         const nextLines = new Map(state.lines);
         nextLines.set(nextLineData.id, nextLineData);
         this.setState({ ...state, lines: nextLines });
@@ -298,6 +308,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             return false;
         }
 
+        // Any line touching a removed marker is removed as part of route cleanup.
         const nextLines = new Map(state.lines);
         nextLines.delete(lineId);
         this.setState({ ...state, lines: nextLines });
@@ -317,9 +328,9 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return true;
     };
 
-    // Helper that hides all markers and lines that do not associate with the given route ID.
-    // If routeId is "default", it shows all markers that aren't associated with a route.
-    // If routeId is undefined, it shows all markers and lines.
+    // Applies route isolation by toggling 'hidden' flags rather than deleting entities.
+    // If routeId is "default", only free markers (ownerRouteId === "default") remain visible.
+    // If routeId is undefined, all markers and lines are made visible.
     isolateRoute = (routeId?: "default" | string): boolean => {
         const state = this.getState();
         const markers = new Map(state.markers);
@@ -349,7 +360,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             }
         }
 
-        //AI fix-update every line for the selected route
+        // Apply the same route visibility filter to lines.
         for (const [, line] of lines) {
             const lineRouteId = this.getLineRouteId(line, markers);
             const nextHidden = routeId ? lineRouteId !== routeId : false;
@@ -369,6 +380,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     goToFeatureGroup = (featureIds: readonly string[]) => {
         if(featureIds.length === 0) return;
+        // Map view consumes this request and fits the camera to all feature extents.
         this.updateState(state => ({ ...state, goToFeatureGroupRequest: { featureIds } }));
     }
 

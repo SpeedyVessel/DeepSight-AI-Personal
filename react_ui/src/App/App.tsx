@@ -7,6 +7,7 @@ import { InitializeAPI } from "../API";
 import { NavigationDataStore } from "./NavigationSidebar/NavigationDataStore";
 import { ChatDataStore } from "./ChatSidebar/ChatDataStore";
 import { MapDataStore } from "./Map/MapDataStore";
+import { OnboardingSnackbar } from "./Onboarding/OnboardingSnackbar";
 
 const theme = createTheme({
   // force dark mode for now, since it contrasts better with the map.
@@ -55,6 +56,7 @@ export default function App() {
         <Overlay />
         <NavigationSidebar />
         <ChatSidebar />
+        <OnboardingSnackbar/>
       </Box>
     </ThemeProvider>
   );

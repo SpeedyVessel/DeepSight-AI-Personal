@@ -33,6 +33,12 @@ OLLAMA_HOST = os.getenv('OLLAMA_HOST', 'http://ollama:11434')
 EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
 EMBEDDER = OllamaEmbeddings(model=EMBED_MODEL, base_url=OLLAMA_HOST)
 
+# AI-Generated fix: Use collection name environment variable
+COLLECTION_NAME = os.getenv(
+    "MILVUS_COLLECTION_NAME",
+    f"weather_mgrs_data_{EMBED_MODEL.replace('-', '_')}"
+)
+
 VECTOR_STORE = None
 
 ### Utilities ###
@@ -167,7 +173,8 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
 
     logging.info(f"Milvus Setup: Creating embeddings using '{EMBED_MODEL}' and building the vector store...")
 
-    collection_name = "weather_mgrs_data"
+    # AI-Generated: Use COLLECTION_NAME instead of hardcoded value
+    collection_name = COLLECTION_NAME
     
     # Ensure collection is loaded before querying
     if utility.has_collection(collection_name):
@@ -200,7 +207,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
 
 ### Warm start ###
 
-def warm_start_vector_store(llm, collection_name: str = "weather_mgrs_data") -> None:
+def warm_start_vector_store(llm, collection_name: str = COLLECTION_NAME) -> None: # AI-fix: default collection to COLLECTION_NAME
     """
     Connects to Milvus, loads an existing collection into memory if present,
     warms embeddings and LLM, and sets the module-level VECTOR_STORE handle.

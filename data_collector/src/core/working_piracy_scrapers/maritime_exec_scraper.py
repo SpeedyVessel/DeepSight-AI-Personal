@@ -8,6 +8,17 @@ from ..base_scraper import BaseScraper
 from ..mappings.convert_nga_to_schema import convert_nga_to_schema
 import hashlib
 
+"""
+This scraper collects the publishing date and raw article text from the front page of Maritime Executive Piracy News.
+
+Since many articles lack specific dates/locations, the parser is set up to choose a date/location.
+For example, many articles say "happened in late April" or "in early June".
+The parser is set up to assign dates of 1, 15, and 28 for 'early', 'mid', and 'late', respectively.
+The parser will also estimate a location if specific coordinates are not listed.
+You can see this in rag_sqlite_app/jobs/piracy_jobs.py.
+"""
+
+
 class ScraperPiracyMaritimeExec(BaseScraper):
     def __init__(self, publisher):
         super().__init__("https://maritime-executive.com/piracy-news", publisher)

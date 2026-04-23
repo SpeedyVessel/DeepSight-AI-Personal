@@ -8,12 +8,22 @@ from ..base_scraper import BaseScraper
 from ..mappings.convert_nga_to_schema import convert_nga_to_schema
 import hashlib
 
+"""
+This scraper downloads ASAM (Anti-Shipping Activity Messages) geospatial files, loads, and then normalizes all the data.
+It returns a list of dictionaries. Each dictionary is one piracy incident. We've left the output in
+data_collector/src/core/unfinished_piracy_scrapers/gdb.json if you want to check it out.
+
+Since the keys in the output are already formatted to match the database schema, the parser only needs to provide a few missing keys.
+
+It is currently set up to hash the entire list to see if any changes have been made or new incidents added. As of April 12, 2026, it is not set up to hash each incident.
+"""
+
 class ScraperPiracyNGA(BaseScraper):
     def __init__(self, publisher):
         super().__init__("https://msi.nga.mil/Piracy", publisher)
         self.grid = "NGA_PIRACY_GLOBAL"
+
     # opens Chromium browser to home url specified by the calling function
-    # might change to a different browser later if it works better than Chromium
     def start_browser(self, p, home_url):
         browser = p.chromium.launch()
         context = browser.new_context(accept_downloads=True)
@@ -21,10 +31,8 @@ class ScraperPiracyNGA(BaseScraper):
         page.goto(home_url)
         return browser, context, page
 
-    # load_gdb, and normalize_gdf are methods Geodatabase scraper needs
-
-    # get data from File GeoDatabase
-    # AI made this cleaner/less error-prone for me
+    # extracts data from downloaded ASAM files
+    # AI made this cleaner/less error-prone
     def load_gdb(self, gdb_path: str, layer: str = None) -> gpd.GeoDataFrame:
         if not layer:
             layers = fiona.listlayers(gdb_path)
@@ -35,6 +43,7 @@ class ScraperPiracyNGA(BaseScraper):
 
         return gdf
 
+    # normalizes data extracted from load_gdb
     def normalize_gdf(self, gdf: gpd.GeoDataFrame):
         # Standardize coordinate system
         gdf = gdf.to_crs(epsg=4326)
@@ -57,7 +66,7 @@ class ScraperPiracyNGA(BaseScraper):
 
         return features
 
-    #hashes entire block of data
+    #hashes entire list of data
     def on_batch_hash(self, items):
         full_json = json.dumps(items, sort_keys=True)
         self.hash_scraped_data(full_json)

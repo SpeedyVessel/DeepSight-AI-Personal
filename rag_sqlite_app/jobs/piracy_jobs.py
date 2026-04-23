@@ -8,7 +8,7 @@ import hashlib
 
 ### Prompt ###
 
-# TODO: Potentially move prompt templates into their own folder/independant file per prompt.
+# TODO: Potentially move prompt templates into their own folder/independent file per prompt.
 
 # TODO: Test the effects of "You are a maritime security analyst," on the results. Theoretically, it should
 # improve smaller model's performance.
@@ -136,6 +136,15 @@ def _latlng_to_mgrs(parsed_data: dict, precision: int = 4) -> str:
 
     return mgrs_string
 
+def _fix_date(parsed_date: str) -> str: 
+    date_list = parsed_date.casefold().split("-")
+    day = "01" if date_list[2].lstrip().startswith("early") else "15" if date_list[2].lstrip().startswith("mid") else "28" if date_list[2].lstrip().startswith("late") else None
+    if day == None:
+        return parsed_date
+    fixed = f"{date_list[0]}-{date_list[1]}-{day}T00:00:00Z";
+    logging.info(f"Fixing date: {parsed_date} -> {fixed}")
+    return fixed
+
 
 ### Handlers ###
 
@@ -191,6 +200,12 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
                     'precision_rating': 'unknown',
                     'location_description': 'Location not specified'
                 }
+
+            if 'incident_date' in parsed_data:
+                parsed_data['incident_date'] = _fix_date(parsed_data['incident_date'])
+
+            if 'report_date' in parsed_data:
+                parsed_data['report_date'] = _fix_date(parsed_data['report_date'])
 
         # Attach source metadata for downstream jobs
         parsed_data['source_id'] = source_id

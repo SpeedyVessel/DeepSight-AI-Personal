@@ -30,3 +30,11 @@ body {
   border-top: 2px solid;
   margin: 0.9rem 0;
 }
+
+#onboarding-snackbar > div {
+  align-items: flex-start;
+}
+
+#onboarding-snackbar .MuiSnackbarContent-message > :first-child {
+  margin: 0;
+}

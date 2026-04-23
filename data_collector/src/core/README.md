@@ -1,6 +1,6 @@
 ## Abstract Base Scraper
 - This class handles common functionality that scrapers for each site will need
-    - MGRS Grid to lat/lon conversion
+    - MGRS Grid to lat/lon conversion (and vice versa)
     - Hashing of scraped data to see if data has changed since the last scrape
     - Verification of hashes to ensure hash from database was valid
     - Publishing data scraped from websites
@@ -10,7 +10,7 @@
 - To implement this class you will need to extend it and implement the scrape_website() and parse_content() methods
 - Suggested to add a new file inside the `core/` folder for each website you intended to get data from. 
 - Inside `core/meteo/` you can see examples of hitting a public api for a website
-- Inside `core/maritime_exec/` you can see examples of using a playwright headless browswer to scrape data from a website. 
+- Inside `core/working_piracy_scapers/` you can see examples of using a Playwright headless browser to scrape data from a website. 
 
 - After implementing a new scraper you will need to update `main.py`
     - Add a publisher to publish the new data.  Each website or api call is giving data in different formats, it will need to be parsed differently in `data_processor` to store it and pass it to `rag_sqlite_app`. 
