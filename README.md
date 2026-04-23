@@ -25,18 +25,23 @@ DeepSight-AI monitors various data sources for ocean-specific risks to ships hos
 
 ## Docker
 - Containers of modules, allows for standardized deployment of microservices
-    - Useful docker commands.  These commands all need to be run from the project root as they start with the Docker-Compose.yml file.  
+    - Useful docker commands.  These commands all need to be run from the project root as they start with the Docker-Compose.yml file.
+        - `docker-compose --profile full up -d build`
+            - Builds and starts all containers.
+            - This should be the only command you will need to get the whole system started.
+            - The -d option just prevents logging from appearing in your terminal window. You can see logs in Docker Desktop.
+            - If this does not work, or if you run into problems, the commands below may prove useful.
         - `docker-compose --profile <profile> up`
-            - brings all services that have <profile> listed in their profile list of the Docker-Compose file
+            - Starts all services that have <profile> listed in their profile list of the Docker-Compose file.
         - `docker-compose --profile <profile> stop`
-            - stops all running containers that have <profile> listed in their profile list of the Docker-Compose file
+            - Stops all running containers that have <profile> listed in their profile list of the Docker-Compose file.
         - `docker-compose --profile <profile> down`
-            - removes all images of services that have <profile> listed in their profile list of the Docker-Compose file
+            - Removes all images of services that have <profile> listed in their profile list of the Docker-Compose file.
         - `docker-compose --profile <profile> build`
-            - builds a new image based off of the Dockerfile in each service with that profile
-            - needs to be done when code changes, if you add a new import (`pip install` something new), or make changes to the Dockerfile itself
+            - Builds a new image based off of the Dockerfile in each service with that profile.
+            - Needs to be done when code changes, if you add a new import (`pip install` something new), or make changes to the Dockerfile itself.
         - `docker system prune -a --volumes`
-            - will delete *all* unused images and volumes (At least it will try to...you may need to double-check since there are often volumes left 'hanging' after prune)
+            - Will delete *all* unused images and volumes (At least it will try to...you may need to double-check since there are often volumes left 'hanging' after prune).
             
     - New profiles can be created, or unused profiles removed, just be sure to check the `depends on` block in the Docker-Compose file to ensure a services dependencies are included. 
 
