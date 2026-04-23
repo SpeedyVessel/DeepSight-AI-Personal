@@ -126,7 +126,7 @@ export default function ChatView({chat}: ChatViewProps) {
     return (
         <Paper elevation={2} sx={{width: '100%', height: '100%'}}>
             <Box sx={{display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflow: 'hidden'}}>
-                <Box ref={messageContainerRef} id="message-container" sx={{flexGrow: 1, width: '100%', display: 'flex', flexDirection: 'column', gap: 1, padding: 1, minHeight: 0, overflowY: 'auto'}}>
+                <Box ref={messageContainerRef} sx={{flexGrow: 1, width: '100%', display: 'flex', flexDirection: 'column', gap: 1, padding: 1, minHeight: 0, overflowY: 'auto'}}>
                     {chat.messages.map(msg =>
                         <Paper  key={msg.id} 
                                 sx={ResolveMessageStyle(msg)} 
@@ -141,7 +141,7 @@ export default function ChatView({chat}: ChatViewProps) {
                     )}
                     {chat.loadingText ? (<ChatLoading text={chat.loadingText}/>) : undefined}
                 </Box>
-                <Box id="input-container" sx={{display: "flex", width: '100%', flexDirection: 'row', minHeight: 0, flexShrink: 0, padding: 1, paddingTop: 0.5, gap: 1, borderTop: 1, borderColor: 'divider', backgroundColor: 'background.paper'}}>
+                <Box sx={{display: "flex", width: '100%', flexDirection: 'row', minHeight: 0, flexShrink: 0, padding: 1, gap: 1, borderTop: 1, borderColor: 'divider', backgroundColor: 'background.paper'}}>
                     {chat.isForRoute ? (
                         <Button variant="contained" sx={{flexGrow: 1, minHeight: 48}} onClick={() => AppState.Chat.applyRouteAnalysisToChat(chat.id)} title="Reanalyze the route, discarding the current analysis" disabled={routeChatIsBusy}>
                             Reanalyze Route
