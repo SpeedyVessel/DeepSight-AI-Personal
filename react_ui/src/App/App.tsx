@@ -9,6 +9,7 @@ import { ChatDataStore } from "./ChatSidebar/ChatDataStore";
 import { MapDataStore } from "./Map/MapDataStore";
 import { OnboardingSnackbar } from "./Onboarding/OnboardingSnackbar";
 import { useEffect } from "react";
+import { OnboardingFAB } from "./Onboarding/OnboardingFAB";
 
 // The app theme (forced to dark because it contrasts better with the map).
 const theme = createTheme({
@@ -72,6 +73,7 @@ export default function App() {
         <NavigationSidebar />
         <ChatSidebar />
         <OnboardingSnackbar/>
+        <OnboardingFAB/>
       </Box>
     </ThemeProvider>
   );

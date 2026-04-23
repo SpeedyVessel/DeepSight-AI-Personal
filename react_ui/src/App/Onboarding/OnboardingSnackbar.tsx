@@ -1,6 +1,6 @@
 import { Close } from "@mui/icons-material";
 import { IconButton, Snackbar, SnackbarCloseReason } from "@mui/material";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import { MarkdownAllowedElements } from "../ChatSidebar/ChatView";
 
@@ -28,6 +28,13 @@ export function OnboardingSnackbar() {
         if(reason === 'clickaway' || reason === 'escapeKeyDown') return;
         setOpen(false);
     }
+
+    // Listens for when the user presses the question mark FAB to open the onboarding message.
+    useEffect(() => {
+        const listener = () => setOpen(true);
+        window.addEventListener('requestOnboardingOpen', listener)
+        return () => window.removeEventListener('requestOnboardingOpen', listener);
+    }, [])
 
     return (
         <Snackbar   message={<Markdown allowedElements={MarkdownAllowedElements}>{OnboardingMessage}</Markdown>} 
