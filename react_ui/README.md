@@ -62,7 +62,30 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
 * Data Store file: [ChatDataStore.tsx](./src/App/ChatSidebar/ChatDataStore.tsx)
 
 ### Map
-**Chris TODO**
+* OpenLayers is a map library/API used in this project. It allows the program to:
+   * Render base map + vector layers
+   * Add/select/remove markers
+   * Draw lines between markers
+   * Render zone/heatmap overlays
+   * Consume camera commands `goTo`, `goToFeatureGroup`)
+* This module also contains a marker popup with weather/chat integration
+* Map module renders the interactive map and keeps the map features (markers, lines, and zones) synchronized with app state
+* MapDataStore is the source of truth for the map domain state
+* Core files:
+   * [MapView.tsx](./src/App/Map/MapView.tsx): top-level map wrapper
+   * [OpenLayersTest.tsx](./src/App/Map/OpenLayersTest.tsx): orchestration component for map lifecycle + wiring
+   * [MapDataStore.tsx](./src/App/Map/MapDataStore.tsx): map state, commands, and map events
+   * [types.ts](./src/App/Map/types.ts): map-specific feature/event/type contracts
+   * [index.tsx](./src/App/Map/index.tsx): map module exports
+* Hooks:
+   * [useMapInitialization.ts](./src/App/Map/hooks/useMapInitialization.ts): creates map instance, layers, overlays, and interaction handlers
+   * [useFeatureSync.ts](./src/App/Map/hooks/useFeatureSync.ts): reconciles store entities to OpenLayers features (add/update/prune)
+   * [useLayerVisibility.ts](./src/App/Map/hooks/useLayerVisibility.ts): applies UI visibility toggles to layers
+   * [useGoToRequest.ts](./src/App/Map/hooks/useGoToRequest.ts): consumes `goTo` / `goToFeatureGroup` camera requests
+* Components:
+  * [MarkerPopup.tsx](./src/App/Map/components/MarkerPopup.tsx): marker popup UI (weather/chat tabs and marker-scoped actions)
+* Utilities:
+  * [openLayersHelpers.ts](./src/App/Map/utils/openLayersHelpers.ts): shared map constants, style builders, and helper utilities
 
 ### Navigation Sidebar
 * Utilizes the custom [Sidebar](./src/MiscElements/Sidebar.tsx) component to add Route Planner functionality, which is currently the only subcomponent (located at [RoutePlanner.tsx](./src/App/NavigationSidebar/RoutePlanner/RoutePlanner.tsx)), and exporting route/marker data.
