@@ -14,12 +14,12 @@ const OverlayContainerStyle: SxProps = {
     height: 'auto',
     zIndex: 1,
     backgroundColor: 'transparent',
-    
+
     // Buttons take as much space as their contents need, then question input takes up 
     // half of the remaining space, and the other two inputs split the remaining space after.
     // Note that the question/mgrs inputs have a FormHelperText that shows input errors,
     // and dummy divs are used to position them correctly in the grid.
-    gridTemplateColumns: 'max-content 1fr 1fr 2fr max-content max-content',
+    gridTemplateColumns: 'max-content 0.75fr 0.75fr 2fr max-content max-content',
     gap: "0 16px",
     display: 'grid',
     padding: "16px",
