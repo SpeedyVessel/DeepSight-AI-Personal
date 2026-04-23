@@ -1,0 +1,29 @@
+import { Sidebar, SidebarDirection } from "../../MiscElements";
+import { Accordion, AccordionDetails, AccordionSummary, Box, Paper, Typography } from "@mui/material";
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { RoutePlanner } from "./RoutePlanner";
+import { useDataStoreValue } from "../DataStore";
+
+// Navigation sidebar component that contains the route planner and any future navigation-related features. 
+// It slides in from the left when opened, and can be closed by clicking the close button.
+export default function NavigationSidebar() {
+    const navSidebarOpen = useDataStoreValue('Navigation', s => s.sidebarOpen);
+
+    return (
+        <Sidebar open={navSidebarOpen} onCloseRequested={() => AppState.Navigation.closeSidebar()} onExport={() => AppState.Navigation.exportData()} title="Navigation" from={SidebarDirection.Left}>
+            <Box sx={{width: 'min(100vw, 30em)'}}>
+                <Paper elevation={3} sx={{width: '100%', height: '100%', padding: 0}}>
+                    {/*Can add more accordions for settings/user accounts, grid/weather/risk overlays, etc*/}
+                    <Accordion disableGutters>
+                        <AccordionSummary expandIcon={<ExpandMoreIcon />} className="hover-auto" title="Click to expand">
+                            <Typography component="span">Route Planning</Typography>
+                        </AccordionSummary>
+                        <AccordionDetails>
+                            <RoutePlanner />
+                        </AccordionDetails>
+                    </Accordion>
+                </Paper>
+            </Box>
+        </Sidebar>
+    )
+}

@@ -112,8 +112,10 @@ def handle_weather_data(message_data):
     db_access.insert_weather_data(source_id, location_id, hash_id, message_data)
     logger.info(f" [x] Weather data stored successfully for {grid} from {url}")
 
-    rag_data = build_rag_dataset(grid)
-    publisher.publish('rag.index', rag_data)
+    if both_data_ready(grid):
+        rag_data = build_rag_dataset(grid)
+        publisher.publish('rag.index', rag_data)
+        logger.info(f" [x] Weather and Wave data for {grid} sent to RAG for indexing")
 
     if request_id:
         db_access.update_pending_request(request_id, True, False)
@@ -154,8 +156,10 @@ def handle_wave_data(message_data):
     db_access.insert_wave_data(source_id, location_id, hash_id, message_data)
     logger.info(f" [x] Wave data stored successfully for {grid} from {url}")
 
-    rag_data = build_rag_dataset(grid)
-    publisher.publish('rag.index', rag_data)
+    if both_data_ready(grid):
+        rag_data = build_rag_dataset(grid)
+        publisher.publish('rag.index', rag_data)
+        logger.info(f" [x] Weather and Wave data for {grid} sent to RAG for indexing")
     
     if request_id:
         db_access.update_pending_request(request_id, False, True)
@@ -172,6 +176,16 @@ def handle_piracy_parsed(message_data):
 
     if not parsed_data:
         logger.warning("handle_piracy_parsed: empty parsed_data, skipping.")
+        return
+
+    # AI-Generated: Check for parsing errors indicated by the LLM and log a warning if found, skipping database insert for this record. 
+    # This allows us to avoid storing potentially unreliable data while still tracking that an attempt was made to parse this incident.
+    if parsed_data.get('parse_error'):
+        logger.warning(
+            "handle_piracy_parsed: parse_error for grid %s, skipping insert. Reason: %s",
+            grid,
+            parsed_data.get('parse_error_reason', 'unknown parse failure')
+        )
         return
 
     source_id = db_access.get_source_id(url)
@@ -430,6 +444,15 @@ def build_rag_dataset(grid):
         logger.info(f"Data being sent to RAG: {combined_data}")
 
     return combined_data
+
+def both_data_ready(grid):
+    """Returns True if weather and wave data is ready else False to help with extraneous indexing requests"""
+    location_id = db_access.get_location_id(grid)
+    if location_id is None:
+        return False
+    weather_results, _ = db_access.get_weather_data(location_id)
+    wave_results, _ = db_access.get_wave_data(location_id)
+    return bool(weather_results) and bool(wave_results)
 
 def build_piracy_rag_dataset(incident_id):
     """Fetch piracy incidents for a location to send to RAG"""
