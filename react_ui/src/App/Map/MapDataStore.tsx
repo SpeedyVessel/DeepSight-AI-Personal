@@ -51,7 +51,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES });
     }
 
-    // If Navigation is filtering to a single route, entities from other routes are hidden.
+    // AI-generated helper: If Navigation is filtering to a single route, entities from other routes are hidden.
     private isHiddenForVisibleRoute = (routeId: "default" | string): boolean => {
         const visibleRouteId = AppState.Navigation.getVisibleRouteId();
         return visibleRouteId ? visibleRouteId !== routeId : false;
@@ -72,7 +72,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return marker.ownerRouteId;
     };
 
-    // Prevent unnecessary line rewrites when marker paths are unchanged.
+    // AI fix: Prevent unnecessary line rewrites when marker paths are unchanged.
     private areMarkerIdsEqual = (left: readonly string[], right: readonly string[]): boolean => {
         if (left.length !== right.length) {
             return false;
@@ -132,7 +132,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
                 continue;
             }
 
-            // Keep the line if at least two markers remain connected.
+            // AI fix: Keep the line if at least two markers remain connected.
             const nextMarkerIds = line.markerIds.filter(markerId => markerId !== id);
             if (nextMarkerIds.length < 2) {
                 nextLines.delete(lineId);
@@ -142,7 +142,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             nextLines.set(lineId, { ...line, markerIds: nextMarkerIds });
         }
 
-        // Clear selection if the selected marker no longer exists.
+        // AI fix: Clear selection if the selected marker no longer exists.
         this.setState({ ...state, markers: nextMarkers, lines: nextLines, selectedMarkerId: state.selectedMarkerId === id ? undefined : state.selectedMarkerId });
         this.emitEvent({ type: "markerRemoved", marker });
         return true;
@@ -280,7 +280,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
         const nextLineData: LineData = {
             ...lineData,
-            // Preserve existing hidden state when refreshing line geometry. If this
+            // AI fix: Preserve existing hidden state when refreshing line geometry. If this
             // is a new line, derive visibility from the active route filter.
             hidden: lineData.hidden ?? existingLine?.hidden ?? this.isHiddenForVisibleRoute(routeId),
         };
