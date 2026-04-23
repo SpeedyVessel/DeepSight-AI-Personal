@@ -23,7 +23,7 @@ To build the frontend as a **standalone** application (not in the Docker environ
 
 To build the frontend with the rest of DeepSight AI, simply run a Docker profile that includes the UI (such as `full`). It automatically builds the frontend with `npm run containerDev`. You can access the frontend on the same port at http://localhost:5173/.
 
-However, changes made outside of the container (as in, in your IDE) aren't reflected in the container, meaning that you'll need to rebuild the container images to get frontend changes to propagate to the container.
+However, changes made outside of the container (as in, in your IDE) aren't reflected in the container, meaning that you'll need to restart or rebuild the container to get frontend changes to propagate.
 
 ## Entry Points
  * The highest-level entry point is in [index.tsx](./src/index.tsx).

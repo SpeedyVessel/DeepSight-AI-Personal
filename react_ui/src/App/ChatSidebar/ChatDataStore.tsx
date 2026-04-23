@@ -62,7 +62,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `navigation_data_${new Date().toISOString()}.json`;
+        a.download = `chat_data_${new Date().toISOString()}.json`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
