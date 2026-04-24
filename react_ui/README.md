@@ -49,20 +49,12 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
      * Component file: [Overlay.tsx](./src/App/Overlay/Overlay.tsx)
      * [More Info](#overlay)
 
- Rather than using React State **(TODO goto design decisions section, gotchas)**, these components are backed by data stores.
-
- * Data stores allow for global, synchronous access to shared state between components.
- * All data stores are classes that inherit from [DataStoreBase](./src/App/DataStore.tsx) and are accessible from the `AppState` global variable.
- * [DataStoreBase](./src/App/DataStore.tsx) subclasses must provide an object type, as a template parameter, that specifies the shape of the shared state.
- * Current [DataStoreBase](./src/App/DataStore.tsx) subclasses:
-     * [ChatDataStore.tsx](./src/App/ChatSidebar/ChatDataStore.tsx): contains chat data
-     * [NavigationDataStore.tsx](./src/App/NavigationSidebar/NavigationDataStore.tsx): contains route data
-     * [MapDataStore.tsx](./src/App/Map/MapDataStore.tsx): contains map data
+ Rather than using React State, these components are backed by data stores. [Read More Here](#data-stores)
 
 ### Chat Sidebar
 * [ChatSidebar](./src/App/ChatSidebar/ChatSidebar.tsx) utilizes the custom [Sidebar](./src/MiscElements/Sidebar.tsx) component to show all chats, facilate chat functionality, and export chat data.
 * [ChatSidebar](./src/App/ChatSidebar/ChatSidebar.tsx) subcomponents are reusable across the app and include:
-    * [ChatList](./src/App/ChatSidebar/ChatList.tsx): lists all chats, potentially scoped to a marker.
+    * [ChatList](./src/App/ChatSidebar/ChatList.tsx): lists all given chats, potentially scoped to a marker.
     * [ChatView](./src/App/ChatSidebar/ChatView.tsx): view for a specific chat; this is where the user can send messages and see LLM responses.
     * [ChatTitle](./src/App/ChatSidebar/ChatSidebar.tsx): title for the chat; differs based on whether it's for a [ChatList](./src/App/ChatSidebar/ChatList.tsx) or [ChatView](./src/App/ChatSidebar/ChatView.tsx), and if the [ChatList](./src/App/ChatSidebar/ChatList.tsx) is scoped to a particular marker.
 * Component file: [ChatSidebar.tsx](./src/App/ChatSidebar/ChatSidebar.tsx)
@@ -121,3 +113,31 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
 * When the user creates a marker or opens a marker popup, the MGRS is autofilled with its coordinates and the ID of the marker is recorded.
 * If the MGRS is from manual user input, clicking `Go` or pressing `Enter` will create a new marker.
 * Component file: [Overlay.tsx](./src/App/Overlay/Overlay.tsx)
+
+## Data Stores
+Data stores allow for global, synchronous access to shared state between components.
+
+ * All data stores are classes that inherit from [DataStoreBase](./src/App/DataStore.tsx) and are accessible from the `AppState` global variable.
+ * [DataStoreBase](./src/App/DataStore.tsx) subclasses must provide an object type, as a template parameter, that specifies the shape of the shared state.
+ * Current [DataStoreBase](./src/App/DataStore.tsx) subclasses:
+     * [ChatDataStore.tsx](./src/App/ChatSidebar/ChatDataStore.tsx): contains chat data
+     * [NavigationDataStore.tsx](./src/App/NavigationSidebar/NavigationDataStore.tsx): contains route data
+     * [MapDataStore.tsx](./src/App/Map/MapDataStore.tsx): contains map data
+
+### Why data stores?
+We needed a way for components to share state such that we could have different components act as a view over common data, while also emitting events that specify what exactly changed. There are two possible approaches to this, React `Context` and data stores.
+
+We initially had an app-wide `AppContext`, but React's asynchronous nature made this impractical. If an event is dispatched synchronously and a listener assumes that the new data is already applied, you get a race condition if the listener tries to read the shared state, since the state is stale. You could jump through some hoops and make the event dispatching asynchronous, but it gets messy and error-prone. As an example, suppose you create a new chat, which emits a `newChat` event, then a component wants to add something to that chat (maybe marking it unread or loading, or adding a message). To do that, it has to access and modify an object that isn't in the state yet, making it an error. You could change the event to dispatch before the state update, but what if some code gets added later that rejects the request to update state, and that's not reflected in the vent? It's very brittle to changes. You could keep a queue of change events that gets dispatched in a `useEffect` whenever the `chat` array dependency changes, but that's difficult to read and adds a point of failure.
+
+To avoid async pitfalls and difficult-to-extend code, we chose to create data stores using React's `useSyncExternalStore`. This keeps a state object's updates synchronous, while allowing React to render off of changed state asynchronously.
+
+### Data store usage and design decisions
+Our data store design and usage follows a certain convention. There are two types of interactions: **commands** and **events**.
+* **Commands** are synchronous requests for a state change.
+* **Events** describe the result of a command (or, generally, a change in state) and are dispatched synchronously to listeners.
+
+Anything (React components, endpoints, free functions) can make **commands** and listen for **events** from anywhere in the frontend.
+
+**Commands** strictly return whether or not the **command** was successful. They do not return the result of the **command**, that is strictly dispatched as an **event**. This decision was made to avoid a double-notification for entities that give commands and listen for events that the commands they give can cause. For instance, if we allowed commands to return the result of their actions, a component that listens for a `newChat` event but also creates a new chat as part of its logic may get the `chatId` as a return value, and do something, but also have its listener get the `chatId` and do something else. This would make where the logic for processing command results should go confusing/potentially bug-prone for consumers. However, this design decision may be worth reconsidering since some code could be cleaned up if commands returned results, though it would require programmer discipline to avoid issues.
+
+More about the design decisions and 'gotchas' can be read [here](./src/App/DataStore.tsx#L13).

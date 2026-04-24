@@ -6,6 +6,7 @@ export type DataStoreListener = () => void;
 
 // The base type of any state object that a data store uses.
 export interface StateInterfaceBase {
+    // The name of the data store.
     readonly name: string;
 }
 
@@ -13,7 +14,7 @@ export interface StateInterfaceBase {
 // There should only be one instance per domain. A good pattern is that 'final' subclasses should have private constructors and a static
 //  'Initialize' function that passes an instance of itself to DataStoreBase, then call that function in App.tsx. It should be idempotent.
 // Subclasses should implement commands for state mutation and event emission.
-//  - Events are no longer strictly necessary anymore, since state changes are communicated through `useSyncExternalStore` (or its associate `use` wrapper),
+//  - Events aren't the only way to communicate changes, since state changes are communicated through `useSyncExternalStore` (or its associate `use` wrapper),
 //      but they are needed when accurate side effects are needed. For instance, the chat data store will cause dependent components to update
 //      when a chat is added, removed, or otherwise changed, and those dependent components could just use a `useEffect` to react to a generic 
 //      change in the chat array. But if they need to know exactly if something was added, removed, or modified and which chat was actually changed,
