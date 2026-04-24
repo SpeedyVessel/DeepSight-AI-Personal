@@ -254,7 +254,6 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     // Gets all zones as a copy.
     // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
-    // todo remove or replace with getZones, since it returns a ReadonlyMap which should be sufficient for immutability
     getAllZones = (): readonly Readonly<ZoneData>[] => {
         return Array.from(this.getState().zones.values());
     };
@@ -409,7 +408,6 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     // Gets all lines as a copy.
     // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
     // should use `useDataStoreValue` for reactive updates instead of calling this function directly.
-    // todo remove or replace with getLines, since it returns a ReadonlyMap which should be sufficient for immutability
     getAllLines = (): readonly Readonly<LineData>[] => {
         return Array.from(this.getState().lines.values());
     };
