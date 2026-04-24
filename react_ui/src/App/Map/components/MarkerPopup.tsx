@@ -11,7 +11,7 @@ import { useDataStoreValue } from "../../DataStore";
 import type { GridSections } from "../../../API/API";
 import { EditableTypography } from "../../../MiscElements";
 import ChatView from "../../ChatSidebar/ChatView";
-import { ChatTitle } from "../../ChatSidebar/ChatSidebar";
+import ChatTitle from "../../ChatSidebar/ChatTitle";
 import ChatList from "../../ChatSidebar/ChatList";
 
 // MarkerPopup renders marker-scoped weather + chat UX inside an OL overlay host.

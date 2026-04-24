@@ -56,7 +56,7 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
 * [ChatSidebar](./src/App/ChatSidebar/ChatSidebar.tsx) subcomponents are reusable across the app and include:
     * [ChatList](./src/App/ChatSidebar/ChatList.tsx): lists all given chats, potentially scoped to a marker.
     * [ChatView](./src/App/ChatSidebar/ChatView.tsx): view for a specific chat; this is where the user can send messages and see LLM responses.
-    * [ChatTitle](./src/App/ChatSidebar/ChatSidebar.tsx): title for the chat; differs based on whether it's for a [ChatList](./src/App/ChatSidebar/ChatList.tsx) or [ChatView](./src/App/ChatSidebar/ChatView.tsx), and if the [ChatList](./src/App/ChatSidebar/ChatList.tsx) is scoped to a particular marker.
+    * [ChatTitle](./src/App/ChatSidebar/ChatTitle.tsx): title for the chat; differs based on whether it's for a [ChatList](./src/App/ChatSidebar/ChatList.tsx) or [ChatView](./src/App/ChatSidebar/ChatView.tsx), and if the [ChatList](./src/App/ChatSidebar/ChatList.tsx) is scoped to a particular marker.
 * Component file: [ChatSidebar.tsx](./src/App/ChatSidebar/ChatSidebar.tsx)
 * Data Store file: [ChatDataStore.tsx](./src/App/ChatSidebar/ChatDataStore.tsx)
 
