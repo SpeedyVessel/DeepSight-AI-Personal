@@ -67,7 +67,7 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
    * Add/select/remove markers
    * Draw lines between markers
    * Render zone/heatmap overlays
-   * Consume camera commands `goTo`, `goToFeatureGroup`)
+   * Consume camera commands (`goTo`, `goToFeatureGroup`)
 * This module also contains a marker popup with weather/chat integration
 * Map module renders the interactive map and keeps the map features (markers, lines, and zones) synchronized with app state
 * MapDataStore is the source of truth for the map domain state
@@ -88,8 +88,13 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
   * [openLayersHelpers.ts](./src/App/Map/utils/openLayersHelpers.ts): shared map constants, style builders, and helper utilities
 
 ### Navigation Sidebar
-* Utilizes the custom [Sidebar](./src/MiscElements/Sidebar.tsx) component to add Route Planner functionality, which is currently the only subcomponent (located at [RoutePlanner.tsx](./src/App/NavigationSidebar/RoutePlanner/RoutePlanner.tsx)), and exporting route/marker data.
-* The Route Planner renders a list of [Routes](./src/App/NavigationSidebar/NavigationDataStore.tsx#L6), and facilitates renaming routes (by double clicking the name, which is an [EditableTypography](./src/MiscElements/EditableTypography.tsx)), removing routes, panning a route into view, and selecting the current route to show on the map.
+* Utilizes the custom [Sidebar](./src/MiscElements/Sidebar.tsx) component to add [RoutePlanner](./src/App/NavigationSidebar/RoutePlanner/RoutePlanner.tsx) functionality, which is currently the only subcomponent, and exporting route/marker data.
+* The [RoutePlanner](./src/App/NavigationSidebar/RoutePlanner/RoutePlanner.tsx) renders a list of [Routes](./src/App/NavigationSidebar/NavigationDataStore.tsx#L6), and facilitates:
+    * Renaming routes (by double clicking the name, which is an [EditableTypography](./src/MiscElements/EditableTypography.tsx))
+    * Removing routes
+    * Panning a route into view
+    * Selecting the current route to show on the map
+    * Evaluating routes (see [applyRouteAnalysisToChat](./src/App/ChatSidebar/ChatDataStore.tsx#L152) for implementation)
 * Route Planner subcomponents include:
     * [NewRouteDialog](./src/App/NavigationSidebar/RoutePlanner/NewRouteDialog.tsx): A MUI `Dialog` that prompts the user to create and name the new route.
         * **Route names must be unique!**
@@ -99,6 +104,13 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
 
 ### Onboarding Snackbar
 * Currently, it's a very simple MUI `Snackbar` that renders markdown describing how to use the app.
+* There's also a FAB that's absolutely positioned in the lower left corner to open the snackbar, see [OnboardingFAB.tsx](./src/App/Onboarding/OnboardingFAB.tsx)
 * Component file: [OnboardingSnackbar.tsx](./src/App/Onboarding/OnboardingSnackbar.tsx)
 
 ### Overlay
+* Contains controls to open the sidebars, switch routes, and create chats for a given MGRS coordinate.
+* Includes basic validation for MGRS (using the [MGRS helpers](./src/Helpers/MRGS.tsx)) and question length.
+* The route switcher `Autocomplete` control stays in sync with the [RoutePlanner](./src/App/NavigationSidebar/RoutePlanner/RoutePlanner.tsx).
+* When the user creates a marker or opens a marker popup, the MGRS is autofilled with its coordinates and the ID of the marker is recorded.
+* If the MGRS is from manual user input, clicking `Go` or pressing `Enter` will create a new marker.
+* Component file: [Overlay.tsx](./src/App/Overlay/Overlay.tsx)
