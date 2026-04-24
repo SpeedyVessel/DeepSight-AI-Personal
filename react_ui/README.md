@@ -141,3 +141,11 @@ Anything (React components, endpoints, free functions) can make **commands** and
 **Commands** strictly return whether or not the **command** was successful. They do not return the result of the **command**, that is strictly dispatched as an **event**. This decision was made to avoid a double-notification for entities that give commands and listen for events that the commands they give can cause. For instance, if we allowed commands to return the result of their actions, a component that listens for a `newChat` event but also creates a new chat as part of its logic may get the `chatId` as a return value, and do something, but also have its listener get the `chatId` and do something else. This would make where the logic for processing command results should go confusing/potentially bug-prone for consumers. However, this design decision may be worth reconsidering since some code could be cleaned up if commands returned results, though it would require programmer discipline to avoid issues.
 
 More about the design decisions and 'gotchas' can be read [here](./src/App/DataStore.tsx#L13).
+
+### How do I use a field in a data store's state in a component?
+Use [useDataStoreValue](./src/App/DataStore.tsxL#105) to select the value you want. Almost every component has an example of what this looks like. You can use them in the same way you can use values from React's `useState` (as a dependency in a hook, rendering, etc).
+
+### How can I use data stores to command a specific component to do something?
+There are two approaches the app uses, and it's possible to think up more:
+* **Tokens**: Have a field in the state that represents a request, and have a side effect in the component that processes the request that runs when that field changes. Then make a command that sets the field to the new request. The `MapDataStore`'s [goTo](./src/App/Map/MapDataStore.tsxL#380) command + effect in [useGoToRequest](./src/App/Map/hooks/useGoToRequest.ts) is a good example.
+* **Events**: Make a command whose only action is to dispatch an event that details the request, then the component(s) that need to process those events can listen for them. The `ChatDataStore`'s [focusChatInSidebar](./src/App/ChatSidebar/ChatDataStore.tsx#L282) command + listener in [ChatSidebar](./src/App/ChatSidebar/ChatSidebar.tsx#L105) is a good example.
