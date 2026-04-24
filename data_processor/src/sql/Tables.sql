@@ -1,6 +1,6 @@
 DROP TABLE IF EXISTS weather_readings CASCADE;
 DROP TABLE IF EXISTS wave_readings CASCADE;
-DROP TABLE IF EXISTS cyclone_fix CASCADE;
+--DROP TABLE IF EXISTS cyclone_fix CASCADE;
 DROP TABLE IF EXISTS source_hashes CASCADE;
 DROP TABLE IF EXISTS locations CASCADE;
 DROP TABLE IF EXISTS sources CASCADE;
@@ -28,17 +28,18 @@ CREATE TABLE IF NOT EXISTS source_hashes (
     UNIQUE(source_id, location_id)
 );
 
-CREATE TABLE IF NOT EXISTS cyclone_fix (
-    report_id SERIAL PRIMARY KEY,
-    source_id INT REFERENCES sources(source_id) ON DELETE CASCADE,
-    location_id INT REFERENCES locations(location_id) ON DELETE CASCADE,
-    system_name VARCHAR(255),
-    fix_time VARCHAR(50),
-    dvorak_t_number TEXT,
-    imagery_source TEXT,
-    air_pressure_mb INT,
-    raw_json_data JSONB
-);
+
+--CREATE TABLE IF NOT EXISTS cyclone_fix (
+--    report_id SERIAL PRIMARY KEY,
+--    source_id INT REFERENCES sources(source_id) ON DELETE CASCADE,
+--    location_id INT REFERENCES locations(location_id) ON DELETE CASCADE,
+--    system_name VARCHAR(255),
+--    fix_time VARCHAR(50),
+--    dvorak_t_number TEXT,
+--    imagery_source TEXT,
+--    air_pressure_mb INT,
+--    raw_json_data JSONB
+--);
 
 CREATE TABLE IF NOT EXISTS weather_readings (
     reading_id SERIAL PRIMARY KEY,

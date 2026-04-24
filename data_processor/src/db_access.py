@@ -153,31 +153,31 @@ class DB_Access:
                 conn.close()
         return hash_id
 
-    def insert_cyclone_data(self, hash_id, new_data, grid):
-        """Insert cyclone fix record record if data exists"""
-        with self.db_connection_lock:
-            conn = self.get_db_connection()
-            cur = conn.cursor()
-            try:
-                if new_data:
-                    print("Inserting cyclone data...")
-                    cur.execute("""
-                        INSERT INTO cyclone_fix
-                        (hash_id, system_name, fix_time, grid, dvorak_t_number, imagery_source, raw_json_data)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s); """,
-                        (
-                            hash_id, new_data.get('system'), new_data.get('fix_time'), grid,
-                            new_data.get('dvorak'), new_data.get('source'), json.dumps(new_data, default=str)
-                        ))
-                    print(f"Cyclone data stored for system: {new_data.get('system')}")
-                else:
-                    print("Cyclone data doesn't exist.")
-            except Exception as e:
-                self.logger.warning(f"Failed to insert cyclone data: {e}")
-                conn.rollback()
-            finally:
-                cur.close()
-                conn.close()
+    # def insert_cyclone_data(self, hash_id, new_data, grid):
+    #     """Insert cyclone fix record if data exists"""
+    #     with self.db_connection_lock:
+    #         conn = self.get_db_connection()
+    #         cur = conn.cursor()
+    #         try:
+    #             if new_data:
+    #                 print("Inserting cyclone data...")
+    #                 cur.execute("""
+    #                     INSERT INTO cyclone_fix
+    #                     (hash_id, system_name, fix_time, grid, dvorak_t_number, imagery_source, raw_json_data)
+    #                     VALUES (%s, %s, %s, %s, %s, %s, %s); """,
+    #                     (
+    #                         hash_id, new_data.get('system'), new_data.get('fix_time'), grid,
+    #                         new_data.get('dvorak'), new_data.get('source'), json.dumps(new_data, default=str)
+    #                     ))
+    #                 print(f"Cyclone data stored for system: {new_data.get('system')}")
+    #             else:
+    #                 print("Cyclone data doesn't exist.")
+    #         except Exception as e:
+    #             self.logger.warning(f"Failed to insert cyclone data: {e}")
+    #             conn.rollback()
+    #         finally:
+    #             cur.close()
+    #             conn.close()
 
     def insert_weather_data(self, source_id, location_id, hash_id, message_data):
         """
@@ -442,28 +442,28 @@ class DB_Access:
 
     # -- Read Query Helpers --
     
-    def read_cyclone_data(self) -> list:
-        conn = self.get_db_connection()
-        cur = conn.cursor()
-        cyclone_data = None
-        try:
-            # Cyclone data
-            cur.execute("""
-                SELECT s.url, cf.system_name, cf.fix_time, l.grid
-                FROM cyclone_fix cf
-                JOIN sources s ON cf.source_id = s.source_id
-                JOIN locations l ON cf.location_id = l.location_id
-                ORDER BY cf.created_at;
-            """)
-            cyclone_data = cur.fetchall()
-            self.logger.info(f'Found {len(cyclone_data)} rows in Cyclone data')
-        except Exception as e:
-            print(f"Error can't read query {e}")
-        finally:
-            cur.close()
-            conn.close()
-
-        return cyclone_data
+    # def read_cyclone_data(self) -> list:
+    #     conn = self.get_db_connection()
+    #     cur = conn.cursor()
+    #     cyclone_data = None
+    #     try:
+    #         # Cyclone data
+    #         cur.execute("""
+    #             SELECT s.url, cf.system_name, cf.fix_time, l.grid
+    #             FROM cyclone_fix cf
+    #             JOIN sources s ON cf.source_id = s.source_id
+    #             JOIN locations l ON cf.location_id = l.location_id
+    #             ORDER BY cf.created_at;
+    #         """)
+    #         cyclone_data = cur.fetchall()
+    #         self.logger.info(f'Found {len(cyclone_data)} rows in Cyclone data')
+    #     except Exception as e:
+    #         print(f"Error can't read query {e}")
+    #     finally:
+    #         cur.close()
+    #         conn.close()
+    #
+    #     return cyclone_data
 
     def read_weather_data(self) -> list:
         conn = self.get_db_connection()

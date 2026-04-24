@@ -4,6 +4,8 @@
   - The Data Processor is a core backend service responsible for managing marine data collection, storage, and retrieval.
   - It acts as the central link between the UI, scrapers, RabbitMQ, PostgreSQL, and the RAG system.
   - This service ensures that every user request for an MGRS grid is fulfilled, either immediately from the database or by triggering the scrapers to collect fresh data when necessary.
+  - Previous teams included blocks of code for handling cyclone data, but as of May 2026, it is not used.
+    - We have left cyclone code in the files (`db_access.py` and `Tables.sql`), but commented it out in case future teams want to use it.
 
 ## This service manages:
   - UI request
