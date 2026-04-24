@@ -1,8 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { EventBus } from "../Helpers";
 
-// todo design improvement: useDataStoreValue could return a tuple for setters, similar to useState
-
 // Used by useDataStoreValue to listen for changes.
 export type DataStoreListener = () => void;
 

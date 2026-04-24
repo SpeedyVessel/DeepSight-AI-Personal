@@ -98,7 +98,7 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
 * Route Planner subcomponents include:
     * [NewRouteDialog](./src/App/NavigationSidebar/RoutePlanner/NewRouteDialog.tsx): A MUI `Dialog` that prompts the user to create and name the new route.
         * **Route names must be unique!**
-    * [RPMarker](./src/App/NavigationSidebar/RoutePlanner/RPMarker.tsx): A single [Route](./src/App/NavigationSidebar/NavigationDataStore.tsx#L6) is rendered in the sidebar as a list of these components. They effectively render a `MarkerData` (**TODO link to MarkerData with line number**) as a list item, and facilitate panning to the marker's location, renaming the marker (by double clicking the name, which is an [EditableTypography](./src/MiscElements/EditableTypography.tsx)), and deleting the marker.
+    * [RPMarker](./src/App/NavigationSidebar/RoutePlanner/RPMarker.tsx): A single [Route](./src/App/NavigationSidebar/NavigationDataStore.tsx#L6) is rendered in the sidebar as a list of these components. They effectively render a [MarkerData](./src/App/types.ts#L25) as a list item, and facilitate panning to the marker's location, renaming the marker (by double clicking the name, which is an [EditableTypography](./src/MiscElements/EditableTypography.tsx)), and deleting the marker.
 * Component file: [NavigationSidebar.tsx](./src/App/NavigationSidebar/NavigationSidebar.tsx)
 * Data Store file: [NavigationDataStore.tsx](./src/App/NavigationSidebar/NavigationDataStore.tsx)
 

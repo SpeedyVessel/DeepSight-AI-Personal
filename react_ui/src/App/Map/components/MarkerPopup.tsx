@@ -8,7 +8,7 @@ import ThunderstormOutlinedIcon from "@mui/icons-material/ThunderstormOutlined";
 import GrainOutlinedIcon from "@mui/icons-material/GrainOutlined";
 import type { MarkerData } from "../../types";
 import { useDataStoreValue } from "../../DataStore";
-import type { SidebarResponse } from "../../../API/API";
+import type { GridSections } from "../../../API/API";
 import { EditableTypography } from "../../../MiscElements";
 import ChatView from "../../ChatSidebar/ChatView";
 import { ChatTitle } from "../../ChatSidebar/ChatSidebar";
@@ -17,7 +17,7 @@ import ChatList from "../../ChatSidebar/ChatList";
 // MarkerPopup renders marker-scoped weather + chat UX inside an OL overlay host.
 // Weather prefers backend grid-section data, then falls back to coordinate-based
 // Open-Meteo data so the popup stays useful when section data is missing.
-type GridWeatherData = NonNullable<NonNullable<SidebarResponse["weather"]>["data"]>;
+type GridWeatherData = NonNullable<NonNullable<GridSections["weather"]>["data"]>;
 
 export interface MarkerPopupProps {
     marker: MarkerData;

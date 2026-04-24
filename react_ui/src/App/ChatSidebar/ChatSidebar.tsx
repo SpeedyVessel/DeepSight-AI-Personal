@@ -33,10 +33,20 @@ function DefaultChatTitle({explicitMarkerId, onNewChatRequested}: {explicitMarke
 
 // Props for ChatTitle
 export interface ChatTitleProps {
-    onUnfocusChatRequested: () => void; // When showing a ChatView, this is called when the user wants to go back to the ChatList.
-    readonly focusedChat: Chat | null // When showing a ChatView, this is the current Chat being rendered.
-    readonly explicitMarkerId?: string; // When given, places a 'New Chat' button in the default (ChatList) title that creates chats linked to this marker ID, and prevents the close button from doing anything. Intended for non-sidebar use.
-    onNewChatRequested?: (markerId: string) => void; // Ignored unless explicitMarkerId is given. Called when the 'New Chat' button is clicked. Intended for non-sidebar use.
+    // When showing a ChatView, this is called when the user wants to go back to the ChatList.
+    onUnfocusChatRequested: () => void;
+
+    // When showing a ChatView, this is the current Chat being rendered.
+    readonly focusedChat: Chat | null;
+
+    // When given, places a 'New Chat' button in the default (ChatList) title that creates chats 
+    // linked to this marker ID, and prevents the close button from doing anything. Intended for 
+    // non-sidebar use.
+    readonly explicitMarkerId?: string;
+
+    // Ignored unless explicitMarkerId is given. Called when the 'New Chat' button is clicked. 
+    // Intended for non-sidebar use.
+    onNewChatRequested?: (markerId: string) => void;
 }
 
 // Helper for the sidebar title with all of the buttons when in a ChatView (individual chat).

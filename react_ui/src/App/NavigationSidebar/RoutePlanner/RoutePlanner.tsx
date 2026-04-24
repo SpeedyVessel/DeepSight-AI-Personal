@@ -102,7 +102,7 @@ export default function RoutePlanner() {
         AppState.Chat.newRouteChat(route.routeId, route.routeName);
     }, [sortedMarkers, routes]);
 
-    //todo select route as well
+    // Pans the route into view.
     const onPanToRoute = useCallback((routeId: string, routeIdx: number) => {
         const markerIds = sortedMarkers.get(routeId)?.map(([, marker]) => marker.id) ?? [];
         if(markerIds.length === 0) return;

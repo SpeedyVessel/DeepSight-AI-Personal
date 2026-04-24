@@ -12,7 +12,7 @@ import type { OpenLayersTestProps } from "./types";
 import type { MarkerData } from "../types";
 import { useDataStoreValue } from "../DataStore";
 import MarkerPopup from "./components/MarkerPopup";
-import type { SidebarResponse } from "../../API/API";
+import type { GridSections } from "../../API/API";
 import { useGoToFeatureGroupRequest, useGoToRequest } from "./hooks/useGoToRequest";
 import { useLayerVisibility } from "./hooks/useLayerVisibility";
 import { useLineFeatureSync, useMarkerFeatureSync, useZoneFeaturePrune } from "./hooks/useFeatureSync";
@@ -44,7 +44,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const popupMarkerId = useDataStoreValue("MapData", (state) => state.selectedMarkerId);
 
     const [popupTab, setPopupTab] = useState(0);
-    const [gridSectionsByMgrs, setGridSectionsByMgrs] = useState(new globalThis.Map<string, SidebarResponse>());
+    const [gridSectionsByMgrs, setGridSectionsByMgrs] = useState(new globalThis.Map<string, GridSections>());
 
     const mapDivRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<OLMap | null>(null);
@@ -130,7 +130,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         gridSectionInFlightRef.current.add(mgrsText);
         void globalThis.Endpoint.getGridSections(mgrsText)
             .then((response) => {
-                const sidebar: SidebarResponse = response as SidebarResponse;
+                const sidebar: GridSections = response as GridSections;
                 setGridSectionsByMgrs((prev) => {
                     const next = new globalThis.Map(prev);
                     next.set(mgrsText, sidebar);

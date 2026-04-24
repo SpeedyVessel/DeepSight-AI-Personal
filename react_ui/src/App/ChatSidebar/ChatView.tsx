@@ -82,7 +82,9 @@ export const MarkdownAllowedElements = [
     "h6"
 ];
 
+// Props for the ChatView.
 export interface ChatViewProps {
+    // The Chat to render.
     chat: Chat | null;
 }
 

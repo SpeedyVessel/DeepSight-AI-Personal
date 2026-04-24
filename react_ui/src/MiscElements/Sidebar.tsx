@@ -13,13 +13,26 @@ export enum SidebarDirection {
 
 // Props for Sidebar component.
 export interface SidebarProps {
-    children: ReactNode; // Content of the component.
-    title?: string | ReactNode; // Title of the sidebar. If not a string, then you must handle making 'helper' buttons (back, close, etc).
-    from?: SidebarDirection; // Direction the sidebar comes out from.
-    open?: boolean; // Whether the sidebar is currently open.
-    onCloseRequested?: () => void; // Callback invoked when the 'close' button is clicked. No effect when 'title' isn't a string.
-    sx?: SxProps; // MUI style to forward. Some things may get overwritten to facilitate transforms.
-    onExport?: () => void; // If given, an export button will appear next to the close button, and this callback is called when clicked. No effect if `title` is not a string. 
+    // Content of the component.
+    children: ReactNode;
+
+    // Title of the sidebar. If not a string, then you must handle making 'helper' buttons (back, close, etc).
+    title?: string | ReactNode;
+
+    // Direction the sidebar comes out from.
+    from?: SidebarDirection;
+
+    // Whether the sidebar is currently open.
+    open?: boolean;
+
+    // Callback invoked when the 'close' button is clicked. No effect when 'title' isn't a string.
+    onCloseRequested?: () => void; 
+
+    // MUI style to forward. Some things may get overwritten to facilitate transforms.
+    sx?: SxProps;
+
+    // If given, an export button will appear next to the close button, and this callback is called when clicked. No effect if `title` is not a string. 
+    onExport?: () => void; 
 }
 
 let sidebarCounter = 1; // used for assigning a numerical ID to each Sidebar, incremented on each new sidebar. Used for zIndex/depth calculation

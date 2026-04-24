@@ -1,39 +1,55 @@
 import { flattenMarker, flattenRoute } from "../../Helpers/Serialization";
 import { DataStoreBase, StateInterfaceBase } from "../DataStore";
-import { AppEventBase, AppSidebar, AppSidebarVisibilityChangedEvent, MarkerData } from "../types";
+import { AppEventBase, AppSidebar, AppSidebarVisibilityChangedEvent, DeepReadonly, MarkerData } from "../types";
 
 // Object that describes a route.
 export interface Route {
+    // The name of the route.
     readonly routeName: string;
+
+    // The ID of the route.
     readonly routeId: string;
 }
 
 // State object type for navigation data store.
 export interface NavigationState extends StateInterfaceBase {
+    // Whether the sidebar is open.
     readonly sidebarOpen: boolean;
+
+    // Whether the NewRouteDialog is open.
     readonly newRouteDialogOpen: boolean;
-    readonly routes: Route[];
+
+    // The list of routes.
+    readonly routes: DeepReadonly<Route[]>;
+
+    // The index of the route currently isolated on the map.
     readonly openRouteIndex: number;
 }
 
 // Event object for when a new route is added.
 export interface NewRouteEvent extends AppEventBase<'newRoute'>{
+    // The created route.
     readonly route: Route;
 }
 
 // Event object for when a route is removed
 export interface RemoveRouteEvent extends AppEventBase<'removeRoute'>{
+    // The ID of the removed route.
     readonly routeId: string;
 }
 
 // Event object for when a marker is panned to from the route planner
 export interface FocusMarkerEvent extends AppEventBase<'focusMarker'>{
+    // The ID of the marker that's getting panned to.
     readonly markerId: string;
 }
 
 // Event object for when a route is renamed.
 export interface RouteNameChangedEvent extends AppEventBase<'routeNameChanged'>{
+    // The ID of the route that was renamed.
     readonly routeId: string;
+
+    // The new name of the route.
     readonly newName: string;
 }
 
