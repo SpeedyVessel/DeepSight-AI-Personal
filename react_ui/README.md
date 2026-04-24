@@ -33,16 +33,21 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
  ## Components Overview and Breakdown
 
  There are five primary React components that drive the frontend:
- 1. **Chat Sidebar**: A vertical sidebar that comes in from the right side of the screen; it displays all chats that the user has made. **(TODO link to breakdown sections after file links)**
+ 1. **Chat Sidebar**: A vertical sidebar that comes in from the right side of the screen; it displays all chats that the user has made.
      * Component file: [ChatSidebar.tsx](./src/App/ChatSidebar/ChatSidebar.tsx)
+     * [More Info](#chat-sidebar)
  2. **Map**: OpenLayers-driven map that also handles rendering markers, lines, zones, and marker popups. All other components are overlaid on top of the Map.
      * Component file: [MapView.tsx](./src/App/Map/MapView.tsx)
+     * [More Info](#map)
  3. **Navigation Sidebar**: A vertical sidebar that comes in from the left side of the screen; it contains the Route Planner, which lets users plot a route that's composed of markers connected by lines.
      * Component file: [NavigationSidebar.tsx](./src/App/NavigationSidebar/NavigationSidebar.tsx)
+     * [More Info](#navigation-sidebar)
  4. **Onboarding Snackbar**: A snackbar (closeable popover) that includes basic usage information.
      * Component file: [OnboardingSnackbar.tsx](./src/App/Onboarding/OnboardingSnackbar.tsx)
+     * [More Info](#onboarding-snackbar)
  5. **Overlay**: Includes buttons to open/close the sidebars, as well as inputs to enter MGRS coordinates to pan to and ask questions about. It also includes an `Autocomplete` (dropdown with search capability) for switching between routes.
      * Component file: [Overlay.tsx](./src/App/Overlay/Overlay.tsx)
+     * [More Info](#overlay)
 
  Rather than using React State **(TODO goto design decisions section, gotchas)**, these components are backed by data stores.
 
@@ -55,9 +60,11 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
      * [MapDataStore.tsx](./src/App/Map/MapDataStore.tsx): contains map data
 
 ### Chat Sidebar
-* Utilizes the custom [Sidebar](./src/MiscElements/Sidebar.tsx) component to show all chats, facilate chat functionality, and export chat data.
-* Has two subcomponents that conditionally render, [ChatList](./src/App/ChatSidebar/ChatList.tsx) and [ChatView](./src/App/ChatSidebar/ChatView.tsx).
-    * **TODO after changes are made**
+* [ChatSidebar](./src/App/ChatSidebar/ChatSidebar.tsx) utilizes the custom [Sidebar](./src/MiscElements/Sidebar.tsx) component to show all chats, facilate chat functionality, and export chat data.
+* [ChatSidebar](./src/App/ChatSidebar/ChatSidebar.tsx) subcomponents are reusable across the app and include:
+    * [ChatList](./src/App/ChatSidebar/ChatList.tsx): lists all chats, potentially scoped to a marker.
+    * [ChatView](./src/App/ChatSidebar/ChatView.tsx): view for a specific chat; this is where the user can send messages and see LLM responses.
+    * [ChatTitle](./src/App/ChatSidebar/ChatSidebar.tsx): title for the chat; differs based on whether it's for a [ChatList](./src/App/ChatSidebar/ChatList.tsx) or [ChatView](./src/App/ChatSidebar/ChatView.tsx), and if the [ChatList](./src/App/ChatSidebar/ChatList.tsx) is scoped to a particular marker.
 * Component file: [ChatSidebar.tsx](./src/App/ChatSidebar/ChatSidebar.tsx)
 * Data Store file: [ChatDataStore.tsx](./src/App/ChatSidebar/ChatDataStore.tsx)
 
@@ -94,8 +101,8 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
     * Removing routes
     * Panning a route into view
     * Selecting the current route to show on the map
-    * Evaluating routes (see [applyRouteAnalysisToChat](./src/App/ChatSidebar/ChatDataStore.tsx#L152) for implementation)
-* Route Planner subcomponents include:
+    * Evaluating routes (see [applyRouteAnalysisToChat](./src/App/ChatSidebar/ChatDataStore.tsx#L158) for implementation)
+* [RoutePlanner](./src/App/NavigationSidebar/RoutePlanner/RoutePlanner.tsx) subcomponents:
     * [NewRouteDialog](./src/App/NavigationSidebar/RoutePlanner/NewRouteDialog.tsx): A MUI `Dialog` that prompts the user to create and name the new route.
         * **Route names must be unique!**
     * [RPMarker](./src/App/NavigationSidebar/RoutePlanner/RPMarker.tsx): A single [Route](./src/App/NavigationSidebar/NavigationDataStore.tsx#L6) is rendered in the sidebar as a list of these components. They effectively render a [MarkerData](./src/App/types.ts#L25) as a list item, and facilitate panning to the marker's location, renaming the marker (by double clicking the name, which is an [EditableTypography](./src/MiscElements/EditableTypography.tsx)), and deleting the marker.
