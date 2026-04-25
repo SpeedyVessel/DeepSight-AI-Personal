@@ -162,6 +162,7 @@ export default function Initialize() {
                 return { summary, route_id: options.route_id };
             }
 
+            // currently unused and not working, paired to the publish_ui_sidebar method in data_processor
             public async getGridSections(grid: string): Promise<GridSections> {
                 try {
                     const res = await fetch(`${API_BASE}/grid/${grid}/sections`)

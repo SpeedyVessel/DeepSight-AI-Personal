@@ -254,6 +254,9 @@ async def stream_result(job_id: str):
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
+
+# currently unused and not working, paired to the publish_ui_sidebar method in data_processor
+# if implemented in the future, should probably be converted to an SSE or similar pattern.
 @app.get("/grid/{grid}/sections")
 def get_grid_sections(grid: str):
     grid = normalize_grid(grid)
