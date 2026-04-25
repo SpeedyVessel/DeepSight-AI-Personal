@@ -134,11 +134,11 @@ To avoid async pitfalls and difficult-to-extend code, we chose to create data st
 ### Data store usage and design decisions
 Our data store design and usage follows a certain convention. There are two types of interactions: **commands** and **events**.
 * **Commands** are synchronous requests for a state change.
-* **Events** describe the result of a command (or, generally, a change in state) and are dispatched synchronously to listeners.
+* **Events** describe the result of a command (or, generally, a change in state) and are dispatched synchronously to listeners after a state change.
 
 Anything (React components, endpoints, free functions) can make **commands** and listen for **events** from anywhere in the frontend.
 
-**Commands** strictly return whether or not the **command** was successful. They do not return the result of the **command**, that is strictly dispatched as an **event**. This decision was made to avoid a double-notification for entities that give commands and listen for events that the commands they give can cause. For instance, if we allowed commands to return the result of their actions, a component that listens for a `newChat` event but also creates a new chat as part of its logic may get the `chatId` as a return value, and do something, but also have its listener get the `chatId` and do something else. This would make where the logic for processing command results should go confusing/potentially bug-prone for consumers. However, this design decision may be worth reconsidering since some code could be cleaned up if commands returned results, though it would require programmer discipline to avoid issues.
+**Commands** strictly return whether or not the **command** was successful. They do not return the result of the **command**, that is strictly dispatched as an **event**. This decision was made to avoid a double-notification for entities that give commands and listen for events that the commands they give can cause. For instance, if we allowed commands to return the result of their actions, a component that listens for a `newChat` event but also creates a new chat as part of its logic may get the `chatId` as a return value, and do something, but also have its listener get the `chatId` and do something else. This would make figuring out where the logic for processing command results should go confusing/potentially bug-prone for data store consumers. However, this design decision may be worth reconsidering since some code could be cleaned up if commands returned results, though it would require programmer discipline to avoid issues.
 
 More about the design decisions and 'gotchas' can be read [here](./src/App/DataStore.tsx#L13).
 
