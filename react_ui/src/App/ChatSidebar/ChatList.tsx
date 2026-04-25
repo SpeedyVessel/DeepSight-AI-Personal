@@ -6,7 +6,11 @@ import { EditableTypography } from "../../MiscElements";
 
 // Props for chat list
 export interface ChatListProps {
+    // The list of chats to render.
     readonly chats: DeepReadonly<Chat[]>
+
+    // Callback invoked when a chat is clicked, with the intention of navigating to a ChatView
+    // for the chat.
     onFocusChatRequested: (chatId: string) => void;
 }
 

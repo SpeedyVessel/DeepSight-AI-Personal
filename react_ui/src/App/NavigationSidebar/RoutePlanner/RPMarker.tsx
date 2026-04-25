@@ -6,8 +6,11 @@ import { EditableTypography } from "../../../MiscElements";
 
 // Props for RPMarker.
 export interface RPMarkerProps {
-    readonly marker: MarkerData; // The marker data for the marker this entry in the route planner.
-    onRequestRemove: (marker: Readonly<MarkerData>) => void; // Callback invoked when the user requests the removal of the marker.
+    // The marker data for the marker this entry in the route planner.
+    readonly marker: MarkerData;
+
+    // Callback invoked when the user requests the removal of the marker.
+    onRequestRemove: (marker: Readonly<MarkerData>) => void;
 }
 
 const ContainerStyle: SxProps = {display: 'flex', gap: 1, alignItems: 'center', flexDirection: 'row', width: '100%', minWidth: 0}

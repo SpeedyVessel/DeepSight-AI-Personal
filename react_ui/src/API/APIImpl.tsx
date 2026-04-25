@@ -1,4 +1,4 @@
-import { AnalyzeOptions, AnalyzeRouteOptions, AnalyzeRouteResponse, PollResponse, SidebarResponse } from './API';
+import { AnalyzeOptions, AnalyzeRouteOptions, AnalyzeRouteResponse, PollResponse, GridSections } from './API';
 
 let initialized = false;
 
@@ -37,7 +37,7 @@ export default function Initialize() {
                 })
             }
 
-            public getGridSections(grid: string): Promise<SidebarResponse> {
+            public getGridSections(grid: string): Promise<GridSections> {
                 return new Promise((resolve, reject) => {
                     setTimeout(() => {
                         if(Math.random() <= ERROR_CHANCE) return reject("Mock API rejection")
@@ -137,23 +137,32 @@ export default function Initialize() {
             }
 
             public async analyzeRoute(options: AnalyzeRouteOptions, init?: any): Promise<AnalyzeRouteResponse> {
+                // 1. Gather route and marker data, and validate their existence.
                 const route = AppState.Navigation.getState().routes.find(r => r.routeId === options.route_id);
                 if(!route) throw new Error(`Route with id ${options.route_id} not found`);
                 const markers = AppState.MapData.getMarkersByRouteId(options.route_id);
                 if(!markers || markers.length === 0) throw new Error(`No markers found for ids ${options.marker_ids.join(', ')}`);
+                
+                // 2. Initialize counters and output.
                 let count = 0;
                 let summary = `# Analysis of Route: ${route.routeName}`
                 options.on_update?.(count, options.marker_ids.length);
+
+                // 3. Sequentially analyze markers.
+                // (again, this would benefit from being implemented in the backend, and you could also analyze
+                // intermediate points)
                 for(const marker of markers) {
                     const result = await this.analyze({grid: marker.mgrs, query: "Provide weather and piracy data for this location, if available. If no data is available, return an empty string. The top level header should start with '##'. ", marker_name: marker.name}, init);
                     console.log(`Analysis for marker ${marker.name} (${marker.id}):`, result);
                     summary += "\n---\n" + result.summary;
                     options.on_update?.(++count, options.marker_ids.length);
                 }
+
+                // 4. Return results.
                 return { summary, route_id: options.route_id };
             }
 
-            public async getGridSections(grid: string): Promise<SidebarResponse> {
+            public async getGridSections(grid: string): Promise<GridSections> {
                 try {
                     const res = await fetch(`${API_BASE}/grid/${grid}/sections`)
                     if (!res.ok) {

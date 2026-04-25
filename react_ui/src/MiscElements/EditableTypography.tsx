@@ -3,6 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 // Props for EditableTypography.
 export type EditableTypographyProps = TypographyProps & {
+    // Callback for when text is committed to the EditableTypography.
+    // Will not trigger with empty string; instead the EditableTypography reverts
+    // to the old value.
     onTextChange: (newValue: string) => void;
 }
 

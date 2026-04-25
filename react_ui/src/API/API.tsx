@@ -6,24 +6,38 @@ export type FetchGridSectionsType = `${ApiBaseType}/grid/${GridType}/sections`;
 export type AnalyzeType = `${ApiBaseType}/analyze`;
 export type PollType = `${ApiBaseType}/results/${JobIdType}`;
 
-// used inside analyze() to start the job
+// Used inside analyze() to start the job
 export interface AnalyzeResponse {
+    // Job ID from the backend.
     job_id: JobIdType;
+
+    // Status of the analysis.
     status: 'QUEUED' | 'DONE' | string;
 }
 
-// final result of the job started by analyze(), acquired through polling
+// Final result of the job started by analyze(), acquired through polling
 export interface PollResponse {
+    // The MGRS the response refers to.
     grid: string;
+
+    // The job ID.
     job_id: JobIdType;
-    sections?: SidebarResponse;
+
+    // Weather and other data that was retrieved.
+    sections?: GridSections;
+
+    // Status of the analysis.
     status: 'QUEUED' | 'DONE' | string;
+
+    // The LLM response.
     summary: string;
+
+    // The time the response. was last updated.
     updated_at: number;
 }
 
-// returned by GetGridSections()
-export interface SidebarResponse {
+// Returned by GetGridSections(); contains various data about a coordinate.
+export interface GridSections {
     weather?: { 
         data?: { 
             temperature_2m: number, 
@@ -35,23 +49,36 @@ export interface SidebarResponse {
     }
 }
 
-// params of analyze() function
+// Params of analyze() function.
 export interface AnalyzeOptions {
+    // The MGRS to analyze.
     grid: string;
+
+    // The user prompt.
     query: string;
+
+    // The optional user-supplied marker name to refer to the coordinates as.
     marker_name?: string;
 }
 
-// params of analyzeRoute() function
+// Params of analyzeRoute() function.
 export interface AnalyzeRouteOptions {
+    // The marker IDs to analyze.
     marker_ids: string[];
+
+    // The route ID of the route being analyzed.
     route_id: string;
+
+    // Callback invoked as `PollResponse`s come back for each marker.
     on_update?: (completed_num: number, total_num: number) => void;
 }
 
-// immediate response of analyzeRoute() function
+// Return type of the analyzeRoute() function.
 export interface AnalyzeRouteResponse {
+    // The combined LLM responses.
     summary: string;
+
+    // The route ID of the route that was analyzed.
     route_id: string;
 }
 
@@ -70,7 +97,7 @@ declare global {
         // Get sidebar (json) data for a given grid (coordinates)
         // Precondition: grid is a valid MGRS coordinate
         // Returns empty object on error.
-        getGridSections: (grid: string) => Promise<SidebarResponse | {}>;
+        getGridSections: (grid: string) => Promise<GridSections | {}>;
     }
 
     var Endpoint: IEndpoint;

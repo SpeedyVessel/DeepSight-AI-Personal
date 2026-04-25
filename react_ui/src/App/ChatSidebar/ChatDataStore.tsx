@@ -4,7 +4,10 @@ import { AppSidebar, AppSidebarVisibilityChangedEvent, Chat, ChatMessage, ChatMe
 
 // State object type for chat data store.
 export interface ChatState extends StateInterfaceBase {
+    // Whether the sidebar is open.
     readonly sidebarOpen: boolean;
+
+    // The list of chats.
     readonly chats: DeepReadonly<Chat[]>;
 }
 
@@ -88,6 +91,9 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
         return true;
     }
 
+    // Sets the given chat's `unread` value. When chats are created, they default `unread` to true,
+    // so ChatViews or other components may call this when a new chat is created to indicate that the user
+    // has it open somewhere.
     setUnread = (chatId: string, value: boolean) => { // Note: newChatMessage may set isLoading without calling this function
         const chatIndex = this.getState().chats.findIndex(v => v.id === chatId);
         if(chatIndex === -1) {
