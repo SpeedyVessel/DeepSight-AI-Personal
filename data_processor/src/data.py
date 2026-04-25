@@ -23,7 +23,7 @@ db_access = DB_Access()
 db_access.init_database()
 
 # ------------------------------------------------- RMQ Publisher ------------------------------------------------------------ #
-# this object will be callable within the rest of your script.
+# This object will be callable within the rest of your script.
 # You call publisher.publish(<routing_key>, dict[str, any])
 publisher = None
 
@@ -188,7 +188,7 @@ def handle_piracy_parsed(message_data):
         )
         return
 
-    # small skip for incidents that have wonky dates so I can end to end test while that's being worked out                      incident_date = parsed_data.get('incident_date')
+    # small skip for incidents that have wonky dates so I can end-to-end test while that's being worked out                      incident_date = parsed_data.get('incident_date')
     incident_date = parsed_data.get('incident_date')
     if not incident_date:
         logger.warning("handle_piracy_parsed: skipping record with missing incident_date")
@@ -457,7 +457,7 @@ def build_rag_dataset(grid):
     return combined_data
 
 def both_data_ready(grid):
-    """Returns True if weather and wave data is ready else False to help with extraneous indexing requests"""
+    """Returns True if weather and wave data is ready, else False to help with extraneous indexing requests"""
     location_id = db_access.get_location_id(grid)
     if location_id is None:
         return False
@@ -502,7 +502,7 @@ def main():
         "hash_request": "hash.request"
     }
 
-    # This builds your receiver object, and will spawn a thread for each entry in your queue_bindings dictionary
+    # This builds your receiver object and will spawn a thread for each entry in your queue_bindings dictionary
     # Everytime you get a message it will be routed to the appropriate handler in your handlers dictionary
     receiver = Rmq_Receiver(rmq_host, exchange_name, queue_bindings, handlers)
     receiver.consume()
