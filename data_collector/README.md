@@ -4,7 +4,7 @@
 - The Data Collector consists of separate web scrapers that collect data on weather and wave conditions, as well as recent and historical pirate activity.
 - The weather/wave scrapers are set up to run every time a user query is processed.
 - The piracy scrapers are set up to run every 24 hours.
-  - The NGA scraper, upon initial set up, scrapes a collection of 9000+ piracy incidents (1974-present).
+  - The NGA scraper, upon initial set up, scrapes a collection of 9000+ piracy incidents (1978-present).
   - The Maritime Exec scraper collects data from the 10 most recent articles on the Piracy News page.
 
 # TODO: (Move the local/Docker running info to the main DeepSight AI README)
