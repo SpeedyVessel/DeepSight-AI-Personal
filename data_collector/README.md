@@ -6,8 +6,9 @@
 - The piracy scrapers are set up to run every 24 hours.
   - The NGA scraper, upon initial set up, scrapes a collection of 9000+ piracy incidents (1978-present).
   - The Maritime Exec scraper collects data from the 10 most recent articles on the Piracy News page.
+- Scrapers that were started but not finished can be found in `data_collector/src/core/unfinished_piracy_scrapers`.
+  - There is also a file (`gdb.json`) that contains the output of the NGA scraper in case you need to see how it's formatted.
 
-# TODO: (Move the local/Docker running info to the main DeepSight AI README)
 ## Run Locally:
 ### Prerequisites:
 - Python 3.12+ installed
