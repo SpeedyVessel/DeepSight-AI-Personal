@@ -26,7 +26,7 @@ DeepSight-AI monitors various data sources for ocean-specific risks to ships hos
 ## Docker
 - Containers of modules, allows for standardized deployment of microservices
     - Useful docker commands.  These commands all need to be run from the project root as they start with the Docker-Compose.yml file.
-        - `docker-compose --profile full up -d build`
+        - `docker-compose --profile full up -d --build`
             - Builds and starts all containers.
             - This should be the only command you will need to get the whole system started.
             - The -d option just prevents logging from appearing in your terminal window. You can see logs in Docker Desktop.
