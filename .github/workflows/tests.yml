@@ -62,4 +62,4 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build Docker services
-        run: docker compose build
+        run: docker compose -f Docker-Compose.yml build
