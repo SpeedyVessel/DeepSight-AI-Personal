@@ -5,10 +5,10 @@ import logging
 from typing import Optional
 
 from pymilvus import connections, utility, Collection, CollectionSchema, FieldSchema, DataType
-from langchain.docstore.document import Document
+from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.embeddings import OllamaEmbeddings
-from langchain_community.vectorstores import Milvus
+from langchain_milvus import Milvus
 
 ### Constants ###
 

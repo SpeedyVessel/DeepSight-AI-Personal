@@ -304,7 +304,7 @@ class DB_Access:
                 ]):
                     self.logger.info(message_data)
                     self.logger.warning("No valid wave data found in message — skipping insert.")
-                    return
+                    return False
 
                 self.logger.info("Valid wave data found, proceeding with insert.")
 

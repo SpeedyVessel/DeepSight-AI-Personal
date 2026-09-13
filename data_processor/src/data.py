@@ -55,13 +55,14 @@ def handle_ui_jobs(message_data):
     """Handle UI request for a grid"""
     payload = message_data.get('payload', {})
     grid = payload.get('grid')
-    grid = grid.replace(' ', '')
     prompt = payload.get('query')
     request_id = message_data.get('request_id')
 
     if not grid:
         logger.error("Missing required fields: payload.grid")
         return
+
+    grid = grid.replace(' ', '')
     try:
         location_id = db_access.insert_location(grid)
         reading_count = db_access.check_for_scraped_data(location_id)
@@ -153,7 +154,20 @@ def handle_wave_data(message_data):
         publisher.publish("newdata.wave", message_data)
         return
     
-    db_access.insert_wave_data(source_id, location_id, hash_id, message_data)
+    wave_inserted = db_access.insert_wave_data(
+        source_id,
+        location_id,
+        hash_id,
+        message_data
+    )
+
+    if not wave_inserted:
+        logger.warning(
+            f"No valid wave data stored for {grid}; "
+            "pending request will not be marked complete."
+        )
+        return
+
     logger.info(f" [x] Wave data stored successfully for {grid} from {url}")
 
     if both_data_ready(grid):
