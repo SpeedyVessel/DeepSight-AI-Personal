@@ -3,13 +3,37 @@ from fastapi.testclient import TestClient
 from rmq_client.rmq_publisher import Rmq_Publisher
 
 import sys
+import importlib
 from pathlib import Path
 
-# Allow Data Processor's internal "src" imports to resolve.
-sys.path.insert(
-    0,
-    str(Path(__file__).resolve().parents[1] / "data_processor")
-)
+
+def load_data_processor_module():
+    import types
+
+    project_root = Path(__file__).resolve().parents[1]
+    data_processor_src = project_root / "data_processor" / "src"
+
+    # Remove any src package left behind by Data Collector or another test.
+    for module_name in list(sys.modules):
+        if module_name == "src" or module_name.startswith("src."):
+            del sys.modules[module_name]
+
+    # Explicitly create "src" and point it ONLY at data_processor/src.
+    src_package = types.ModuleType("src")
+    src_package.__path__ = [str(data_processor_src)]
+    sys.modules["src"] = src_package
+
+    # Prevent the real database from initializing during import.
+    sys.modules["src.db_access"] = MagicMock()
+
+    importlib.invalidate_caches()
+
+    with patch("rmq_client.Rmq_Publisher"), \
+         patch("rmq_client.Rmq_Receiver"):
+
+        data = importlib.import_module("src.data")
+
+    return data
 
 
 # Integration test: FastAPI /analyze uses the real shared RabbitMQ publisher
@@ -75,8 +99,8 @@ def test_data_processor_to_collector_integration():
 
     with patch("rmq_client.Rmq_Publisher"), \
          patch("rmq_client.Rmq_Receiver"):
-
-        from src import data
+             
+        data = load_data_processor_module()
 
     data.publisher = MagicMock()
     data.db_access = MagicMock()
@@ -116,7 +140,7 @@ def test_data_processor_to_collector_integration():
 # Integration test: Data Processor sends combined weather/wave data
 # to the RAG indexing route when both data types are ready.
 def test_data_processor_to_rag_index_integration():
-    from src import data
+    data = load_data_processor_module()
 
     data.publisher = MagicMock()
     data.db_access = MagicMock()
@@ -165,7 +189,7 @@ def test_data_processor_to_rag_index_integration():
 # Integration test: A RAG response is accepted by the Data Processor
 # and stored through its database layer.
 def test_rag_to_data_processor_response_integration():
-    from src import data
+    data = load_data_processor_module()
 
     data.db_access = MagicMock()
 
@@ -189,7 +213,7 @@ def test_rag_to_data_processor_response_integration():
 # Integration test: RAG generates a response, publishes it through the
 # rag.response route, and the Data Processor stores the returned result.
 def test_rag_to_data_processor_full_response_integration():
-    from src import data
+    data = load_data_processor_module()
 
     # Allow rag_jobs.py to resolve its internal vector_store import.
     rag_path = Path(__file__).resolve().parents[1] / "rag_sqlite_app"
