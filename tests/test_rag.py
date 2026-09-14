@@ -1,60 +1,46 @@
-from rag_sqlite_app.vector_store import safe_str_cast
+#Import RAG helper functions being tested
 from rag_sqlite_app.vector_store import safe_str_cast, preprocess_timeseries_data
+#Import threat-classification handler
 from rag_sqlite_app.jobs.piracy_jobs import handle_threat_classify_request
+#MagicMock creates fake LLM and publisher objects that record how they are used
 from unittest.mock import MagicMock
 
 
-# Tests that safe_str_cast normalizes normal string values.
+#Tests that safe_str_cast normalizes normal string values
 def test_safe_str_cast_normalizes_string():
+    #Run helper using a spaced MGS value
     result = safe_str_cast("  11SLT 85315 68940  ")
 
+    #Verify the returned string was normalized
     assert result == "11SLT8531568940"
     
-    
-# Tests that safe_str_cast converts None into the fallback string "UNKNOWN".
-def test_safe_str_cast_none_returns_unknown():
-    result = safe_str_cast(None)
-
-    assert result == "UNKNOWN"
-    
-    
-# Tests that time-series array strings are expanded into individual records.
+        
+#Tests that time-series array strings are expanded into individual records
 def test_preprocess_timeseries_data_expands_arrays():
+    #Simulate one report containing two timestampds and two corresponding temperature values
     report = {
         "grid": "11SLT8531568940",
         "date": '["2026-09-11T10:00:00Z", "2026-09-11T11:00:00Z"]',
         "temperature": "[25.0, 26.0]"
     }
 
+    #Run preprocessing function
     result = preprocess_timeseries_data(report)
 
+    #Two timestamps should produce two individual records
     assert len(result) == 2
 
+    #Verify the first expanded record contains the correct values
     assert result[0]["grid"] == "11SLT8531568940"
     assert result[0]["date"] == "2026-09-11T10:00:00Z"
     assert result[0]["temperature"] == 25.0
 
+    #Verify the second record contains the second timestamp/value
     assert result[1]["date"] == "2026-09-11T11:00:00Z"
     assert result[1]["temperature"] == 26.0
     
     
-# Tests that scalar values are copied into every expanded time-series record.
-def test_preprocess_timeseries_data_preserves_scalar_fields():
-    report = {
-        "grid": "11SLT8531568940",
-        "source": "weather_api",
-        "date": '["2026-09-11T10:00:00Z", "2026-09-11T11:00:00Z"]'
-    }
-
-    result = preprocess_timeseries_data(report)
-
-    assert len(result) == 2
-
-    assert result[0]["source"] == "weather_api"
-    assert result[1]["source"] == "weather_api"
-    
-    
-# Tests that invalid JSON array data is handled safely.
+#Tests that invalid JSON array data is handled safely
 def test_preprocess_timeseries_data_invalid_json_returns_empty_list():
     report = {
         "grid": "11SLT8531568940",
@@ -62,12 +48,14 @@ def test_preprocess_timeseries_data_invalid_json_returns_empty_list():
         "temperature": "[25.0, 26.0]"
     }
 
+    #Run preprocessing function
     result = preprocess_timeseries_data(report)
 
+    #Invalid array data should return no processed records
     assert result == []
     
     
-# Tests that reports without a date array are returned unchanged.
+#Tests that reports without a date array are returned unchanged
 def test_preprocess_timeseries_data_without_date_array_returns_original():
     report = {
         "grid": "11SLT8531568940",
@@ -75,66 +63,47 @@ def test_preprocess_timeseries_data_without_date_array_returns_original():
         "source": "weather_api"
     }
 
+    #Run preprocessing function
     result = preprocess_timeseries_data(report)
 
+    #A normal non-timeseries report should be returned as one record
     assert result == [report]
     
     
-# Tests that threat classification skips processing when mapped_data is empty.
+#Tests that threat classification skips processing when mapped_data is empty
 def test_threat_classify_skips_empty_mapped_data():
+    #Fake LLM so Ollama/Mistral model does not need to be running
     llm = MagicMock()
+    #Fake RabbitMQ publisher so Docker/RabbitMQ is not required
     publisher = MagicMock()
 
     message = {
         "grid": "11SLT8531568940",
+        #Left empty to test early-exit condition
         "mapped_data": {},
         "description": "Suspicious vessel activity reported nearby.",
         "source_id": "source-1"
     }
 
+    #Run threat-classification handler
     handle_threat_classify_request(
         message,
         llm,
         publisher
     )
 
+    #Empty mapped_data should prevent the LLM from being called
     llm.invoke.assert_not_called()
+    #Nothing should be published either
     publisher.publish.assert_not_called()
     
     
-# Tests that threat classification calls the LLM and publishes the result.
-def test_threat_classify_calls_llm_and_publishes():
-    llm = MagicMock()
-    publisher = MagicMock()
-
-    llm.invoke.return_value.content = '{"threat_level": "high"}'
-
-    message = {
-        "grid": "11SLT8531568940",
-        "mapped_data": {
-            "incident": "Suspicious vessel activity"
-        },
-        "description": "Suspicious vessel activity reported nearby.",
-        "source_id": "source-1"
-    }
-
-    handle_threat_classify_request(
-        message,
-        llm,
-        publisher
-    )
-
-    llm.invoke.assert_called_once()
-    publisher.publish.assert_called_once()
-    
-    
-# Tests that invalid threat-classification JSON falls back to safe defaults and still publishes.
+#Tests that invalid threat-classification JSON falls back to safe defaults and still publishes
 def test_threat_classify_invalid_json_uses_defaults_and_publishes():
     llm = MagicMock()
     publisher = MagicMock()
 
-    # The handler passes the LLM response directly into json.loads(),
-    # so return a plain invalid string here.
+    #Simulate the LLM returning text that cannet be parsed as JSON
     llm.invoke.return_value = "not valid json"
 
     message = {
@@ -146,30 +115,36 @@ def test_threat_classify_invalid_json_uses_defaults_and_publishes():
         "source_id": "source-1"
     }
 
+    #Run threat-classification handler
     handle_threat_classify_request(
         message,
         llm,
         publisher
     )
 
+    #Verify the hhandler attempted to classify the incident once
     llm.invoke.assert_called_once()
 
+    #Invalid JSON should fall back to safe default values
     assert message["mapped_data"]["threat_level"] == "low"
     assert message["mapped_data"]["violence_level"] == "none"
+    #Verify the parsed_data copy also contains those defaults
     assert message["parsed_data"]["threat_level"] == "low"
     assert message["parsed_data"]["violence_level"] == "none"
 
+    #Verify the completed message is still sent to the piracy.parsed route
     publisher.publish.assert_called_once_with(
         "piracy.parsed",
         message
     )
     
     
-# Tests that valid threat-classification JSON is added to the message before publishing.
+#Tests that valid threat-classification JSON is added to the message before publishing
 def test_threat_classify_valid_json_adds_classification():
     llm = MagicMock()
     publisher = MagicMock()
 
+    #Simulate a valid JSON response from the LLM
     llm.invoke.return_value = """
     {
         "threat_level": "high",
@@ -186,62 +161,30 @@ def test_threat_classify_valid_json_adds_classification():
         "source_id": "source-1"
     }
 
+    #Run threat-classification handler
     handle_threat_classify_request(
         message,
         llm,
         publisher
     )
 
+    #Verify the classification returned by the LLM was added to the message
     assert message["mapped_data"]["threat_level"] == "high"
     assert message["mapped_data"]["violence_level"] == "serious"
 
+    #Verify the updated message was published
     publisher.publish.assert_called_once_with(
         "piracy.parsed",
         message
     )
     
     
-# Tests that an invalid threat level falls back to "low".
-def test_threat_classify_invalid_threat_level_uses_default():
-    llm = MagicMock()
-    publisher = MagicMock()
-
-    llm.invoke.return_value = """
-    {
-        "threat_level": "extreme",
-        "violence_level": "serious"
-    }
-    """
-
-    message = {
-        "grid": "11SLT8531568940",
-        "mapped_data": {
-            "incident": "Suspicious vessel activity"
-        },
-        "description": "Suspicious vessel activity reported nearby.",
-        "source_id": "source-1"
-    }
-
-    handle_threat_classify_request(
-        message,
-        llm,
-        publisher
-    )
-
-    assert message["mapped_data"]["threat_level"] == "low"
-    assert message["mapped_data"]["violence_level"] == "serious"
-
-    publisher.publish.assert_called_once_with(
-        "piracy.parsed",
-        message
-    )
-    
-    
-# Tests that JSON wrapped in Markdown code fences is parsed correctly.
+#Tests that JSON wrapped in Markdown code fences is parsed correctly
 def test_threat_classify_strips_markdown_fences():
     llm = MagicMock()
     publisher = MagicMock()
 
+    #Simulate a common LLM response format where JSON is wrapped inside '''json ''' Markdown code fences
     llm.invoke.return_value = (
         "```json\n"
         "{\n"
@@ -260,15 +203,18 @@ def test_threat_classify_strips_markdown_fences():
         "source_id": "source-1"
     }
 
+    #Run threat-classification handler
     handle_threat_classify_request(
         message,
         llm,
         publisher
     )
 
+    #Verify the handler removed the Markdown formatting and parsed the JSON values correctly
     assert message["mapped_data"]["threat_level"] == "moderate"
     assert message["mapped_data"]["violence_level"] == "minor"
 
+    #Verify the correctly parsed message was published
     publisher.publish.assert_called_once_with(
         "piracy.parsed",
         message

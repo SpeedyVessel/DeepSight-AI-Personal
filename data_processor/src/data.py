@@ -62,6 +62,9 @@ def handle_ui_jobs(message_data):
         logger.error("Missing required fields: payload.grid")
         return
 
+    #Was originally on line 58
+    #Would try to remove spaces from grid but if there was no grid it would return None which would crash
+    #Now t verifies a grid actually exists before removing the spaces
     grid = grid.replace(' ', '')
     try:
         location_id = db_access.insert_location(grid)
@@ -154,6 +157,7 @@ def handle_wave_data(message_data):
         publisher.publish("newdata.wave", message_data)
         return
     
+    
     wave_inserted = db_access.insert_wave_data(
         source_id,
         location_id,
@@ -161,6 +165,7 @@ def handle_wave_data(message_data):
         message_data
     )
 
+    #Originally did not have this so if there was no wave data it would continue processing even if no valid data was stored
     if not wave_inserted:
         logger.warning(
             f"No valid wave data stored for {grid}; "
