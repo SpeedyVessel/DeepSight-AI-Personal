@@ -350,6 +350,8 @@ def handle_existing_location(grid, prompt, request_id):
 def handle_new_location(grid, prompt, request_id):
     """Trigger scrapers for grids with no stored data"""
     scrape_request = {"grid": grid,"request_id": request_id}
+
+    db_access.insert_pending_request(grid, prompt, request_id)
     try:
         publisher.ensure_connection()
         time.sleep(3)
@@ -359,7 +361,6 @@ def handle_new_location(grid, prompt, request_id):
         logger.error(f"Failed to trigger scrapers: {e}")
         send_error_response("Failed to start data collection", request_id)
 
-    db_access.insert_pending_request(grid, prompt, request_id)
 
 def check_pending_requests(request_id):
     """Check if both weather + wave have arrived for a pending request"""

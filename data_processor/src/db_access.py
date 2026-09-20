@@ -336,6 +336,7 @@ class DB_Access:
                 conn.commit()
                 num_records = cur.rowcount
                 self.logger.info(f"Succesfully inserted {num_records} wave readings")
+                return True
 
             except Exception as e:
                 self.logger.error(f"Failed to insert wave data: {e}")
