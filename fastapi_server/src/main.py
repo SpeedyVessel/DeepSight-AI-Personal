@@ -48,39 +48,51 @@ if not publisher:
 
 def on_result(msg):
     job_id = str(msg.get("job_id") or msg.get("request_id") or "")
-    grid = normalize_grid(msg.get("grid") or "")
+    raw_grid = msg.get("grid") or ""
+    grid = normalize_grid(raw_grid) or DEFAULT_GRID_KEY
     status = msg.get("status") or "DONE"
     summary = msg.get("summary")
     sections = msg.get("sections") or {}
+    iso_now = dt.datetime.utcnow().isoformat() + "Z"
 
     if job_id:
-        RESULTS[job_id] = {
-            "job_id": job_id,
-            "grid": grid,
-            "status": status,
-            "summary": summary,
-            "sections": sections or None,
-            "updated_at": msg.get("timestamp") or dt.datetime.utcnow().isoformat() + "Z",
-        }
+        with RESULTS_LOCK:
+            RESULTS[job_id] = {
+                "job_id": job_id,
+                "grid": grid,
+                "status": status,
+                "summary": summary,
+                "sections": sections or None,
+                "updated_at": msg.get("timestamp") or iso_now,
+                "_cached_at": time.time()
+            }
+        
         # Set a SSE handler on a job if there is one waiting
         if job_id in PENDING and _loop:
             _loop.call_soon_threadsafe(PENDING[job_id].set)
             logger.info(f"[SSE] Signaled waiter for job_id={job_id}")
         else:
             logger.info(f"[SSE] Result stored for job_id={job_id}, no active waiter")
-        # Automatically pops jobs from loop after 5 minutes
+            
+        # Automatically pops jobs from loop after TTL safely
         if _loop is not None:
-            _loop.call_later(300,RESULTS.pop, job_id, None)
-    if grid and sections:
-        GRID_SECTIONS[grid] = {
-            "grid": grid,
-            "sections": sections,
-            "updated_at": msg.get("timestamp") or dt.datetime.utcnow().isoformat() + "Z",
-        }
-                    
+            _loop.call_later(RESULTS_TTL_SECONDS, lambda jid: RESULTS.pop(jid, None) if jid in RESULTS else None, job_id)
+
+    # Store sections even for non-coordinate queries under DEFAULT_GRID_KEY
+    if sections:
+        with GRID_LOCK:
+            GRID_SECTIONS[grid] = {
+                "grid": grid,
+                "sections": sections,
+                "updated_at": msg.get("timestamp") or iso_now,
+                "_cached_at": time.time()
+            }
+        prune_grid_cache()
+
 
 def on_sidebar(msg: dict):
-    grid = normalize_grid(msg.get("grid") or "")
+    raw_grid = msg.get("grid") or ""
+    grid = normalize_grid(raw_grid)
     if not grid:
         return
     
@@ -92,6 +104,33 @@ def on_sidebar(msg: dict):
       "wind_speed_10m": msg.get("wind_speed_10m"),
       "wind_gusts_10m": msg.get("wind_gusts_10m"), 
     }
+
+    # Ignore totally empty payloads
+    if all(v is None for v in weather_data.values()):
+        return
+    
+    iso_now = dt.datetime.utcnow().isoformat() + "Z"
+
+    with GRID_LOCK:
+        existing = GRID_SECTIONS.get(grid, {}).get("sections", {})
+        # Create a new copy rather than mutating nested dicts in-place
+        merged_sections = dict(existing)
+        merged_sections["weather"] = {"data": weather_data}
+
+        GRID_SECTIONS[grid] = {
+            "grid": grid,
+            "sections": merged_sections,
+            "updated_at": msg.get("timestamp") or iso_now,
+            "_cached_at": time.time()
+        }
+
+    job_id = str(msg.get("job_id") or msg.get("request_id") or "")
+    if job_id:
+        with RESULTS_LOCK:
+            if job_id in RESULTS:
+                RESULTS[job_id]["sections"] = merged_sections
+                
+    prune_grid_cache()
 
     # Ignore totally empty payloads
     if all(v is None for v in weather_data.values()):
@@ -117,13 +156,46 @@ UI_JOBS_QUEUE = "ui_jobs"
 UI_RESULTS_QUEUE = "ui_results"
 GRID_SECTIONS_QUEUE = "grid_sections"  
 
-# -------------------- In-memory stores -------------------
+# -------------------- In-memory stores & Threading -------------------
+import threading                        # threading imports Lock object for synchonizing RabbitMQ with FastAPI
+from typing import Optional             # Optional allowed None to be accepted without throwing validation errors
+from fastapi import Header, Response    # Header and Response enable FastAPI routes to read browser cache headers and send HTTP status codes
+
 RESULTS: dict[str, dict] = {}
 GRID_SECTIONS: dict[str, dict] = {}
-# these are for our SSE adoption. Pending: matches job_id's to asyncio flags
 PENDING: dict[str, asyncio.Event] = {}
-# _loop is used for our async (fastAPI) and rabitMMQ thread communicaiton (I think of it like a thread queue)
 _loop: asyncio.AbstractEventLoop | None = None
+
+# Locks for cross-thread dictionary safety
+RESULTS_LOCK = threading.Lock()
+GRID_LOCK = threading.Lock()
+
+# Cache configurations
+RESULTS_TTL_SECONDS = 600       # Keep jobs for 10 minutes
+GRID_CACHE_TTL_SECONDS = 1800   # Keep weather/intel for 30 minutes
+MAX_GRID_CACHE_SIZE = 1000      # Prevent runaway RAM usage
+DEFAULT_GRID_KEY = "GLOBAL"     # Fallback for missing coordinates
+
+def prune_grid_cache():
+    """Remove expired entries or truncate to MAX_GRID_CACHE_SIZE."""
+    now = time.time()
+    with GRID_LOCK:
+        # Delete expired records
+        expired_keys = [
+            k for k, v in GRID_SECTIONS.items() 
+            if now - v.get("_cached_at", 0) > GRID_CACHE_TTL_SECONDS
+        ]
+        for k in expired_keys:
+            GRID_SECTIONS.pop(k, None)
+            
+        # If still over capacity, evict oldest
+        if len(GRID_SECTIONS) > MAX_GRID_CACHE_SIZE:
+            sorted_keys = sorted(
+                GRID_SECTIONS.keys(), 
+                key=lambda k: GRID_SECTIONS[k].get("_cached_at", 0)
+            )
+            for k in sorted_keys[: len(GRID_SECTIONS) - MAX_GRID_CACHE_SIZE]:
+                GRID_SECTIONS.pop(k, None)
 
 # -------------------- Consumer (background thread) -------
 
@@ -157,12 +229,11 @@ signal.signal(signal.SIGINT, shut_down)   # Ctrl+C
 signal.signal(signal.SIGTERM, shut_down)  # Docker stop
 
 #------------------ Normalize Grid ----------------------
-def normalize_grid(grid: str) -> str:
-    # Removes all white space from grid coordinate 
-    # Example: ' 32 TKT 9876 5432 ' -> '32TKT98765432'
-    if not grid:
+def normalize_grid(grid: Optional[str]) -> str:
+    # Removes all white space from grid coordinate, returns empty if missing
+    if not grid or not grid.strip():
         return ""
-    return "" .join(grid.split()).upper()
+    return "".join(grid.split()).upper()
 
 # -------------------- FastAPI setup ----------------------
 app = FastAPI(
@@ -187,7 +258,7 @@ def health():
 
 # -------------------- API: enqueue analyze ----------------
 class AnalyzeRequest(BaseModel):
-    grid: str = Field(..., description="MGRS grid")
+    grid: Optional[str] = Field(default=None, description="MGRS grid (optional)")
     query: str = Field(..., min_length=3, description="User question")
 
 class AnalyzeQueuedResponse(BaseModel):
@@ -198,16 +269,16 @@ class AnalyzeQueuedResponse(BaseModel):
 async def analyze(body: AnalyzeRequest):
     grid = normalize_grid(body.grid)
     query = body.query.strip()
-    if not grid or not query:
-        raise HTTPException(400, "grid and query required")
+    if not query:
+        raise HTTPException(400, "Query cannot be empty")
 
     job_id = str(uuid4())
     msg = {
         "job_id": job_id,
-        "task": "analyze_coords",
+        "task": "analyze_coords" if grid else "analyze_general",
         "created_at": dt.datetime.utcnow().isoformat() + "Z",
         "payload": {
-            "grid": grid, 
+            "grid": grid or DEFAULT_GRID_KEY, 
             "query": query
             },
         "request_id": job_id,
@@ -259,6 +330,7 @@ async def stream_result(job_id: str):
 # if implemented in the future, should probably be converted to an SSE or similar pattern.
 @app.get("/grid/{grid}/sections")
 def get_grid_sections(grid: str):
-    grid = normalize_grid(grid)
-    item = GRID_SECTIONS.get(grid)
-    return item["sections"] if item else {}
+    canonical = normalize_grid(grid) or DEFAULT_GRID_KEY
+    with GRID_LOCK:
+        item = GRID_SECTIONS.get(canonical)
+        return item["sections"] if item else {}
