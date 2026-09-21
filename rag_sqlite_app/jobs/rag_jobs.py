@@ -8,6 +8,9 @@ from vector_store import (
     preprocess_timeseries_data,
     safe_str_cast  # Import the normalization function
 )
+#TODO: Either 1) add query processor here to dynamically select tools
+# or 2) add query processor to rag_sqlite_app/rag_query_processor.py to do so
+#Currently: select_tools was added to data.py. Consider larger architecture change.
 
 ### Prompt template ###
 

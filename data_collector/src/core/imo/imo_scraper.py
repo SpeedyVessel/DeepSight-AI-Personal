@@ -6,13 +6,16 @@ import json
 import re
 from io import BytesIO
 import pandas as pd
-import camelot
+try:
+    import camelot
+except ImportError:
+    camelot = None
 import tempfile
 from pathlib import Path
 from base_scraper import BaseScraper
 
 # IMO provides monthly reports, in PDF form, in browser
-# TODO: figure out how to pull text correctly from tables in a pdf
+# TODO: test pdf parsing and table extraction with camelot, and text extraction with PyPDF2
 #scraper for IMO website
 class IMOScraper(BaseScraper):
 
@@ -216,6 +219,12 @@ class IMOScraper(BaseScraper):
             })
 
     def parse_incidents(self, pdf_path: str) -> list[dict]:
+            if camelot is None:
+                raise ImportError(
+                    "Camelot is required to parse IMO PDF tables. "
+                    "Install it with 'pip install camelot-py'."
+                )
+
             self.logger.info(
                 "Extracting tables from IMO PDF using Camelot"
             )

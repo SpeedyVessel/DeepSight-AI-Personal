@@ -9,6 +9,12 @@ import logging, signal, sys, threading
 import uuid
 from src.db_access import DB_Access
 
+# TODO: implement a dynamic tool selection based on the query
+
+
+
+
+
 # ------------------------------------------------- Logging ------------------------------------------------------------ #
 logging.basicConfig(
     level=logging.INFO,
@@ -328,19 +334,92 @@ def handle_existing_location(grid, prompt, request_id):
         logger.info(f"No recent data for {grid}, sending to scraper")
         handle_new_location(grid, prompt, request_id)
 
+# Old handle_new_location, before dynamic too selection was implemented. Keeping it commented out for reference in case we need to revert:
+# def handle_new_location(grid, prompt, request_id):
+#     """Trigger scrapers for grids with no stored data"""
+#     scrape_request = {"grid": grid,"request_id": request_id}
+#     try:
+#         publisher.ensure_connection()
+#         time.sleep(3)
+#         publisher.publish("scrape.weather", scrape_request)
+#         publisher.publish("scrape.wave", scrape_request)
+#     except Exception as e:
+#         logger.error(f"Failed to trigger scrapers: {e}")
+#         send_error_response("Failed to start data collection", request_id)
+
+#     db_access.insert_pending_request(grid, prompt, request_id)
+
+
+#New handle_new_location and select_tools funtions: Not actuall implemented yet, just an idea
+#TODO: Change request handler to reflect select_tools function(would currently wait for scraper.wave if only scraper.weather was selected, hence the "or" in the return)
+
+
+#New handle_new_location with dynamic tool selection based on the prompt.
 def handle_new_location(grid, prompt, request_id):
-    """Trigger scrapers for grids with no stored data"""
-    scrape_request = {"grid": grid,"request_id": request_id}
+    """Trigger the scraper tools needed for the user's request."""
+
+    scrape_request = {
+        "grid": grid,
+        "request_id": request_id
+    }
+
+    selected_tools = select_tools(prompt)
+
+    logger.info(
+        f"Selected scraper tools for '{prompt}': {selected_tools}"
+    )
+
     try:
         publisher.ensure_connection()
         time.sleep(3)
-        publisher.publish("scrape.weather", scrape_request)
-        publisher.publish("scrape.wave", scrape_request)
+
+        for tool in selected_tools:
+            publisher.publish(tool, scrape_request)
+
     except Exception as e:
         logger.error(f"Failed to trigger scrapers: {e}")
-        send_error_response("Failed to start data collection", request_id)
+        send_error_response(
+            "Failed to start data collection",
+            request_id
+        )
 
-    db_access.insert_pending_request(grid, prompt, request_id)
+    db_access.insert_pending_request(
+        grid,
+        prompt,
+        request_id
+    )
+
+#Function to select tools
+def select_tools(prompt):
+    """Select which scraper(s) are needed based on the user's query."""
+    query = (prompt or "").lower()
+
+    tools = []
+
+    if any(word in query for word in [
+        "weather", "temperature", "wind",
+        "visibility", "pressure", "rain", "forecast"
+    ]):
+        tools.append("scrape.weather")
+
+    if any(word in query for word in [
+        "wave", "waves", "swell",
+        "sea state", "current"
+    ]):
+        tools.append("scrape.wave")
+
+    # Default to existing behavior for ambiguous queries
+    if not tools:
+        tools = ["scrape.weather", "scrape.wave"]
+
+    return tools or ["scrape.weather", "scrape.wave"]
+
+
+
+
+
+
+
 
 def check_pending_requests(request_id):
     """Check if both weather + wave have arrived for a pending request"""
