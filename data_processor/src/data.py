@@ -368,7 +368,12 @@ def handle_new_location(grid, prompt, request_id):
     logger.info(
         f"Selected scraper tools for '{prompt}': {selected_tools}"
     )
-
+    db_access.insert_pending_request(
+        grid,
+        prompt,
+        request_id
+        #, selected_tools
+    )
     try:
         publisher.ensure_connection()
         time.sleep(3)
@@ -383,11 +388,7 @@ def handle_new_location(grid, prompt, request_id):
             request_id
         )
 
-    db_access.insert_pending_request(
-        grid,
-        prompt,
-        request_id
-    )
+
 
 #Function to select tools
 def select_tools(prompt):
@@ -420,11 +421,25 @@ def select_tools(prompt):
 
 
 
-
+#Commented additions/changes for dynamic tool selection.
 def check_pending_requests(request_id):
     """Check if both weather + wave have arrived for a pending request"""
     grid, prompt, weather_done, wave_done = db_access.get_pending_request(request_id)
+    #Change above line -> request = db_access.get_pending_request(request_id)
 
+    # if not request:
+    #     return(grid, prompt, weather_required, wave_required, weather_done, wave_done
+    # ) = request
+
+    # weather_complete = (not weather_required or weather_done)
+    # wave_complete = (not wave_required or wave_done)
+
+    # if weather_complete and wave_complete:
+    #     logger.info(f"All required scraper tools completed for {request_id}")
+
+    #     handle_existing_location(grid, prompt, request_id)
+    #     db_access.delete_pending_request(request_id)
+    #Above code relpaces code beneath
     if wave_done and weather_done:
 
         handle_existing_location(grid, prompt, request_id)
