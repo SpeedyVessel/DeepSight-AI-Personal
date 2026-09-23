@@ -4,7 +4,7 @@ from rag_sqlite_app.vector_store import safe_str_cast, preprocess_timeseries_dat
 from rag_sqlite_app.jobs.piracy_jobs import handle_threat_classify_request
 #MagicMock creates fake LLM and publisher objects that record how they are used
 from unittest.mock import MagicMock
-
+from langchain_milvus import Milvus
 
 #Tests that safe_str_cast normalizes normal string values
 def test_safe_str_cast_normalizes_string():
