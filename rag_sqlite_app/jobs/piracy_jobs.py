@@ -151,12 +151,25 @@ def _latlng_to_mgrs(parsed_data: dict, precision: int = 4) -> str:
 
     return mgrs_string
 
-def _fix_date(parsed_date: str) -> str: 
-    date_list = parsed_date.casefold().split("-")
-    day = "01" if date_list[2].lstrip().startswith("early") else "15" if date_list[2].lstrip().startswith("mid") else "28" if date_list[2].lstrip().startswith("late") else None
-    if day == None:
+def _fix_date(parsed_date: str) -> str:
+    if not parsed_date or not isinstance(parsed_date, str):
         return parsed_date
-    fixed = f"{date_list[0]}-{date_list[1]}-{day}T00:00:00Z";
+    
+    parts = parsed_date.strip().split("-")
+
+    if len(parts) < 3:
+        return parsed_date
+
+    day_part = parts[2].strip().casefold()
+    if day_part.startswith("early"):
+        day = "01"
+    elif day_part.startswith("mid"):
+        day = "15"
+    elif day_part.startswith("late"):
+        day = "28"
+    else:
+        return parsed_date
+    fixed = f"{parts[0]}-{parts[1]}-{day}T00:00:00Z";
     logging.info(f"Fixing date: {parsed_date} -> {fixed}")
     return fixed
 

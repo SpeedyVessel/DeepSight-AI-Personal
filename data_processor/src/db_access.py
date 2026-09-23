@@ -219,8 +219,14 @@ class DB_Access:
 
                 self.logger.info(f"Inserting {num_records} weather readings")
 
+
                 # Insert each hourly reading
                 for i in range(num_records):
+                    reading_time = (
+                        _coerce_timestamptz(timestamps[i], "reading_time")
+                        if i < len(timestamps)
+                        else None
+                    )
                     cur.execute("""
                         INSERT INTO weather_readings (
                             source_id, location_id, hash_id, reading_time,
@@ -235,7 +241,7 @@ class DB_Access:
                         source_id,
                         location_id,
                         hash_id,
-                        timestamps[i] if i < len(timestamps) else None,
+                        reading_time,
                         temps[i] if i < len(temps) else None,
                         apparent_temps[i] if i < len(apparent_temps) else None,
                         precip_prob[i] if i < len(precip_prob) else None,
@@ -309,6 +315,8 @@ class DB_Access:
 
                 self.logger.info("Valid wave data found, proceeding with insert.")
 
+                reading_time = _coerce_timestamptz(message_data.get("date"), "reading_time")
+
                 cur.execute("""
                     INSERT INTO wave_readings (
                         source_id, hash_id, location_id, reading_time,
@@ -319,12 +327,13 @@ class DB_Access:
                         tertiary_swell_wave_height, tertiary_swell_wave_period, tertiary_swell_wave_direction,
                         sea_surface_temperature, ocean_current_velocity, ocean_current_direction,
                         sea_level_height_msl
-                    ) VALUES ( %s, %s, %s, NOW(), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ) VALUES ( %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT DO NOTHING;
                 """, (
                     source_id,
                     hash_id,
                     location_id,
+                    reading_time,
                     wave_height, wave_direction, wave_period,
                     wind_wave_peak_period, wind_wave_height, wind_wave_direction, wind_wave_period,
                     swell_wave_height, swell_wave_direction, swell_wave_period, swell_wave_peak_period,

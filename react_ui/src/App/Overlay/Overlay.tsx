@@ -186,7 +186,7 @@ export default function Overlay() {
 
         // if we have a mgrs but not a question, just pan to the coords
         if(mgrsValue && !questionValue) {
-            panToInputMGRS();
+            panToInputMGRS(undefined, true, mgrsValue);
             return;
         }
 
@@ -269,21 +269,31 @@ export default function Overlay() {
 
     // When a marker is added, make sure it's reflected in the MGRS input field and make sure it's ID is tracked.
     useEffect(() => AppState.MapData.onEvent('markerAdded', ({ marker }) => {
-        if(searchMode === "mgrs"){
-            setMgrsInputValue(marker.mgrs);
-        }
-
+        setMgrsInputValue(marker.mgrs);
         setMgrsInputHasError(false);
         setMgrsInputMarkerId(marker.id);
-    }), [searchMode]);
+        setSearchMode("mgrs");
+    }), []);
 
     // When a marker is removed, if it's the one referenced by the MGRS input field, unreference it so that a pan request/chat recreates it. 
-    useEffect(() => AppState.MapData.onEvent('markerRemoved', ({ marker }) => {
-        if(marker.id === mgrsInputMarkerId) {
-            setMgrsInputMarkerId(undefined);
+    useEffect(() => {
+        if(mgrsInputMarkerId && markers.has(mgrsInputMarkerId)){
+            return;
         }
-    }), [mgrsInputMarkerId])
+        const remainingMarkers = [...markers.values()];
+        if(remainingMarkers.length === 0){
+            setMgrsInputMarkerId(undefined);
+            setMgrsInputValue("");
+            setMgrsInputHasError(false);
+            return;
+        }
+        const nextMarker = remainingMarkers[remainingMarkers.length - 1];
 
+        setMgrsInputMarkerId(nextMarker.id);
+        setMgrsInputValue(nextMarker.mgrs);
+        setMgrsInputHasError(false);
+        setSearchMode("mgrs");
+    }, [markers, mgrsInputMarkerId]);
     // When a marker is focused in the route planner, update the MGRS input field to reflect the focused marker's MGRS coordinate. 
     // This allows the route planner to control the MGRS input field, which is useful since it doesn't change the selected marker 
     // and thus doesn't trigger the previous effect.
