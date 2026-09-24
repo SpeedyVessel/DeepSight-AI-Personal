@@ -1,0 +1,112 @@
+#In tests im using MagicMock instead of running Docker containers
+#This keeps the automated test fast, repeatable, and able to run in GitHub Actions withoutstarting the full DeepSight environment
+#The test still uses real application/publisher logic and verifies that it attempts to connect to where its being called
+#To test Locallly go to terminal in project root
+#python -m pytest
+#python -m pytest tests/test_api.py -v
+#python -m pytest tests/test_data_processor.py -v
+#python -m pytest tests/test_data_collector.py -v
+#python -m pytest tests/test_rmq_client.py -v
+#python -m pytest tests/test_rag.py -v
+#python -m pytest tests/test_integration.py -v
+#To test react_ui move to react prompt
+#npm test
+#If Node packages are not installed run "npm ci" first
+
+#Name for the workflow
+name: Test Suite
+
+#Defines when the worfklow should automatically run
+on:
+  #Run whenever code is pushed to any branch
+  push:
+  #Run whenever a pull request is created or updated
+  pull_request:
+
+#All jobs in the workflow
+jobs:
+  #Name of the job
+  python-tests:
+    #Creates a temporary GitHub-hosted Linux runner for this job
+    runs-on: ubuntu-latest
+
+    #Individual actions/commands the job will perform
+    steps:
+        #Step 1: Download repository onto temporary runner
+      - name: Checkout repository
+        #actions means to use GitHub's official organization while checkout is one of their repositories
+        #@v4 means version 4 of that action
+        uses: actions/checkout@v4
+
+        #Step 2: Install/Configure Python
+      - name: Set up Python
+        #GitHub's official Python setup action
+        uses: actions/setup-python@v5
+        with:
+          #Use Python 3.11 for the CI test environment
+          python-version: "3.11"
+
+        #Step 3: Install packages required by Python tests
+      - name: Install Python dependencies
+        # "|" means following indented lines are one multi-line shell script
+        run: |
+          python -m pip install --upgrade pip
+
+          pip install pytest
+          pip install -r fastapi_server/requirements.txt
+          pip install -r data_processor/requirements.txt
+
+          pip install requests pika mgrs pandas
+          pip install pymilvus langchain langchain-community langchain-milvus
+
+        #Run all Python pytest tests found in the repository
+      - name: Run Python tests
+        run: python -m pytest
+
+  #React/Frontend test job
+  react-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+        #Install/Configure Node.js
+      - name: Set up Node
+        #GitHub's official Node setup action
+        uses: actions/setup-node@v4
+        with:
+          #Use Node.js version 22
+          node-version: "22"
+
+        #Install frontend packages
+      - name: Install React dependencies
+        #Run this command from the react_ui folder instead of root
+        working-directory: react_ui
+        #Install exact dependency versions recorded in package-lock.json
+        #Automatically checks for files package/package-lock.json
+        run: npm ci
+
+        #Run React/Vitest test suite
+      - name: Run React tests
+        working-directory: react_ui
+        #Runs the test script defined in react_ui/package.json
+        #Automatically opens package.json and looks under scripts
+        run: npm test
+
+  #Verify Docker images can still be built
+  docker-build:
+    runs-on: ubuntu-latest
+    #Must wait for following jobs to finish successfully
+    needs:
+      - python-tests
+      - react-tests
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+        #Build all services defined in Docker Compose file
+      - name: Build Docker services
+        #-f explicitly tells Docker Compose which file to use
+        run: docker compose -f Docker-Compose.yml build

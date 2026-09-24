@@ -215,11 +215,22 @@ async def analyze(body: AnalyzeRequest):
     }
         
     try:
-        publisher.publish("user.input", msg)      
-    except:
-        publisher.ensure_connection()
-        time.sleep(3)
-        publisher.publish("user.input", msg)
+        published = publisher.publish("user.input", msg)
+
+        if not published:
+            publisher.ensure_connection()
+            time.sleep(3)
+            published = publisher.publish("user.input", msg)      
+
+        if not published:
+            raise HTTPException(status_code = 503, detail = "Failed to queue request")
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        logger.error(f"Failed to queue request: {e}")
+        raise HTTPException(status_code = 503, detail = "Failed to queue request")
     
     return AnalyzeQueuedResponse(job_id=job_id, status="QUEUED")
 

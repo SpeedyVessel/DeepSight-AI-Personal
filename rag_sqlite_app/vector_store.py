@@ -4,11 +4,12 @@ import logging
 
 from typing import Optional
 
+#LangChain imports to use current package structure. Document now comes from langchain_core, and the Milvus vector store comes from the dedicated langchain_milvus package
 from pymilvus import connections, utility, Collection, CollectionSchema, FieldSchema, DataType
-from langchain.docstore.document import Document
+from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.embeddings import OllamaEmbeddings
-from langchain_community.vectorstores import Milvus
+from langchain_milvus import Milvus
 
 ### Constants ###
 

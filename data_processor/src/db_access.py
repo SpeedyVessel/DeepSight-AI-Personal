@@ -304,7 +304,8 @@ class DB_Access:
                 ]):
                     self.logger.info(message_data)
                     self.logger.warning("No valid wave data found in message — skipping insert.")
-                    return
+                    #Return False when no valid wave data is available so the caller knows not to mark pending request as complete
+                    return False
 
                 self.logger.info("Valid wave data found, proceeding with insert.")
 
