@@ -44,5 +44,5 @@ docker compose --profile full up --build
 ## Launch RAG only
 docker compose --profile rag up --build
 
-## To check logs
+## To check log
 docker logs -f rag_app-dev
