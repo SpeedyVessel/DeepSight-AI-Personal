@@ -12,9 +12,6 @@ from src.db_access import DB_Access
 # TODO: implement a dynamic tool selection based on the query
 
 
-
-
-
 # ------------------------------------------------- Logging ------------------------------------------------------------ #
 logging.basicConfig(
     level=logging.INFO,
@@ -370,7 +367,7 @@ def handle_existing_location(grid, prompt, request_id):
 
 
 #New handle_new_location and select_tools funtions: Not actuall implemented yet, just an idea
-#TODO: Change request handler to reflect select_tools function(would currently wait for scraper.wave if only scraper.weather was selected, hence the "or" in the return)
+#TODO: Change request handler to reflect select_tools function
 
 
 #New handle_new_location with dynamic tool selection based on the prompt.
@@ -409,13 +406,13 @@ def handle_new_location(grid, prompt, request_id):
 
 
 
-#Function to select tools
+#Function to select tools--------------------------------------------
 def select_tools(prompt):
     """Select which scraper(s) are needed based on the user's query."""
     query = (prompt or "").lower()
 
     tools = []
-
+#Is there spell-checking in prompt? If not, add it.
     if any(word in query for word in [
         "weather", "temperature", "wind",
         "visibility", "pressure", "rain", "forecast"
@@ -433,8 +430,8 @@ def select_tools(prompt):
         tools = ["scrape.weather", "scrape.wave"]
 
     return tools or ["scrape.weather", "scrape.wave"]
-
-
+#-----------------------------------------------------------------------
+#Delete "or ["scrape.weather", "scrape.wave"]" above
 
 
 
