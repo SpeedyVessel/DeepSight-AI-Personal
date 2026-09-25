@@ -45,7 +45,9 @@ enum QuestionInputError {
 const RouteAutocompleteStyle: SxProps = {
     backgroundColor: 'black', 
     borderRadius: 1, 
-    padding: 1
+    padding: 1,
+    '& .MuiInputBase-input': {color: 'white',},
+    '& .MuiInputLabel-root': {color: 'white',}
 };
 
 // Component for the overlay that holds the MGRS and question input fields, as well as the buttons to open the navigation and chat sidebars
