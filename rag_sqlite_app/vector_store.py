@@ -1,6 +1,7 @@
 import os
 import json
 import logging
+import requests
 
 from typing import Optional
 
@@ -42,6 +43,42 @@ COLLECTION_NAME = os.getenv(
 VECTOR_STORE = None
 
 ### Utilities ###
+
+def ensure_ollama_model(model_name: str):
+    """
+    Automates the downloading of Ollama models via the REST API.
+    Logs download progress safely for Docker environments.
+    """
+    logging.info(f"Checking/Pulling Ollama model '{model_name}'. This may take a while...")
+    try:
+        response = requests.post(f"{OLLAMA_HOST}/api/pull", json={"name": model_name}, stream=True)
+        response.raise_for_status()
+        
+        last_printed_percent = -10 # Triggers a log every 10%
+        
+        for line in response.iter_lines():
+            if line:
+                data = json.loads(line)
+                status = data.get("status", "")
+                
+                # If downloading, print progress every 10%
+                if "completed" in data and "total" in data and data["total"] > 0:
+                    percent = (data["completed"] / data["total"]) * 100
+                    
+                    if percent >= last_printed_percent + 10:
+                        completed_mb = data["completed"] / (1024 * 1024)
+                        total_mb = data["total"] / (1024 * 1024)
+                        logging.info(f"Downloading {model_name}: {percent:.1f}% ({completed_mb:.1f}MB / {total_mb:.1f}MB)")
+                        last_printed_percent = percent
+                        
+                elif status == "success":
+                    logging.info(f"Successfully pulled and verified '{model_name}'.")
+                    
+    except Exception as e:
+        logging.error(f"Failed to pull model '{model_name}' from Ollama: {e}")
+                    
+    except Exception as e:
+        logging.error(f"\nFailed to pull model '{model_name}' from Ollama: {e}")
 
 def safe_str_cast(value, default_prefix="UNKNOWN") -> str:
     """
@@ -207,7 +244,7 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
 
 ### Warm start ###
 
-def warm_start_vector_store(llm, collection_name: str = COLLECTION_NAME) -> None: # AI-fix: default collection to COLLECTION_NAME
+def warm_start_vector_store(llm, collection_name: str = COLLECTION_NAME) -> None: 
     """
     Connects to Milvus, loads an existing collection into memory if present,
     warms embeddings and LLM, and sets the module-level VECTOR_STORE handle.
@@ -215,6 +252,11 @@ def warm_start_vector_store(llm, collection_name: str = COLLECTION_NAME) -> None
     global VECTOR_STORE
 
     try:
+        # 0. Ensure the models actually exist in the Ollama container before warming!
+        ensure_ollama_model(EMBED_MODEL)
+        if llm is not None:
+            ensure_ollama_model(llm.model)
+
         # 1. Connect to Milvus
         connections.connect(**MILVUS_CONNECTION_ARGS)
         logging.info("Warm Start: Connected to Milvus.")
