@@ -6,10 +6,7 @@ import json
 import re
 from io import BytesIO
 import pandas as pd
-try:
-    import camelot
-except ImportError:
-    camelot = None
+import camelot
 import tempfile
 from pathlib import Path
 from base_scraper import BaseScraper

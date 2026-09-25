@@ -1,5 +1,5 @@
 import time, sys, logging, signal
-from data_collector.src.core.imo.imo_scraper import IMOScraper
+from .core.imo import IMOScraper
 from src.config import Config
 from .core.metoc import Scraper_jtwc
 from .core.meteo import Meteo_api_weather, Meteo_api_wave
