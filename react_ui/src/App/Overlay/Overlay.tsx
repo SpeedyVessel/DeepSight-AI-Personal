@@ -9,11 +9,16 @@ import { useDataStoreValue } from "../DataStore";
 import * as mgrs from "mgrs";
 import { GpsFixed } from "@mui/icons-material";
 
+
+// TODO: Fix font color of input box labels.
+
+
 const OverlayContainerStyle: SxProps = {
     width: '100vw',
     height: 'auto',
     zIndex: 1,
     backgroundColor: 'transparent',
+    '& .MuiInputBase-input': {color: 'white',},
 
     // Buttons take as much space as their contents need, then question input takes up 
     // half of the remaining space, and the other two inputs split the remaining space after.
@@ -46,8 +51,7 @@ const RouteAutocompleteStyle: SxProps = {
     backgroundColor: 'black', 
     borderRadius: 1, 
     padding: 1,
-    '& .MuiInputBase-input': {color: 'white',},
-    '& .MuiInputLabel-root': {color: 'white',}
+    '& .MuiInputBase-input': {color: 'white',}
 };
 
 // Component for the overlay that holds the MGRS and question input fields, as well as the buttons to open the navigation and chat sidebars
