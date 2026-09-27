@@ -56,7 +56,7 @@ jobs:
           pip install pytest
           pip install -r fastapi_server/requirements.txt
           pip install -r data_processor/requirements.txt
-          pip install -r rag_sqlite/requirements.txt
+          pip install -r rag_sqlite_app/requirements.txt
 
           pip install requests pika mgrs pandas
 
