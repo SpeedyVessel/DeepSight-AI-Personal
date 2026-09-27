@@ -2,7 +2,8 @@
 #This keeps the automated test fast, repeatable, and able to run in GitHub Actions withoutstarting the full DeepSight environment
 #The test still uses real application/publisher logic and verifies that it attempts to connect to where its being called
 #To test Locallly go to terminal in project root
-
+#Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+#.\.venv\Scripts\Activate.ps1
 #python -m pytest
 #python -m pytest tests/test_api.py -v
 #python -m pytest tests/test_data_processor.py -v
