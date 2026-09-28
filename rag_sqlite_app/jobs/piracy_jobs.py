@@ -107,6 +107,21 @@ def _strip_markdown_fences(text: str) -> str:
             text = text[:-3].strip()
     return text
 
+def _extract_json_object(text: str) -> str:
+    """
+    Extract the first JSON object from an LLM response.
+    This allows parsing to succeed even if the LLM adds
+    explanatory text before or after the JSON.
+    """
+    text = _strip_markdown_fences(text)
+
+    start = text.find("{")
+    end = text.rfind("}")
+
+    if start == -1 or end == -1 or end < start:
+        return text
+
+    return text[start:end + 1]
 def _needs_geo_estimation(location: dict) -> bool:
     """
     Returns True if the parse result has geographic text but no coordinates.
@@ -136,12 +151,25 @@ def _latlng_to_mgrs(parsed_data: dict, precision: int = 4) -> str:
 
     return mgrs_string
 
-def _fix_date(parsed_date: str) -> str: 
-    date_list = parsed_date.casefold().split("-")
-    day = "01" if date_list[2].lstrip().startswith("early") else "15" if date_list[2].lstrip().startswith("mid") else "28" if date_list[2].lstrip().startswith("late") else None
-    if day == None:
+def _fix_date(parsed_date: str) -> str:
+    if not parsed_date or not isinstance(parsed_date, str):
         return parsed_date
-    fixed = f"{date_list[0]}-{date_list[1]}-{day}T00:00:00Z";
+    
+    parts = parsed_date.strip().split("-")
+
+    if len(parts) < 3:
+        return parsed_date
+
+    day_part = parts[2].strip().casefold()
+    if day_part.startswith("early"):
+        day = "01"
+    elif day_part.startswith("mid"):
+        day = "15"
+    elif day_part.startswith("late"):
+        day = "28"
+    else:
+        return parsed_date
+    fixed = f"{parts[0]}-{parts[1]}-{day}T00:00:00Z";
     logging.info(f"Fixing date: {parsed_date} -> {fixed}")
     return fixed
 
@@ -219,7 +247,7 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
 
         # Routing decision
         if not parsed_data.get('parse_error') and _needs_geo_estimation(parsed_data.get('location', {})):
-            publisher.publish("piracy.geo_estimate", response_payload)
+            publisher.publish("rag.geo_estimate", response_payload)
             logging.info(f"Parse: Routed to geo estimation for grid: {grid} "
                          f"(region: {parsed_data['location'].get('location_description')})")
         else:
@@ -244,6 +272,7 @@ def handle_geo_estimate_request(message: dict, llm: Any, publisher: Any) -> None
     parsed_data = message.get('parsed_data', {})
     request_id = message.get('request_id')
 
+    logging.info(f"Geo task received: {message.get('task')}, request_id: {request_id}")
     location_desc = parsed_data.get('location', {}).get('location_description', '')
     logging.info(f"\n--- Geo Estimate Request Received for grid: {grid}, region: '{location_desc}' ---")
 
@@ -260,7 +289,7 @@ def handle_geo_estimate_request(message: dict, llm: Any, publisher: Any) -> None
         logging.info("Geo Estimate: LLM response received.")
 
         try:
-            coords = json.loads(_strip_markdown_fences(llm_response))
+            coords = json.loads(_extract_json_object(llm_response))
             lat = coords.get('latitude')
             lon = coords.get('longitude')
 
@@ -281,10 +310,20 @@ def handle_geo_estimate_request(message: dict, llm: Any, publisher: Any) -> None
         traceback.print_exc()
 
     # Always publish to piracy.parsed regardless of estimation success
-    message['grid'] = _latlng_to_mgrs(parsed_data['location'])
+    message['grid'] = _latlng_to_mgrs(parsed_data)
     logging.info(f"Parsed Geo Est. Grid: {message['grid']}")
     message['parsed_data'] = parsed_data
     message['timestamp'] = time.time()
+    if message.get("task") == "ui_geocode":
+        publisher.publish("geocode.response",{
+            "request_id": request_id,
+            "grid": message['grid'],
+            "latitude": parsed_data["location"].get("latitude"),
+            "longitude": parsed_data["location"].get("longitude"),
+            "location": parsed_data["location"].get("location_description"),
+        })
+        logging.info(f"Geo Estimate: UI geocode result published for {message['grid']}")
+        return
     publisher.publish("piracy.parsed", message)
     logging.info(f"--- Geo Estimate Complete for grid: {grid} ---")
 

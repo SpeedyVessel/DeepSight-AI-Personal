@@ -1,4 +1,4 @@
-import { Autocomplete, Box, Button, Fab, FormHelperText, IconButton, InputAdornment, SxProps, TextField } from "@mui/material";
+import { Autocomplete, Box, Button, Fab, FormHelperText, IconButton, InputAdornment, MenuItem, SxProps, TextField } from "@mui/material";
 import MenuIcon from '@mui/icons-material/Menu';
 import ChatIcon from "@mui/icons-material/Chat";
 import { useCallback, useEffect, useMemo, useState, KeyboardEvent } from "react";
@@ -9,17 +9,23 @@ import { useDataStoreValue } from "../DataStore";
 import * as mgrs from "mgrs";
 import { GpsFixed } from "@mui/icons-material";
 
+
+// TODO: Fix font color of input box labels.
+
+type SearchMode = "mgrs" | "region";
+
 const OverlayContainerStyle: SxProps = {
     width: '100vw',
-    height: 'auto',
+    height: 'fit-content',
     zIndex: 1,
     backgroundColor: 'transparent',
+    '& .MuiInputBase-input': {color: 'white',},
 
     // Buttons take as much space as their contents need, then question input takes up 
     // half of the remaining space, and the other two inputs split the remaining space after.
     // Note that the question/mgrs inputs have a FormHelperText that shows input errors,
     // and dummy divs are used to position them correctly in the grid.
-    gridTemplateColumns: 'max-content 0.75fr 0.75fr 2fr max-content max-content',
+    gridTemplateColumns: 'max-content 0.75fr 0.75fr 0.75fr 2fr max-content max-content',
     gap: "0 16px",
     display: 'grid',
     padding: "16px",
@@ -45,13 +51,15 @@ enum QuestionInputError {
 const RouteAutocompleteStyle: SxProps = {
     backgroundColor: 'black', 
     borderRadius: 1, 
-    padding: 1
+    padding: 1,
+    '& .MuiInputBase-input': {color: 'white',}
 };
 
 // Component for the overlay that holds the MGRS and question input fields, as well as the buttons to open the navigation and chat sidebars
 // and basic route selector. 
 // This is fixed to the top of the screen and stretches across the width of the screen, but doesn't take up much vertical space.
 export default function Overlay() {
+    const [searchMode, setSearchMode] = useState<SearchMode>("mgrs");
     const [mgrsInputHasError, setMgrsInputHasError] = useState(false); // If we should show error message for MGRS input
     const [questionInputError, setQuestionInputError] = useState(QuestionInputError.None); // Error to show for the question input, if any.
     const [mgrsInputValue, setMgrsInputValue] = useState(""); // Value of the MGRS input field. Needed to fix MUI TextField bug with shrinking text and for validation.
@@ -90,9 +98,9 @@ export default function Overlay() {
     }, []);
 
     // Helper to pan to the MGRS coordinate in the input field, and optionally drop a marker.
-    const panToInputMGRS = useCallback((_event?: any, dropMarker?: boolean) => {
+    const panToInputMGRS = useCallback((_event?: unknown, dropMarker?: boolean, mgrsOverride?: string) => {
+        const mgrsValue = (mgrsOverride ??mgrsInputValue.trim());
         setMgrsInputHasError(false);
-        const mgrsValue = mgrsInputValue.trim();
         if(!isValidMGRS(mgrsValue)) {
             setMgrsInputHasError(true);
             return false;
@@ -112,21 +120,78 @@ export default function Overlay() {
         return true;
     }, [mgrsInputValue, mgrsInputMarkerId]);
 
+    const geocodeRegion = async (location: string): Promise<string | undefined> => {
+        try {
+            const startResponse = await fetch("http://localhost:8000/geocode", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ location })
+            });
+            if(!startResponse.ok) {
+                console.error("Failed to start geocode request:");
+                return undefined;
+            }
+
+            const startData = await startResponse.json();
+            const requestId = startData.request_id;
+
+            for(let attempt = 0; attempt < 30; attempt++){
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                const resultResponse = await fetch(`http://localhost:8000/geocode/${requestId}`);
+
+                if(!resultResponse.ok) {
+                    console.error("Failed to get geocode result:");
+                    return undefined;
+                }
+                const resultData = await resultResponse.json();
+
+                if(resultData.status === "DONE") {
+                    return resultData.grid;
+                }
+            }
+
+            console.error("Geocode request timed out");
+            return undefined;
+        } catch(error){
+            console.error("Geocode request failed:", error);
+            return undefined;
+        }
+    };
     // Validates input and takes action if valid. Called when the user clicks 'Go' or presses enter in either field.
-    const onGoClicked = useCallback(() => {
-        const mgrsValue = mgrsInputValue.trim();
+    const onGoClicked = useCallback(async() => {
+        let mgrsValue = mgrsInputValue.trim();
         const questionValue = questionInputValue.trim();
         console.log('Go clicked with MGRS:', mgrsValue, 'and question:', questionValue);
         // reset error state
         setMgrsInputHasError(false);
         setQuestionInputError(QuestionInputError.None); 
 
+        if(searchMode === "region"){
+            if(!mgrsValue){
+                setMgrsInputHasError(true);
+                return;
+            }
+
+            const geocodedGrid = await geocodeRegion(mgrsValue);
+            
+            if(!geocodedGrid){
+                setMgrsInputHasError(true);
+                return;
+            }
+
+            mgrsValue = geocodedGrid;
+
+            setMgrsInputMarkerId(undefined);
+        }
+
         // if neither are given, return
         if(!mgrsValue && !questionValue) return;
 
         // if we have a mgrs but not a question, just pan to the coords
         if(mgrsValue && !questionValue) {
-            panToInputMGRS();
+            panToInputMGRS(undefined, true, mgrsValue);
             return;
         }
 
@@ -157,7 +222,7 @@ export default function Overlay() {
         const unregister = markerData ? undefined : AppState.MapData.onEvent('markerAdded', ({ marker }) => { createdMarkerData = marker; });
         
         // AI-detected bugfix: always create marker if we don't have valid marker data, and harden checks against stale state
-        const panSuccess = panToInputMGRS(undefined, !markerData);
+        const panSuccess = panToInputMGRS(undefined, !markerData, mgrsValue);
         unregister?.();
         if(!panSuccess) {
             console.error('Failed to pan to MGRS coordinate on Go click:', mgrsValue);
@@ -177,6 +242,7 @@ export default function Overlay() {
 
         // Create the new chat and switch to it. This also sets the new chat as the sidebar focused chat.
         const newMessageResult = AppState.Chat.newChat(markerData, true, questionValue);
+        AppState.Chat.openSidebar();
         if(newMessageResult instanceof Promise) {
             setQuestionInputValue("");
         }
@@ -184,7 +250,7 @@ export default function Overlay() {
             setQuestionInputError(QuestionInputError.FailedToFindCreatedChat);
         }
         
-    }, [mgrsInputValue, questionInputValue, panToInputMGRS, selectedMarker, markers]);
+    }, [mgrsInputValue, questionInputValue, panToInputMGRS, selectedMarker, markers, searchMode]);
 
     // Helper to listen for enter key presses in either input field and trigger the same logic as clicking 'Go'.
     const sendIfEnterPressed = useCallback((event: KeyboardEvent) => {
@@ -211,15 +277,28 @@ export default function Overlay() {
         setMgrsInputValue(marker.mgrs);
         setMgrsInputHasError(false);
         setMgrsInputMarkerId(marker.id);
+        setSearchMode("mgrs");
     }), []);
 
     // When a marker is removed, if it's the one referenced by the MGRS input field, unreference it so that a pan request/chat recreates it. 
-    useEffect(() => AppState.MapData.onEvent('markerRemoved', ({ marker }) => {
-        if(marker.id === mgrsInputMarkerId) {
-            setMgrsInputMarkerId(undefined);
+    useEffect(() => {
+        if(mgrsInputMarkerId && markers.has(mgrsInputMarkerId)){
+            return;
         }
-    }), [mgrsInputMarkerId])
+        const remainingMarkers = [...markers.values()];
+        if(remainingMarkers.length === 0){
+            setMgrsInputMarkerId(undefined);
+            setMgrsInputValue("");
+            setMgrsInputHasError(false);
+            return;
+        }
+        const nextMarker = remainingMarkers[remainingMarkers.length - 1];
 
+        setMgrsInputMarkerId(nextMarker.id);
+        setMgrsInputValue(nextMarker.mgrs);
+        setMgrsInputHasError(false);
+        setSearchMode("mgrs");
+    }, [markers, mgrsInputMarkerId]);
     // When a marker is focused in the route planner, update the MGRS input field to reflect the focused marker's MGRS coordinate. 
     // This allows the route planner to control the MGRS input field, which is useful since it doesn't change the selected marker 
     // and thus doesn't trigger the previous effect.
@@ -248,9 +327,30 @@ export default function Overlay() {
                             value={currentOption} 
                             renderInput={params => <TextField {...params} variant="standard" label="Select Route"/>}
                             sx={RouteAutocompleteStyle}/>
+            <TextField
+                select
+                variant="filled"
+                label="Search Mode"
+                value={searchMode}
+                onChange={(e) => {
+                    const mode = e.target.value as SearchMode;
+                    setSearchMode(mode);
+                    setMgrsInputValue("");
+                    setMgrsInputMarkerId(undefined);
+                    setMgrsInputHasError(false);
+                }}
+                sx={{
+                    backgroundColor: 'black',
+                    borderRadius: 1,
+                    padding: 0.5,
+                }}
+            >
+                <MenuItem value="mgrs">MGRS Coordinate</MenuItem>
+                <MenuItem value="region">Region / Location</MenuItem>
+            </TextField>
             <TextField  autoComplete="off" 
                         variant="filled" 
-                        label="MGRS Coordinate" 
+                        label={searchMode === "mgrs" ? "MGRS Coordinate" : "Region / Location"} 
                         error={mgrsInputHasError}
                         sx={{backgroundColor: 'black', borderRadius: 1, padding: 0.5}}
                         onKeyUp={sendIfEnterPressed}

@@ -43,3 +43,9 @@ docker compose --profile full up --build
 
 ## Launch RAG only
 docker compose --profile rag up --build
+
+## To check log
+docker logs -f rag_app-dev
+
+## To check latitude and longitude
+docker logs rag_app-dev 2>&1 | Select-String -Pattern "Coordinates estimated|Parsed Geo Est. Grid|Geo Estimate"

@@ -28,6 +28,7 @@ class Meteo_api_wave(BaseScraper):
 
         response = responses[0]
         current = response.Current()
+        current_time = pd.to_datetime(current.Time(), unit = "s", utc=True).strftime('%Y-%m-%dT%H:%M:%SZ')
         
         current_wave_height = self.safe_get_value(current, 0)
         current_wave_direction = self.safe_get_value(current, 1)
@@ -52,6 +53,7 @@ class Meteo_api_wave(BaseScraper):
         current_sea_level_height_msl = self.safe_get_value(current, 20)
 
         wave_data= {
+            "date": current_time,
             "wave_height": current_wave_height,
             "wave_direction": current_wave_direction,
             "wave_period": current_wave_period,

@@ -2,11 +2,13 @@ DROP TABLE IF EXISTS weather_readings CASCADE;
 DROP TABLE IF EXISTS wave_readings CASCADE;
 --DROP TABLE IF EXISTS cyclone_fix CASCADE;
 DROP TABLE IF EXISTS source_hashes CASCADE;
-DROP TABLE IF EXISTS locations CASCADE;
-DROP TABLE IF EXISTS sources CASCADE;
 DROP TABLE IF EXISTS piracy_incidents CASCADE;
 DROP TABLE IF EXISTS llm_responses CASCADE;
 DROP TABLE IF EXISTS request_tracker CASCADE;
+DROP TABLE IF EXISTS users CASCADE;
+DROP TABLE IF EXISTS locations CASCADE;
+DROP TABLE IF EXISTS sources CASCADE;
+
 
 CREATE TABLE IF NOT EXISTS sources (
     source_id SERIAL PRIMARY KEY,
@@ -18,6 +20,16 @@ CREATE TABLE IF NOT EXISTS locations (
     location_id SERIAL PRIMARY KEY,
     grid VARCHAR(50) UNIQUE NOT NULL
 );
+--New table for users in database, with fields for username, email, password hash, timestamps, and active status.
+CREATE TABLE IF NOT EXISTS users (
+    user_id SERIAL PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    is_active BOOLEAN DEFAULT TRUE
+    );
 
 CREATE TABLE IF NOT EXISTS source_hashes (
     hash_id SERIAL PRIMARY KEY,
@@ -134,8 +146,14 @@ CREATE TABLE IF NOT EXISTS llm_responses(
 
 CREATE TABLE IF NOT EXISTS request_tracker (
     request_id UUID PRIMARY KEY, -- unique ID for each user request, shared across all handlers
+    user_id INT REFERENCES users(user_id) ON DELETE CASCADE,
     grid VARCHAR(50) REFERENCES locations(grid) ON DELETE CASCADE,
     prompt TEXT,
+
+-- For select_tools (see data.py) function to operate:
+-- weather_required BOOLEAN DEFAULT FALSE,
+-- wave_required BOOLEAN DEFAULT FALSE,
+
     weather_done BOOLEAN DEFAULT FALSE,
     wave_done BOOLEAN DEFAULT FALSE,
     --source_type VARCHAR(50),

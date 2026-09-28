@@ -8,6 +8,7 @@ from vector_store import (
     preprocess_timeseries_data,
     safe_str_cast  # Import the normalization function
 )
+#TODO: specify output format for minstral
 
 ### Prompt template ###
 
@@ -49,6 +50,8 @@ information about other grids.
 
 10. When displaying Piracy incidents, let the user know that the incidents you are showing them are within 10km of
 the grid they prompted with.
+
+Grid: {grid}
 
 <context>
 {context}
@@ -136,6 +139,7 @@ def process_rag_query(message: dict, llm, publisher) -> None:
         # Step 3: Format prompt
         formatted_prompt = RAG_PROMPT_TEMPLATE.format(
             input=question,
+            grid=mgrs_query,
             context='\n\n'.join([
                 f"{doc.page_content}\nSource URL:{doc.metadata.get('url', 'unknown')}"
                 for doc in combined_docs

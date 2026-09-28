@@ -219,8 +219,14 @@ class DB_Access:
 
                 self.logger.info(f"Inserting {num_records} weather readings")
 
+
                 # Insert each hourly reading
                 for i in range(num_records):
+                    reading_time = (
+                        _coerce_timestamptz(timestamps[i], "reading_time")
+                        if i < len(timestamps)
+                        else None
+                    )
                     cur.execute("""
                         INSERT INTO weather_readings (
                             source_id, location_id, hash_id, reading_time,
@@ -235,7 +241,7 @@ class DB_Access:
                         source_id,
                         location_id,
                         hash_id,
-                        timestamps[i] if i < len(timestamps) else None,
+                        reading_time,
                         temps[i] if i < len(temps) else None,
                         apparent_temps[i] if i < len(apparent_temps) else None,
                         precip_prob[i] if i < len(precip_prob) else None,
@@ -304,9 +310,12 @@ class DB_Access:
                 ]):
                     self.logger.info(message_data)
                     self.logger.warning("No valid wave data found in message — skipping insert.")
-                    return
+                    #Return False when no valid wave data is available so the caller knows not to mark pending request as complete
+                    return False
 
                 self.logger.info("Valid wave data found, proceeding with insert.")
+
+                reading_time = _coerce_timestamptz(message_data.get("date"), "reading_time")
 
                 cur.execute("""
                     INSERT INTO wave_readings (
@@ -318,12 +327,13 @@ class DB_Access:
                         tertiary_swell_wave_height, tertiary_swell_wave_period, tertiary_swell_wave_direction,
                         sea_surface_temperature, ocean_current_velocity, ocean_current_direction,
                         sea_level_height_msl
-                    ) VALUES ( %s, %s, %s, NOW(), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ) VALUES ( %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT DO NOTHING;
                 """, (
                     source_id,
                     hash_id,
                     location_id,
+                    reading_time,
                     wave_height, wave_direction, wave_period,
                     wind_wave_peak_period, wind_wave_height, wind_wave_direction, wind_wave_period,
                     swell_wave_height, swell_wave_direction, swell_wave_period, swell_wave_peak_period,
@@ -335,6 +345,7 @@ class DB_Access:
                 conn.commit()
                 num_records = cur.rowcount
                 self.logger.info(f"Succesfully inserted {num_records} wave readings")
+                return True
 
             except Exception as e:
                 self.logger.error(f"Failed to insert wave data: {e}")
@@ -419,13 +430,29 @@ class DB_Access:
                 cur.close()
                 conn.close()
         return response_id
-    
+
+
+    #commented additions/changes for dynamic tool selection functionality:
+
     def insert_pending_request(self, grid, prompt, request_id):
         """Insert a pending request record"""
+        #"""Insert a pending request and record which scrapers are required."""
+        #weather_required = "scrape.weather" in selected_tools
+        #wave_required = "scrape.wave" in selected_tools
         with self.db_connection_lock:
             conn = self.get_db_connection()
             cur = conn.cursor()
             try: 
+
+            #     cur.execute("""
+            #     INSERT INTO request_tracker (request_id, grid,prompt, weather_required,
+            #         wave_required, weather_done, wave_done, status, updated_at
+            #     )
+            #     VALUES (
+            #         %s, %s, %s, %s, %s, FALSE, FALSE, 'pending', NOW())
+            #     ON CONFLICT (request_id) DO NOTHING;
+            # """, (request_id, grid, prompt, weather_required, wave required))
+                
                 cur.execute("""
                 INSERT INTO request_tracker (request_id, grid, prompt, weather_done, wave_done,  status, updated_at)
                 VALUES (%s, %s, %s, FALSE, FALSE, 'pending', NOW())
@@ -720,13 +747,15 @@ class DB_Access:
             conn.close()
         return results, columns
 
-
+    #Commented changes to make for dynamic tool selection
     def get_pending_request(self, request_id):
         """Fetch pending request record"""
         conn = self.get_db_connection()
         cur = conn.cursor()
         row = None
         self.logger.info(f"Checking pending request {request_id}.")
+        
+        #add weather_required and wave_required to below SELECT
         try:
             cur.execute("""
                 SELECT grid, prompt, weather_done, wave_done
@@ -769,7 +798,7 @@ class DB_Access:
                     """, (request_id,))
 
                 conn.commit()
-
+                #add weather_required, wave_required to below line
                 grid, prompt, weather, wave= self.get_pending_request(request_id)
                 if weather and wave:
                     cur.execute("""

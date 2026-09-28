@@ -150,6 +150,25 @@ def on_sidebar(msg: dict):
     if job_id and job_id in RESULTS:
         RESULTS[job_id]["sections"] = existing_sections
 
+def on_geocode_result(msg: dict):
+    request_id = str(msg.get("request_id") or "")
+    if not request_id:
+        logger.warning("Received geocode result without request_id")
+        return
+
+    GEOCODE_RESULTS[request_id] = {
+        "request_id": request_id,
+        "grid": normalize_grid(msg.get("grid") or ""),
+        "latitude": msg.get("latitude"),
+        "longitude": msg.get("longitude"),
+        "location": msg.get("location"),
+    }
+
+    logger.info(
+        f"Geocode result stored for {request_id}: "
+        f"{GEOCODE_RESULTS[request_id]['grid']}, "
+    )
+
 # -------------------- RabbitMQ config --------------------
 RMQ_HOST = "rmq_broker"
 UI_JOBS_QUEUE = "ui_jobs"
@@ -163,6 +182,8 @@ from fastapi import Header, Response    # Header and Response enable FastAPI rou
 
 RESULTS: dict[str, dict] = {}
 GRID_SECTIONS: dict[str, dict] = {}
+GEOCODE_RESULTS: dict[str, dict] = {}
+# these are for our SSE adoption. Pending: matches job_id's to asyncio flags
 PENDING: dict[str, asyncio.Event] = {}
 _loop: asyncio.AbstractEventLoop | None = None
 
@@ -205,6 +226,7 @@ def prune_grid_cache():
 handlers = {
     "rag.response": on_result,
     "ui.sidebar": on_sidebar,
+    "geocode.response": on_geocode_result,
 }
 
     # Dictionary of queue name : routing key
@@ -212,6 +234,7 @@ handlers = {
 queue_bindings ={
     "results": "rag.response",
     "ui_sidebar": "ui.sidebar",
+    "geocode_results": "geocode.response",
 }
 
 # This builds your receiver object, and will spawn a thread for each entry in your queue_bindings dictionary
@@ -261,6 +284,13 @@ class AnalyzeRequest(BaseModel):
     grid: Optional[str] = Field(default=None, description="MGRS grid (optional)")
     query: str = Field(..., min_length=3, description="User question")
 
+class GeoCodeRequest(BaseModel):
+    location: str = Field(..., min_length=3, description="Region or location name")
+
+class GeoCodeQueuedResponse(BaseModel):
+    request_id: str
+    status: str = "QUEUED"
+
 class AnalyzeQueuedResponse(BaseModel):
     job_id: str
     status: str = "QUEUED"
@@ -286,14 +316,81 @@ async def analyze(body: AnalyzeRequest):
     }
         
     try:
-        publisher.publish("user.input", msg)      
-    except:
-        publisher.ensure_connection()
-        time.sleep(3)
-        publisher.publish("user.input", msg)
+        published = publisher.publish("user.input", msg)
+
+        if not published:
+            publisher.ensure_connection()
+            time.sleep(3)
+            published = publisher.publish("user.input", msg)      
+
+        if not published:
+            raise HTTPException(status_code = 503, detail = "Failed to queue request")
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        logger.error(f"Failed to queue request: {e}")
+        raise HTTPException(status_code = 503, detail = "Failed to queue request")
     
     return AnalyzeQueuedResponse(job_id=job_id, status="QUEUED")
 
+@app.post("/geocode", response_model=GeoCodeQueuedResponse)
+async def geocode(body: GeoCodeRequest):
+    location = body.location.strip()
+
+    if not location:
+        raise HTTPException(400, "location required")
+
+    request_id = str(uuid4())
+
+    msg = {
+        "request_id": request_id,
+        "task": "ui_geocode",
+        "parsed_data": {
+            "location": {
+                "latitude": 0.0,
+                "longitude": 0.0,
+                "precision_rating": "unknown",
+                "location_description": location
+            }
+        },
+        "timestamp": time.time()
+    }
+    try:
+        published = publisher.publish(
+            "rag.geo_estimate",
+            msg,
+            priority=10
+        )
+
+        if not published:
+            raise HTTPException(status_code=503, detail="Failed to queue request")
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        logger.error(f"Failed to queue geocoderequest: {e}")
+        raise HTTPException(status_code=503, detail="Failed to queue geocode request")
+
+    return GeoCodeQueuedResponse(request_id=request_id, status="QUEUED")
+
+@app.get("/geocode/{request_id}")
+def get_geocode_result(request_id: str):
+    result = GEOCODE_RESULTS.get(request_id)
+
+    if not result:
+        return {"request_id": request_id, "status": "PENDING"}
+
+    return {
+        "request_id": request_id,
+        "status": "DONE",
+        "grid": result["grid"],
+        "latitude": result["latitude"],
+        "longitude": result["longitude"],
+        "location": result["location"],
+    }
 # -------------------- API: SSE results -------------------
 #currently have the timeout be 2 minutes, but basically opens a steam and waits for a response (SSE) vs polling
 @app.get("/results/{job_id}/stream")
