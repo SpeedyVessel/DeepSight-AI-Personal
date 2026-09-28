@@ -99,19 +99,12 @@ services:
     container_name: ollama-dev
     volumes:
       - ollama_data:/root/.ollama
+
     networks:
       - app-network
-    environment:
-      - NVIDIA_VISIBLE_DEVICES=all
-      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-     # Development logging
+
+
+  # Development logging
     logging:
       driver: "json-file"
       options:
