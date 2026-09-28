@@ -1,4 +1,5 @@
 import time, sys, logging, signal
+from .core.imo import IMOScraper
 from src.config import Config
 from .core.metoc import Scraper_jtwc
 from .core.meteo import Meteo_api_weather, Meteo_api_wave
@@ -37,10 +38,12 @@ def main():
     wave_scraper = Meteo_api_wave(wave_publisher)
     nga_piracy_scraper = ScraperPiracyNGA(piracy_publisher)
     maritime_exec_piracy_scraper = ScraperPiracyMaritimeExec(piracy_publisher)
+    imo_sraper = IMOScraper(piracy_publisher)
     
     scrapers = {
         "scrape.weather": weather_scraper,
         "scrape.wave": wave_scraper,
+        "scrape.imo": imo_sraper,
         #"scrape.oni": Scraper_ONI_WTS(publisher),
     }
     

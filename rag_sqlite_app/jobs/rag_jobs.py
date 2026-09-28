@@ -8,6 +8,7 @@ from vector_store import (
     preprocess_timeseries_data,
     safe_str_cast  # Import the normalization function
 )
+#TODO: specify output format for minstral
 
 ### Prompt template ###
 

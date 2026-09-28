@@ -136,6 +136,11 @@ CREATE TABLE IF NOT EXISTS request_tracker (
     request_id UUID PRIMARY KEY, -- unique ID for each user request, shared across all handlers
     grid VARCHAR(50) REFERENCES locations(grid) ON DELETE CASCADE,
     prompt TEXT,
+
+-- For select_tools (see data.py) function to operate:
+-- weather_required BOOLEAN DEFAULT FALSE,
+-- wave_required BOOLEAN DEFAULT FALSE,
+
     weather_done BOOLEAN DEFAULT FALSE,
     wave_done BOOLEAN DEFAULT FALSE,
     --source_type VARCHAR(50),
