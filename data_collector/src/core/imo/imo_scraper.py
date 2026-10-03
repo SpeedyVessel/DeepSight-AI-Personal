@@ -9,7 +9,7 @@ import pandas as pd
 import camelot
 import tempfile
 from pathlib import Path
-from base_scraper import BaseScraper
+from ..base_scraper import BaseScraper
 
 # IMO provides monthly reports, in PDF form, in browser
 # TODO: test pdf parsing and table extraction with camelot, and text extraction with PyPDF2
