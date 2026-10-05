@@ -219,11 +219,7 @@ class DB_Access:
 
                 # Insert each hourly reading
                 for i in range(num_records):
-                    reading_time = (
-                        _coerce_timestamptz(timestamps[i], "reading_time")
-                        if i < len(timestamps)
-                        else None
-                    )
+                    reading_time = (_coerce_timestamptz(timestamps[i], "reading_time")) #Changed so keep reading_time from being NULL.
                     cur.execute("""
                         INSERT INTO weather_readings (
                             source_id, location_id, hash_id, reading_time,
@@ -233,7 +229,8 @@ class DB_Access:
                             wind_direction_10m, wind_direction_80m, wind_direction_120m, wind_direction_180m,
                             wind_gusts_10m
                         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                        ON CONFLICT DO NOTHING;
+                        ON CONFLICT (source_id, location_id, reading_time)
+                        DO NOTHING;
                     """, (
                         source_id,
                         location_id,
@@ -325,7 +322,8 @@ class DB_Access:
                         sea_surface_temperature, ocean_current_velocity, ocean_current_direction,
                         sea_level_height_msl
                     ) VALUES ( %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT DO NOTHING;
+                    ON CONFLICT (source_id, location_id, reading_time)
+                    DO NOTHING;
                 """, (
                     source_id,
                     hash_id,
@@ -384,7 +382,8 @@ class DB_Access:
                                 deaths, injuries, description,
                                 parser_confidence, parsed_at
                             ) VALUES (%s,%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                                ON CONFLICT DO NOTHING;
+                                ON CONFLICT (incident_id)
+                                DO NOTHING;
                             """, (
                                 incident_id, hash_id, source_id, location_id,
                                 incident_date, report_date, latitude, longitude,
@@ -803,6 +802,8 @@ class DB_Access:
                         SET completed_at = NOW()
                         WHERE request_id = %s;
                     """, (request_id,))
+                    
+                    conn.commit()
 
             except Exception as e:
                 self.logger.warning(f'Database failed to update pending request {request_id}. \n{e}')
