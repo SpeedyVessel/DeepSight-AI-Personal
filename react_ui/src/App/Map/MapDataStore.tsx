@@ -217,6 +217,19 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return true;
     };
 
+    addZone = (zone: ZoneData): boolean => {
+        const state = this.getState();
+        const nextZones = new Map(state.zones);
+
+        nextZones.set(zone.id, zone);
+
+        this.setState({
+            ...state,
+            zones: nextZones,
+        });
+
+        return true;
+    };
     // Sets the list of zones. This replaces all existing zones with the new list.
     setZones = (zones: ReadonlyMap<string, ZoneData>) => {
         const state = this.getState();

@@ -7,6 +7,7 @@ import HeatmapLayer from "ol/layer/Heatmap";
 import VectorSource from "ol/source/Vector";
 import Overlay from "ol/Overlay";
 import { fromLonLat } from "ol/proj";
+import Draw from "ol/interaction/Draw";
 
 import type { OpenLayersTestProps } from "./types";
 import type { MarkerData } from "../types";
@@ -45,9 +46,11 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
     const [popupTab, setPopupTab] = useState(0);
     const [gridSectionsByMgrs, setGridSectionsByMgrs] = useState(new globalThis.Map<string, GridSections>());
+    const [geofenceDrawingEnabled, setGeofenceDrawingEnabled] = useState(false);
 
     const mapDivRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<OLMap | null>(null);
+    const geofenceDrawRef = useRef<Draw | null>(null);
 
     // Stable OpenLayers sources/layers are kept in refs so they survive rerenders.
     const zonesSourceRef = useRef(new VectorSource());
@@ -170,6 +173,8 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     useMapInitialization({
         mapDivRef,
         mapRef,
+        geofenceDrawRef,
+        geofenceDrawingEnabled,
         zonesSourceRef,
         markersSourceRef,
         linesSourceRef,
@@ -235,6 +240,9 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         closeMarkerPopup();
     }, [requestClearMarkers, clearMarkers, closeMarkerPopup]);
 
+    useEffect(() => {
+        geofenceDrawRef.current?.setActive(geofenceDrawingEnabled);
+    }, [geofenceDrawingEnabled]);
     // Camera commands are emitted by stores and consumed here.
     useGoToRequest(goToRequest, mapRef);
     useGoToFeatureGroupRequest(goToFeatureGroupRequest, mapRef, [markersSourceRef.current, zonesSourceRef.current, linesSourceRef.current, heatSourceRef.current]);
@@ -246,6 +254,19 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
     return (
         <div style={{ width: "100%", height: "100%", position: "relative" }}>
+
+            <button
+                onClick={() => setGeofenceDrawingEnabled((enabled) => !enabled)}
+                style={{
+                    position: "absolute",
+                    top: 140,
+                    right: 20,
+                    zIndex: 5000,
+                    pointerEvents: "auto",
+                }}
+            >
+                {geofenceDrawingEnabled ? "Finish Geofence" : "Draw Geofence"}
+            </button>
             <div ref={mapDivRef} style={{ width: "100%", height: "100%" }} />
             {popupMarker && markerPopupHostRef.current && createPortal(
                 <MarkerPopup

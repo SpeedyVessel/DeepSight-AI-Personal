@@ -2,6 +2,7 @@ from uuid import uuid4
 from threading import Thread
 import asyncio, time, json, datetime as dt
 import pika, logging, os, signal, sys
+import psycopg2
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -45,6 +46,14 @@ for attempt in range(max_retries):
 if not publisher:
     raise RuntimeError("Failed to initialize RabbitMQ publisher")
 
+def get_db_connection():
+    return psycopg2.connect(
+        dbname = os.getenv("DB_NAME"),
+        user = os.getenv("DB_USER"),
+        password = os.getenv("DB_PASSWORD"),
+        host = os.getenv("DB_HOST"),
+        port = os.getenv("DB_PORT"),
+    )
 
 def on_result(msg):
     job_id = str(msg.get("job_id") or msg.get("request_id") or "")
@@ -431,3 +440,53 @@ def get_grid_sections(grid: str):
     with GRID_LOCK:
         item = GRID_SECTIONS.get(canonical)
         return item["sections"] if item else {}
+
+@app.get("/piracy/incidents")
+def get_piracy_incidents():
+    conn = get_db_connection()
+    cur = conn.cursor()
+
+    try:
+        cur.execute("""
+            SELECT
+                pi.incident_id,
+                pi.incident_date,
+                pi.latitude,
+                pi.longitude,
+                pi.attack_type,
+                pi.vessel_type,
+                pi.vessel_name,
+                pi.threat_level,
+                pi.violence_level,
+                pi.deaths,
+                pi.injuries,
+                pi.description,
+                pi.parser_confidence,
+                l.grid,
+                s.url
+            FROM piracy_incidents pi
+            JOIN locations l ON pi.location_id = l.location_id
+            JOIN sources s ON pi.source_id = s.source_id
+            WHERE pi.latitude IS NOT NULL
+              AND pi.longitude IS NOT NULL
+            ORDER BY pi.incident_date DESC;
+        """)
+
+        rows = cur.fetchall()
+        columns = [desc[0] for desc in cur.description]
+
+        return [
+            dict(zip(columns, row))
+            for row in rows
+        ]
+
+    except Exception as e:
+        logger.error(f"Failed to read piracy incidents: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to read piracy incidents"
+        )
+
+    finally:
+        cur.close()
+        conn.close()

@@ -566,10 +566,37 @@ class DB_Access:
 
         return piracy_data
 
+    def read_piracy_incident_for_map(self) -> list:
+        conn = self.get_db_connection()
+        cur = conn.cursor()
+        piracy_data = None
+        try:
+            cur.execute("""
+                SELECT pi.incident_id, pi.incident_date, pi.latitude, pi.longitude, pi.attack_type, pi.vessel_type, pi.vessel_name,
+                       pi.threat_level, pi.violence_level, pi.deaths, pi.injuries, pi.description, pi.parser_confidence,
+                       l.grid, s.url
+                FROM piracy_incidents pi
+                JOIN locations l ON pi.location_id = l.location_id
+                JOIN sources s ON pi.source_id = s.source_id
+                WHERE pi.latitude IS NOT NULL AND pi.longitude IS NOT NULL
+                ORDER BY pi.incident_date DESC;
+            """)
+            rows = cur.fetchall()
+            columns = [desc[0] for desc in cur.description]
+
+            return [
+                dict(zip(columns, row))
+                for row in rows
+            ]
+        finally:
+            cur.close()
+            conn.close()
+
+        return piracy_data
     # -- Scrape Check Helper --
 
     def check_for_scraped_data(self, location_id):
-        conn = self.get_db_connection()
+        conn = self.get_db_conection()
         cur = conn.cursor()
         reading_count = None
         try:
@@ -642,7 +669,7 @@ class DB_Access:
             cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
             result = cur.fetchone()
             if result is not None:
-                source_id = result[0]
+                snource_id = result[0]
         except Exception as e:
             self.logger.warning(f"Error reading sources \n {e}")
         finally:

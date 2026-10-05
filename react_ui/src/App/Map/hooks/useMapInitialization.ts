@@ -13,6 +13,7 @@ import VectorSource from "ol/source/Vector";
 import Feature from "ol/Feature";
 import Point from "ol/geom/Point";
 import Polygon from "ol/geom/Polygon";
+import Draw from "ol/interaction/Draw";
 import Overlay from "ol/Overlay";
 import { fromLonLat, toLonLat } from "ol/proj";
 import type MapBrowserEvent from "ol/MapBrowserEvent";
@@ -45,6 +46,8 @@ import {
 interface UseMapInitializationParams {
     mapDivRef: RefObject<HTMLDivElement | null>;
     mapRef: MutableRefObject<OLMap | null>;
+    geofenceDrawRef: MutableRefObject<Draw | null>;
+    geofenceDrawingEnabled: boolean;
     zonesSourceRef: MutableRefObject<VectorSource>;
     markersSourceRef: MutableRefObject<VectorSource>;
     linesSourceRef: MutableRefObject<VectorSource>;
@@ -72,6 +75,8 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
     const {
         mapDivRef,
         mapRef,
+        geofenceDrawRef,
+        geofenceDrawingEnabled,
         zonesSourceRef,
         markersSourceRef,
         linesSourceRef,
@@ -130,6 +135,41 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
                 rotate: false
             })
         });
+
+        const geofenceDraw = new Draw({
+            source: zonesSourceRef.current,
+            type: "Polygon",
+        });
+
+        geofenceDraw.on("drawend", (event) => {
+            const geometry = event.feature.getGeometry() as Polygon;
+            const coordinates = geometry
+                .getCoordinates()[0]
+                .map((coord) => toLonLat(coord) as LonLat);
+
+            const zoneId = crypto.randomUUID();
+            const zone: ZoneData = {
+                id: zoneId,
+                name: "Geofence",
+                coordinates,
+                riskScore: 0,
+            };
+            AppState.MapData.addZone(zone);
+            event.feature.setId(zoneId);
+            event.feature.setProperties({
+                id: zoneId,
+                type: "zone",
+                name: zone.name,
+                riskScore: zone.riskScore,
+                coordinates: zone.coordinates,
+            } as ZoneFeature);
+            
+            console.log("Saved geofence:", zone);
+        });
+
+        geofenceDraw.setActive(false);
+        map.addInteraction(geofenceDraw);
+        geofenceDrawRef.current = geofenceDraw;
 
         // Two OL overlays: one for simple zone HTML, one React portal host for marker popup.
         const zonePopupEl = document.createElement("div");
@@ -218,6 +258,9 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
             const lonLat = toLonLat(evt.coordinate) as LonLat;
             const latLon: LatLon = [lonLat[1], lonLat[0]];
             onLastClickRef.current?.(latLon);
+            if (geofenceDrawRef.current?.getActive()){
+                return;
+            }
 
             // Resolve the feature under the cursor for this interaction.
             const clickedFeature = map.forEachFeatureAtPixel(evt.pixel, (f) => f) as Feature | undefined;
@@ -342,6 +385,8 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
             map.un("contextmenu", contextMenuHandler);
             map.un("moveend", updateInfo);
             mapDiv.removeEventListener("contextmenu", preventContextMenu);
+            map.removeInteraction(geofenceDraw);
+            geofenceDrawRef.current = null;
             map.setTarget(undefined);
             mapRef.current = null;
             zonePopupElRef.current = null;
