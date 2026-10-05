@@ -208,11 +208,8 @@ class DB_Access:
                 wind_gusts_10m = message_data.get("wind_gusts_10m", []) 
 
                 # Determine number of records (use longest array)
-                num_records = max(
-                    len(timestamps), len(temps), len(precip), 
-                    len(pressure_msl), len(wind_speed_10m)
-                )
-
+                num_records = len(timestamps) #Each weather reading must have a timestamp. 
+                #Use timestamps as the main array to determine the number of records to insert. If timestamps is empty, then no weather readings are available.
                 if num_records == 0:
                     self.logger.warning("No weather data arrays found in message")
                     return
