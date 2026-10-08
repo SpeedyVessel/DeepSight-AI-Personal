@@ -62,9 +62,6 @@ class BaseScraper(ABC):
         for attempt in range(self.max_retries):
             try:
                 # add a delay to scrape attempts to not overload the web server with our scrape attempts
-                delay = random.uniform(Config.DELAY_MIN, Config.DELAY_MAX)
-                self.logger.info(f"Waiting {delay:.2f} seconds before request...")
-                time.sleep(delay)
                 self.logger.info(f"Scraping {self.url} ...")
                 site_data = self.scrape_website()
                 break

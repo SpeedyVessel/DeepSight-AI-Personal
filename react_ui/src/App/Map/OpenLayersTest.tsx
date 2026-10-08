@@ -196,6 +196,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         openMarkerPopup,
         addMarkerData,
         removeMarker,
+        maybeFetchGridSection,
     });
 
     useEffect(() => {

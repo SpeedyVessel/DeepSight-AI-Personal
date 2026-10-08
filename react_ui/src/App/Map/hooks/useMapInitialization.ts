@@ -69,6 +69,7 @@ interface UseMapInitializationParams {
     openMarkerPopup: (markerId: string) => void;
     addMarkerData: (markerData: MarkerData) => boolean;
     removeMarker: (id: string) => boolean;
+    maybeFetchGridSection: (mgrsText?: string | null) => void;
 }
 
 export function useMapInitialization(params: UseMapInitializationParams): void {
@@ -98,6 +99,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
         openMarkerPopup,
         addMarkerData,
         removeMarker,
+        maybeFetchGridSection,
     } = params;
 
     useEffect(() => {
@@ -317,6 +319,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
             if (!markerAdded) {
                 return;
             }
+            maybeFetchGridSection(markerMgrs);
 
             const marker = new Feature({ geometry: new Point(fromLonLat(lonLat)) });
             const markerProps: MarkerFeature = {
@@ -418,6 +421,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
         openMarkerPopup,
         addMarkerData,
         removeMarker,
+        maybeFetchGridSection,
     ]);
 }
 

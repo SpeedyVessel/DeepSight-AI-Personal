@@ -62,6 +62,12 @@ PIRACY_GEO_TEMPLATE = """What are the approximate central coordinates for this m
 
 Region: {location_description}
 
+If the region is a maritime area such as an ocean, sea, gulf, bay, strait, channel, or offshore region:
+- The coordinates MUST be over water.
+- Do not return coordinates on land.
+- Do not return coordinates directly on a coastline.
+- Prefer a representative point well inside the named body of water.
+- Avoid ports, cities, islands, beaches, and coastal boundaries unless specifically requested.
 Provide ONLY a JSON response with latitude and longitude:
 {{
     "latitude": float,

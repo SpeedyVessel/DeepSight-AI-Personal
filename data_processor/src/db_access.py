@@ -596,7 +596,7 @@ class DB_Access:
     # -- Scrape Check Helper --
 
     def check_for_scraped_data(self, location_id):
-        conn = self.get_db_conection()
+        conn = self.get_db_connection()
         cur = conn.cursor()
         reading_count = None
         try:
@@ -669,7 +669,7 @@ class DB_Access:
             cur.execute("SELECT source_id FROM sources WHERE url = %s", (url,))
             result = cur.fetchone()
             if result is not None:
-                snource_id = result[0]
+                source_id = result[0]
         except Exception as e:
             self.logger.warning(f"Error reading sources \n {e}")
         finally:
