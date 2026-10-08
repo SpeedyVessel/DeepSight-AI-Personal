@@ -68,6 +68,7 @@ If the region is a maritime area such as an ocean, sea, gulf, bay, strait, chann
 - Do not return coordinates directly on a coastline.
 - Prefer a representative point well inside the named body of water.
 - Avoid ports, cities, islands, beaches, and coastal boundaries unless specifically requested.
+
 Provide ONLY a JSON response with latitude and longitude:
 {{
     "latitude": float,
