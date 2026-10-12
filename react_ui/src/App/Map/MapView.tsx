@@ -7,8 +7,8 @@
 
 import React, { useCallback } from "react";
 import OpenLayersTest from "./OpenLayersTest";
-import type { OLInfo, MapEvent } from "./types";
 import { useMapData } from "./MapDataStore";
+import type { OLInfo, MapEvent, SeedHeatPoint } from "./types";
 
 // Props are mostly pass-through toggles/handlers for the underlying OpenLayers component.
 export interface MapViewProps {
@@ -16,6 +16,8 @@ export interface MapViewProps {
     showZones?: boolean;
     showMarkers?: boolean;
     showHeatIncidents?: boolean;
+    // Initial heat points to seed the heatmap layer
+    seedHeatPoints?: SeedHeatPoint[];
 
     // Control tokens
     requestClearMarkers?: number;
@@ -42,6 +44,8 @@ export default function MapView(props: MapViewProps) {
         showMarkers = true,
         showHeatIncidents = true,
         requestClearMarkers,
+        // Initial heat points to seed the heatmap layer
+        seedHeatPoints,
         onInfo,
         onLastClick,
         onMarkersCount,
@@ -86,6 +90,8 @@ export default function MapView(props: MapViewProps) {
                 showZones={showZones}
                 showMarkers={showMarkers}
                 showHeatIncidents={showHeatIncidents}
+                //pass seedHeatPoints to OpenLayersTest to initialize the heatmap layer
+                seedHeatPoints={seedHeatPoints}
                 requestClearMarkers={requestClearMarkers}
                 onInfo={onInfo}
                 onLastClick={onLastClick}

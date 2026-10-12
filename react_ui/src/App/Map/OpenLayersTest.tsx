@@ -18,6 +18,7 @@ import { useLayerVisibility } from "./hooks/useLayerVisibility";
 import { useLineFeatureSync, useMarkerFeatureSync, useZoneFeaturePrune } from "./hooks/useFeatureSync";
 import { useMapInitialization } from "./hooks/useMapInitialization";
 import { HEATMAP_CONFIG } from "./utils/openLayersHelpers";
+import { makeHeatPoint } from "./utils/openLayersHelpers";
 
 // OpenLayersTest coordinates map lifecycle, store synchronization, and popup rendering.
 // State stays in data stores; this component keeps OpenLayers in sync with that state.
@@ -243,6 +244,22 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const popupMarker = popupMarkerId ? markers.get(popupMarkerId) : undefined;
     const popupGridSections = popupMarker?.mgrs ? gridSectionsByMgrs.get(popupMarker.mgrs) : undefined;
     const popupWeatherData = popupGridSections?.weather?.data;
+
+    //Effect for heatmap layer to seed initial heat points when the component mounts or when seedHeatPoints changes
+    //When new incident data arrives, only the heatmap source is updated. 
+    useEffect(() => {
+        heatSourceRef.current.clear();
+        const features = (seedHeatPoints ?? []).map((point, index) =>
+            makeHeatPoint(
+                `heat-${index}`,
+                point.lon,
+                point.lat,
+                point.weight,
+                point.name
+            )
+        );
+        heatSourceRef.current.addFeatures(features);
+    }, [seedHeatPoints]);
 
     return (
         <div style={{ width: "100%", height: "100%", position: "relative" }}>

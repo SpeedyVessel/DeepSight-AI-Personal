@@ -35,7 +35,7 @@ import {
     TILE_URL,
     createZonePopupHTML,
     generateId,
-    makeHeatPoint,
+    //makeHeatPoint,
     markerStyle,
     polygonRiskStyle,
 } from "../utils/openLayersHelpers";
@@ -58,7 +58,7 @@ interface UseMapInitializationParams {
     markerPopupHostRef: MutableRefObject<HTMLDivElement | null>;
     markerPopupOverlayRef: MutableRefObject<Overlay | null>;
     seedZones: OpenLayersTestProps["seedZones"];
-    seedHeatPoints: OpenLayersTestProps["seedHeatPoints"];
+    //seedHeatPoints: OpenLayersTestProps["seedHeatPoints"];
     onInfoRef: MutableRefObject<OpenLayersTestProps["onInfo"]>;
     onLastClickRef: MutableRefObject<OpenLayersTestProps["onLastClick"]>;
     onMapEventRef: MutableRefObject<OpenLayersTestProps["onMapEvent"]>;
@@ -85,7 +85,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
         markerPopupHostRef,
         markerPopupOverlayRef,
         seedZones,
-        seedHeatPoints,
+        //seedHeatPoints,
         onInfoRef,
         onLastClickRef,
         onMapEventRef,
@@ -197,11 +197,11 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
         });
         AppState.MapData.setZones(seededZones);
 
-        const heatPointsToSeed = seedHeatPoints ?? [];
+        // const heatPointsToSeed = seedHeatPoints ?? [];
 
-        heatSourceRef.current.addFeatures(
-            heatPointsToSeed.map((pt, i) => makeHeatPoint(`heat-${i}`, pt.lon, pt.lat, pt.weight, pt.name))
-        );
+        // heatSourceRef.current.addFeatures(
+        //     heatPointsToSeed.map((pt, i) => makeHeatPoint(`heat-${i}`, pt.lon, pt.lat, pt.weight, pt.name))
+        // );
 
         const updateInfo = () => {
             const zoom = view.getZoom() ?? 0;
@@ -252,6 +252,8 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
                     closeMarkerPopup();
                     return;
                 }
+                // Don't create a marker when clicking other feature types.
+                if (props.type === "heat" || props.type === "line") return; 
             } else {
                 zonePopupOverlayRef.current?.setPosition(undefined);
                 closeMarkerPopup();
@@ -349,6 +351,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
             markerPopupHostRef.current = null;
             markerPopupOverlayRef.current = null;
         };
+        //initialization effects depedencies:
     }, [
         mapDivRef,
         mapRef,
@@ -365,7 +368,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
         markerPopupHostRef,
         markerPopupOverlayRef,
         seedZones,
-        seedHeatPoints,
+        //seedHeatPoints,
         onInfoRef,
         onLastClickRef,
         onMapEventRef,
