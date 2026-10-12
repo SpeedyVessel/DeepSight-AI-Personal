@@ -13,5 +13,6 @@ pandas
 mgrs
 packaging
 pypdf
-fiona
+#fiona
 geopandas
+pdfplumber
