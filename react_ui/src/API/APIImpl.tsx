@@ -15,7 +15,7 @@ export default function Initialize() {
                     setTimeout(() => {
                         if(Math.random() <= ERROR_CHANCE) return reject("Mock API rejection")
                         resolve({
-                            grid: options.grid,
+                            grid: options.grid || "", // Fallback added here
                             job_id: "mock_job_id",
                             status: "DONE",
                             summary: `Mock response for query: "${options.query}" on grid: "${options.grid}"`,
@@ -64,16 +64,16 @@ export default function Initialize() {
         class Endpoint implements IEndpoint {
             public async analyze({grid, query, marker_name}: AnalyzeOptions, init: any = {}): Promise<PollResponse> {
                 // 0. Preprocess query with marker_name if provided
-                if(marker_name) {
+                if(marker_name && grid) {
                     query = `NOTE: Refer to the coordinates "${grid}" as "${marker_name}" in your response.\n${query}`;
                 }
 
                 try {
-                    // 1. Submit the request
+                    // 1. Submit the request (safely handle missing grid)
                     const submitRes = await fetch(`${API_BASE}/analyze`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ grid, query }),
+                        body: JSON.stringify({ grid: grid || "", query }),
                         ...init,
                     })
 
@@ -86,16 +86,14 @@ export default function Initialize() {
                         throw new Error(msg)
                     }
 
-                    const o = await submitRes.json() // returns { job_id: string, status: 'QUEUED' }
+                    const o = await submitRes.json() 
                     const job_id = o.job_id
 
-                    // 2. Open SSE stream and wait for result (kept the var_name as pollresponse but not necessary)
-                    // es.close keeps the eventsource from trying to reconnect constantly
+                    // 2. Open SSE stream and wait for result
                     console.log(`[SSE] Opening stream for job_id=${job_id}`)
                     return new Promise<PollResponse>((resolve, reject) => {
                         const es = new EventSource(`${API_BASE}/results/${job_id}/stream`)
 
-                        // keep in sync with server timeout (currently set to 2 minutes)
                         const clientTimeout = setTimeout(() => {
                             console.warn(`[SSE] Client-side timeout for job_id=${job_id}`)
                             es.close()
@@ -110,7 +108,7 @@ export default function Initialize() {
                             resolve({
                                 summary: result.summary,
                                 sections: result.sections,
-                                grid: grid,
+                                grid: grid || "", // Fallback for missing grid
                                 job_id: result.job_id,
                                 status: result.status,
                                 updated_at: result.updated_at,

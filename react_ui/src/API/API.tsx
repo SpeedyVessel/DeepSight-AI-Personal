@@ -51,8 +51,8 @@ export interface GridSections {
 
 // Params of analyze() function.
 export interface AnalyzeOptions {
-    // The MGRS to analyze.
-    grid: string;
+    // The MGRS to analyze. Now optional for general queries.
+    grid?: string;
 
     // The user prompt.
     query: string;
