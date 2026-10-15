@@ -48,12 +48,46 @@ enum QuestionInputError {
     FailedToFindCreatedChat = "Internal error: Failed to find created chat!"
 }
 
-const RouteAutocompleteStyle: SxProps = {
-    backgroundColor: 'black', 
-    borderRadius: 1, 
-    padding: 1,
-    '& .MuiInputBase-input': {color: 'white',}
+const DarkInputStyle: SxProps = {
+    backgroundColor: "black",
+    borderRadius: 1,
+    padding: 0.5,
+
+    "& .MuiInputBase-root": {
+        backgroundColor: "black",
+        color: "white",
+    },
+
+    "& .MuiInputBase-input": {
+        color: "white",
+    },
+
+    "& .MuiInputLabel-root": {
+        color: "lightgray",
+    },
+
+    "& .MuiInputLabel-root.Mui-focused": {
+        color: "lightgray",
+    },
+
+    "& .MuiSvgIcon-root": {
+        color: "white",
+    },
+
+    "& .MuiFilledInput-root:hover": {
+        backgroundColor: "black",
+    },
+
+    "& .MuiFilledInput-root.Mui-focused": {
+        backgroundColor: "black",
+    },
 };
+
+const RouteAutocompleteStyle: SxProps = {
+    ...DarkInputStyle,
+    padding: 1,
+};
+
 
 // Component for the overlay that holds the MGRS and question input fields, as well as the buttons to open the navigation and chat sidebars
 // and basic route selector. 
@@ -339,11 +373,7 @@ export default function Overlay() {
                     setMgrsInputMarkerId(undefined);
                     setMgrsInputHasError(false);
                 }}
-                sx={{
-                    backgroundColor: 'black',
-                    borderRadius: 1,
-                    padding: 0.5,
-                }}
+                sx={DarkInputStyle}
             >
                 <MenuItem value="mgrs">MGRS Coordinate</MenuItem>
                 <MenuItem value="region">Region / Location</MenuItem>
@@ -352,7 +382,7 @@ export default function Overlay() {
                         variant="filled" 
                         label={searchMode === "mgrs" ? "MGRS Coordinate" : "Region / Location"} 
                         error={mgrsInputHasError}
-                        sx={{backgroundColor: 'black', borderRadius: 1, padding: 0.5}}
+                        sx={DarkInputStyle}
                         onKeyUp={sendIfEnterPressed}
                         value={mgrsInputValue}
                         onChange={(e) => { setMgrsInputValue(e.target.value); setMgrsInputMarkerId(undefined); setMgrsInputHasError(false); }}
@@ -371,7 +401,7 @@ export default function Overlay() {
                         variant="filled" 
                         label="Ask a question about this location" 
                         error={currentQuestionHasInputError}
-                        sx={{backgroundColor: 'black', borderRadius: 1, padding: 0.5}}
+                        sx={DarkInputStyle}
                         onKeyUp={sendIfEnterPressed}
                         value={questionInputValue}
                         onChange={(e) => { setQuestionInputValue(e.target.value); setQuestionInputError(QuestionInputError.None); }}

@@ -3,6 +3,7 @@ import { Accordion, AccordionDetails, AccordionSummary, Box, Paper, Typography }
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { RoutePlanner } from "./RoutePlanner";
 import { useDataStoreValue } from "../DataStore";
+import { GeofencePlanner } from "./GeofencePlanner";
 
 // Navigation sidebar component that contains the route planner and any future navigation-related features. 
 // It slides in from the left when opened, and can be closed by clicking the close button.
@@ -20,6 +21,21 @@ export default function NavigationSidebar() {
                         </AccordionSummary>
                         <AccordionDetails>
                             <RoutePlanner />
+                        </AccordionDetails>
+                    </Accordion>
+                    <Accordion disableGutters>
+                        <AccordionSummary
+                            expandIcon={<ExpandMoreIcon />}
+                            className="hover-auto"
+                            title="Click to expand"
+                        >
+                            <Typography component="span">Geofence Planning</Typography>
+                        </AccordionSummary>
+
+                        <AccordionDetails>
+                            <Typography>
+                                <GeofencePlanner />
+                            </Typography>
                         </AccordionDetails>
                     </Accordion>
                 </Paper>

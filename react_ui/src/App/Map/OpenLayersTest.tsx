@@ -47,6 +47,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const [popupTab, setPopupTab] = useState(0);
     const [gridSectionsByMgrs, setGridSectionsByMgrs] = useState(new globalThis.Map<string, GridSections>());
     const [geofenceDrawingEnabled, setGeofenceDrawingEnabled] = useState(false);
+    const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
 
     const mapDivRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<OLMap | null>(null);
@@ -197,6 +198,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         addMarkerData,
         removeMarker,
         maybeFetchGridSection,
+        setSelectedZoneId,
     });
 
     useEffect(() => {
@@ -248,6 +250,30 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     useGoToRequest(goToRequest, mapRef);
     useGoToFeatureGroupRequest(goToFeatureGroupRequest, mapRef, [markersSourceRef.current, zonesSourceRef.current, linesSourceRef.current, heatSourceRef.current]);
 
+    useEffect(() => {
+        const startDrawing = () => {
+            setGeofenceDrawingEnabled(true);
+        };
+
+        const cancelDrawing = () => {
+            geofenceDrawRef.current?.abortDrawing();
+            setGeofenceDrawingEnabled(false);
+        };
+
+        const finishDrawing = () => {
+            setGeofenceDrawingEnabled(false);
+        };
+
+        window.addEventListener("startGeofenceDrawing", startDrawing);
+        window.addEventListener("cancelGeofenceDrawing", cancelDrawing);
+        window.addEventListener("geofenceDrawingFinished", finishDrawing);
+
+        return () => {
+            window.removeEventListener("startGeofenceDrawing", startDrawing);
+            window.removeEventListener("cancelGeofenceDrawing", cancelDrawing);
+            window.removeEventListener("geofenceDrawingFinished", finishDrawing);
+        };
+    }, []);
     // Popup content is derived from selected marker id and cached sidebar payloads.
     const popupMarker = popupMarkerId ? markers.get(popupMarkerId) : undefined;
     const popupGridSections = popupMarker?.mgrs ? gridSectionsByMgrs.get(popupMarker.mgrs) : undefined;
@@ -256,18 +282,6 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     return (
         <div style={{ width: "100%", height: "100%", position: "relative" }}>
 
-            <button
-                onClick={() => setGeofenceDrawingEnabled((enabled) => !enabled)}
-                style={{
-                    position: "absolute",
-                    top: 140,
-                    right: 20,
-                    zIndex: 5000,
-                    pointerEvents: "auto",
-                }}
-            >
-                {geofenceDrawingEnabled ? "Finish Geofence" : "Draw Geofence"}
-            </button>
             <div ref={mapDivRef} style={{ width: "100%", height: "100%" }} />
             {popupMarker && markerPopupHostRef.current && createPortal(
                 <MarkerPopup

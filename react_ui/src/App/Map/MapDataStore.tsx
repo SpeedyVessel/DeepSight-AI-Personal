@@ -239,6 +239,24 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         this.setState({ ...state, zones });
     };
 
+    removeZone = (id: string): boolean => {
+        const state = this.getState();
+
+        if (!state.zones.has(id)) {
+            return false;
+        }
+
+        const nextZones = new Map(state.zones);
+        nextZones.delete(id);
+
+        this.setState({
+            ...state,
+            zones: nextZones,
+        });
+
+        return true;
+    }
+
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'markers'.)
     // Gets all markers.
     // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components

@@ -90,6 +90,10 @@ export default function RoutePlanner() {
         AppState.MapData.goToFeatureGroup(markerIds);
     }, [activeRouteId, sortedMarkers]);
 
+    useEffect(() => {
+        AppState.MapData.isolateRoute(activeRouteId);
+    }, [activeRouteId]);
+
     //AI-Generated fix: actually evaluate the route.
     const onEvaluateRoute = useCallback((routeId: string) => {
         const route = routes.find(r => r.routeId === routeId);
