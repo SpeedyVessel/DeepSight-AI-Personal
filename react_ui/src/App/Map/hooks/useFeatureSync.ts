@@ -52,13 +52,11 @@ export function useMarkerFeatureSync(params: MarkerSyncParams): void {
         for (const [markerId, markerData] of markers.entries()) {
             const existingFeature = source.getFeatureById(markerId);
             if (existingFeature) {
-                const style = existingFeature.getStyle();
-                if(markerData.hidden && style) {
-                    existingFeature.setStyle(undefined);
-                }
-                else if(!markerData.hidden && !style) {
-                    existingFeature.setStyle(markerStyle());
-                }
+                existingFeature.setStyle(
+                    markerData.hidden
+                        ? []
+                        : markerStyle()
+                );
                 continue;
             }
 
@@ -74,7 +72,7 @@ export function useMarkerFeatureSync(params: MarkerSyncParams): void {
 
             marker.setId(markerId);
             marker.setProperties(markerProps);
-            marker.setStyle(markerData.hidden ? undefined : markerStyle());
+            marker.setStyle(markerData.hidden ? [] : markerStyle());
             source.addFeature(marker);
         }
     }, [markers, source, popupMarkerId, closeMarkerPopup, zonePopupOverlayRef, onMapEventRef]);
@@ -123,20 +121,18 @@ export function useLineFeatureSync(params: LineSyncParams): void {
                 // marker order/contents change.
                 existingFeature.setGeometry(new LineString(coordinates.map((coord) => fromLonLat(coord))));
                 existingFeature.setProperties(lineProps);
-                const style = existingFeature.getStyle();
-                if(line.hidden && style) {
-                    existingFeature.setStyle(undefined);
-                }
-                else if(!line.hidden && !style) {
-                    existingFeature.setStyle(lineStyle());
-                }
+                existingFeature.setStyle(
+                    line.hidden
+                        ? []
+                        : lineStyle()
+                );
                 continue;
             }
 
             const lineFeature = new Feature({ geometry: new LineString(coordinates.map((coord) => fromLonLat(coord))) });
             lineFeature.setId(lineId);
             lineFeature.setProperties(lineProps);
-            lineFeature.setStyle(line.hidden ? undefined : lineStyle());
+            lineFeature.setStyle(line.hidden ? [] : lineStyle());
             source.addFeature(lineFeature);
         }
     }, [lines, markers, source]);
@@ -153,11 +149,24 @@ export function useZoneFeaturePrune(zones: ReadonlyMap<string, ZoneData>, source
         }
 
         for (const [zoneId, zone] of zones.entries()) {
-            if (source.getFeatureById(zoneId)) {
+            const existingFeature = source.getFeatureById(zoneId);
+
+            if (existingFeature) {
+                existingFeature.setStyle(
+                    zone.hidden
+                        ? []
+                        : polygonRiskStyle(zone.name, zone.riskScore)
+                );
+
                 continue;
             }
 
-            const feature = new Feature(new Polygon([zone.coordinates.map((coord) => fromLonLat(coord))]));
+            const feature = new Feature(
+                new Polygon([
+                    zone.coordinates.map((coord) => fromLonLat(coord))
+                ])
+            );
+
             const zoneProps: ZoneFeature = {
                 id: zone.id,
                 type: "zone",
@@ -170,7 +179,13 @@ export function useZoneFeaturePrune(zones: ReadonlyMap<string, ZoneData>, source
 
             feature.setId(zoneId);
             feature.setProperties(zoneProps);
-            feature.setStyle(polygonRiskStyle(zone.name, zone.riskScore));
+
+            feature.setStyle(
+                zone.hidden
+                    ? []
+                    : polygonRiskStyle(zone.name, zone.riskScore)
+            );
+
             source.addFeature(feature);
         }
     }, [zones, source]);

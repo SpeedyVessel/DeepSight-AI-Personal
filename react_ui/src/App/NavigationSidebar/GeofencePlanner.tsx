@@ -4,6 +4,8 @@ import LightbulbIcon from "@mui/icons-material/Lightbulb";
 import GpsFixedIcon from "@mui/icons-material/GpsFixed";
 import { useDataStoreValue } from "../DataStore";
 import { useEffect, useState } from "react";
+import RadioButtonCheckedIcon from "@mui/icons-material/RadioButtonChecked";
+import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 
 export function GeofencePlanner() {
     const zones = useDataStoreValue("MapData", s => s.zones);
@@ -73,7 +75,34 @@ export function GeofencePlanner() {
 
                             <IconButton
                                 title="Evaluate geofence"
-                                onClick={() => {console.log("Evaluate geofence:", zone.id);}}
+                                onClick={async () => {
+                                    const incidents = 
+                                        await globalThis.Endpoint.getPiracyIncidentsInGeofence(
+                                            zone.coordinates
+                                        );
+
+                                    console.log("Geofence incidents:", incidents);
+
+                                    AppState.MapData.getAllMarkers()
+                                        .filter(marker =>
+                                            marker.id.startsWith(`geofence-${zone.id}-piracy-`)
+                                        )
+                                        .forEach(marker =>
+                                            AppState.MapData.removeMarker(marker.id)
+                                        );
+
+                                    const markerDataList = incidents.map((incident) => ({
+                                        id: `geofence-${zone.id}-piracy-${incident.incident_id}`,
+                                        lat: Number(incident.latitude),
+                                        lon: Number(incident.longitude),
+                                        mgrs: incident.grid,
+                                        timestamp: Date.now(),
+                                        ownerRouteId: "default",
+                                        name: "Piracy Incident"
+                                    }));
+
+                                    AppState.MapData.addMarkers(markerDataList);
+                                }}
                             >
                                 <LightbulbIcon />
                             </IconButton>
@@ -83,6 +112,17 @@ export function GeofencePlanner() {
                                 onClick={() => {AppState.MapData.goToFeatureGroup([zone.id]);}}
                             >
                                 <GpsFixedIcon />
+                            </IconButton>
+                            <IconButton
+                                title={zone.hidden ? "Activate geofence" : "Deactivate geofence"}
+                                onClick={() => {
+                                    AppState.MapData.toggleZoneVisibility(zone.id);
+                                }}
+                            >
+                                {zone.hidden
+                                    ? <RadioButtonUncheckedIcon />
+                                    : <RadioButtonCheckedIcon />
+                                }
                             </IconButton>
                         </Box>
                     </Box>

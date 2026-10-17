@@ -4,3 +4,4 @@ pika
 pytest
 httpx
 psycopg2-binary
+mgrs

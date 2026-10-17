@@ -191,6 +191,32 @@ export default function Initialize() {
                     return [];
                 }
             }
+            public async getPiracyIncidentsInGeofence(
+                coordinates: number[][]
+            ): Promise<any[]> {
+                try {
+                    const res = await fetch(`${API_BASE}/piracy/incidents/geofence`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify({
+                            coordinates,
+                        }),
+                    });
+
+                    if (!res.ok) {
+                        throw new Error(
+                            `Geofence piracy incident request failed: ${res.status}`
+                        );
+                    }
+
+                    return await res.json();
+                } catch (error) {
+                    console.error("Geofence piracy incident API error:", error);
+                    return [];
+                }
+            }
         }
 
         globalThis.Endpoint ??= new Endpoint();

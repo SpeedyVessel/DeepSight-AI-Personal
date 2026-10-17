@@ -215,15 +215,26 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         this.syncRouteVisibility(); // AI-generated: sync visibility after setting active route
     }
 
-    // Toggles the active route to the route with the given ID. If the route is currently active, it will be deactivated. 
-    // If it's currently inactive, it will be activated. Returns an error if no route with the given ID exists.
-    // This is a rare case of a non-idempotent command.
     toggleActiveRoute = (routeId: string): SetActiveRouteError | void => {
-        const routeIndex = this.getState().routes.findIndex(r => r.routeId === routeId);
-        if(routeIndex === -1) return SetActiveRouteError.UnknownRoute;
-        this.updateState(state => ({...state, openRouteIndex: state.openRouteIndex === routeIndex ? -1 : routeIndex}));
-        this.syncRouteVisibility(); // AI-generated: sync visibility after toggling active route
-    }
+        const state = this.getState();
+        const routeIndex = state.routes.findIndex(r => r.routeId === routeId);
+
+        if (routeIndex === -1) {
+            return SetActiveRouteError.UnknownRoute;
+        }
+
+        const isCurrentlyActive = state.openRouteIndex === routeIndex;
+
+        this.updateState(currentState => ({
+            ...currentState,
+            openRouteIndex: isCurrentlyActive ? -1 : routeIndex,
+        }));
+
+        AppState.MapData.setRouteVisibility(
+            routeId,
+            !isCurrentlyActive
+        );
+    };
 
     // Sets the name of the route with the given ID. 
     // Returns an error if the new name is blank, if no route with the given ID exists, or if a route with the new name already exists.
