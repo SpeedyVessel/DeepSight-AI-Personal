@@ -86,16 +86,31 @@ function getRiskColor(score: number, type: "fill" | "stroke"): string {
 }
 
 export function polygonRiskStyle(name: string, score: number): Style {
+    const isUnevaluated = score === 0;
+
     return new Style({
-        stroke: new Stroke({ width: 2, color: getRiskColor(score, "stroke") }),
-        fill: new Fill({ color: getRiskColor(score, "fill") }),
-        text: new Text({
-            text: `${name}\nRisk ${score}`,
-            font: "bold 12px system-ui, sans-serif",
-            fill: new Fill({ color: "rgba(0,0,0,0.9)" }),
-            stroke: new Stroke({ color: "rgba(255,255,255,0.95)", width: 3 }),
-            offsetY: -6,
+        stroke: new Stroke({
+            width: 2,
+            color: isUnevaluated
+                ? "rgba(30, 144, 255, 1)"
+                : getRiskColor(score, "stroke"),
         }),
+
+        fill: new Fill({
+            color: isUnevaluated
+                ? "rgba(30, 144, 255, 0.08)"
+                : getRiskColor(score, "fill"),
+        }),
+
+        text: !isUnevaluated
+            ? new Text({
+                text: `${name}\nRisk ${score}`,
+                font: "bold 12px system-ui, sans-serif",
+                fill: new Fill({ color: "rgba(0,0,0,0.9)" }),
+                stroke: new Stroke({ color: "rgba(255,255,255,0.95)", width: 3 }),
+                offsetY: -6,
+            })
+            : undefined,
     });
 }
 

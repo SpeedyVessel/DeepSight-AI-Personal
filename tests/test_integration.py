@@ -152,9 +152,6 @@ def test_data_processor_to_collector_integration():
             "req-integration-2"
         )
 
-    #Verify processor checked/created its RabbitMQ connection
-    data.publisher.ensure_connection.assert_called_once()
-
     #Verify weather scraping work was sent to collector
     data.publisher.publish.assert_any_call(
         "scrape.weather",

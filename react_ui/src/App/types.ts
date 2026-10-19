@@ -67,6 +67,9 @@ export interface ZoneData {
 
     // Owner of the zone.
     readonly owner?: string;
+
+    // Whether the zone is hidden on the map.
+    readonly hidden?: boolean;
 }
 
 // Describes a line that's drawn on the map between multiple markers.

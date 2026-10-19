@@ -73,7 +73,7 @@ def handle_ui_jobs(message_data):
         location_id = db_access.insert_location(grid)
         reading_count = db_access.check_for_scraped_data(location_id)
     except Exception as e:
-        logger.error(f'Database query failed: {e.__traceback__}')
+        logger.exception(f"Database query failed: {e}")
         send_error_response('Database error', request_id)
         return
     if reading_count > 0:
@@ -391,9 +391,6 @@ def handle_new_location(grid, prompt, request_id):
         #, selected_tools
     )
     try:
-        publisher.ensure_connection()
-        time.sleep(3)
-
         for tool in selected_tools:
             publisher.publish(tool, scrape_request)
 
@@ -439,28 +436,29 @@ def select_tools(prompt):
 
 #Commented additions/changes for dynamic tool selection.
 def check_pending_requests(request_id):
-    """Check if both weather + wave have arrived for a pending request"""
-    grid, prompt, weather_done, wave_done = db_access.get_pending_request(request_id)
-    #Change above line -> request = db_access.get_pending_request(request_id)
+    """Check whether all scraper tools required for this request have completed."""
 
-    # if not request:
-    #     return(grid, prompt, weather_required, wave_required, weather_done, wave_done
-    # ) = request
+    request = db_access.get_pending_request(request_id)
 
-    # weather_complete = (not weather_required or weather_done)
-    # wave_complete = (not wave_required or wave_done)
+    if not request:
+        return
 
-    # if weather_complete and wave_complete:
-    #     logger.info(f"All required scraper tools completed for {request_id}")
+    grid, prompt, weather_done, wave_done = request
 
-    #     handle_existing_location(grid, prompt, request_id)
-    #     db_access.delete_pending_request(request_id)
-    #Above code relpaces code beneath
-    if wave_done and weather_done:
+    selected_tools = select_tools(prompt)
+
+    weather_required = "scrape.weather" in selected_tools
+    wave_required = "scrape.wave" in selected_tools
+
+    weather_complete = not weather_required or weather_done
+    wave_complete = not wave_required or wave_done
+
+    if weather_complete and wave_complete:
+        logger.info(f"All required scraper tools completed for {request_id}")
 
         handle_existing_location(grid, prompt, request_id)
         db_access.delete_pending_request(request_id)
-          
+
 def convert_decimals(data):
     """Convert Decimal objects to float for JSON serialization"""
     if isinstance(data, list):

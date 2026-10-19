@@ -98,6 +98,8 @@ declare global {
         // Precondition: grid is a valid MGRS coordinate
         // Returns empty object on error.
         getGridSections: (grid: string) => Promise<GridSections | {}>;
+
+        getPiracyIncidents: () => Promise<any[]>;
     }
 
     var Endpoint: IEndpoint;

@@ -13,6 +13,7 @@ import VectorSource from "ol/source/Vector";
 import Feature from "ol/Feature";
 import Point from "ol/geom/Point";
 import Polygon from "ol/geom/Polygon";
+import Draw from "ol/interaction/Draw";
 import Overlay from "ol/Overlay";
 import { fromLonLat, toLonLat } from "ol/proj";
 import type MapBrowserEvent from "ol/MapBrowserEvent";
@@ -40,11 +41,14 @@ import {
     polygonRiskStyle,
 } from "../utils/openLayersHelpers";
 
+let ignoreMapClicksUntil = 0;
 // Creates the OpenLayers map instance, seeds initial features, and wires
 // click/context-menu behavior. This runs once and cleans up on unmount.
 interface UseMapInitializationParams {
     mapDivRef: RefObject<HTMLDivElement | null>;
     mapRef: MutableRefObject<OLMap | null>;
+    geofenceDrawRef: MutableRefObject<Draw | null>;
+    geofenceDrawingEnabled: boolean;
     zonesSourceRef: MutableRefObject<VectorSource>;
     markersSourceRef: MutableRefObject<VectorSource>;
     linesSourceRef: MutableRefObject<VectorSource>;
@@ -66,12 +70,16 @@ interface UseMapInitializationParams {
     openMarkerPopup: (markerId: string) => void;
     addMarkerData: (markerData: MarkerData) => boolean;
     removeMarker: (id: string) => boolean;
+    maybeFetchGridSection: (mgrsText?: string | null) => void;
+    setSelectedZoneId: (id: string | null) => void;
 }
 
 export function useMapInitialization(params: UseMapInitializationParams): void {
     const {
         mapDivRef,
         mapRef,
+        geofenceDrawRef,
+        geofenceDrawingEnabled,
         zonesSourceRef,
         markersSourceRef,
         linesSourceRef,
@@ -93,6 +101,8 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
         openMarkerPopup,
         addMarkerData,
         removeMarker,
+        maybeFetchGridSection,
+        setSelectedZoneId,
     } = params;
 
     useEffect(() => {
@@ -131,9 +141,79 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
             })
         });
 
+        let geofenceStartCoordinate: number[] | null = null;
+        const geofenceDraw = new Draw({
+            source: zonesSourceRef.current,
+            type: "Polygon",
+            snapTolerance: 25,
+            stopClick: true,
+
+            finishCondition: (event) => {
+                if (!geofenceStartCoordinate){
+                    return false;
+                }
+
+                const startPixel = map.getPixelFromCoordinate(geofenceStartCoordinate);
+                const currentPixel = event.pixel;
+
+                const dx = startPixel[0] - currentPixel[0];
+                const dy = startPixel[1] - currentPixel[1];
+
+                const distance = Math.sqrt(dx * dx + dy * dy)
+
+                return distance <= 25;
+            },
+        });
+
+        geofenceDraw.on("drawstart", (event) => {
+            const geometry = event.feature.getGeometry() as Polygon;
+            const coordinates = geometry.getCoordinates()[0];
+
+            geofenceStartCoordinate = [...coordinates[0]];
+        })
+        geofenceDraw.on("drawend", (event) => {
+            const geometry = event.feature.getGeometry() as Polygon;
+            const coordinates = geometry
+                .getCoordinates()[0]
+                .map((coord) => toLonLat(coord) as LonLat);
+
+            const zoneId = crypto.randomUUID();
+            const zone: ZoneData = {
+                id: zoneId,
+                name: "Geofence",
+                coordinates,
+                riskScore: 0,
+            };
+            AppState.MapData.addZone(zone);
+            event.feature.setId(zoneId);
+            event.feature.setProperties({
+                id: zoneId,
+                type: "zone",
+                name: zone.name,
+                riskScore: zone.riskScore,
+                coordinates: zone.coordinates,
+            } as ZoneFeature);
+            
+            geofenceStartCoordinate = null;
+            geofenceDraw.on("drawabord", () => {
+                geofenceStartCoordinate = null;
+            })
+            ignoreMapClicksUntil = Date.now() + 500;
+            window.dispatchEvent(new CustomEvent("geofenceDrawingFinished"));
+            console.log("Saved geofence:", zone);
+        });
+
+        geofenceDraw.setActive(false);
+        map.addInteraction(geofenceDraw);
+        geofenceDrawRef.current = geofenceDraw;
+
         // Two OL overlays: one for simple zone HTML, one React portal host for marker popup.
         const zonePopupEl = document.createElement("div");
         Object.assign(zonePopupEl.style, POPUP_STYLE);
+        zonePopupEl.addEventListener("contextmenu", (event) => {
+            event.preventDefault();
+            zonePopupOverlayRef.current?.setPosition(undefined);
+        });
 
         const zonePopup = new Overlay({
             element: zonePopupEl,
@@ -215,9 +295,15 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
 
         // @ts-expect-error - OL typings are wrong about event type
         const clickHandler = (evt: MapBrowserEvent<UIEvent>) => {
+            if (Date.now() < ignoreMapClicksUntil){
+                return;
+            }
             const lonLat = toLonLat(evt.coordinate) as LonLat;
             const latLon: LatLon = [lonLat[1], lonLat[0]];
             onLastClickRef.current?.(latLon);
+            if (geofenceDrawRef.current?.getActive()){
+                return;
+            }
 
             // Resolve the feature under the cursor for this interaction.
             const clickedFeature = map.forEachFeatureAtPixel(evt.pixel, (f) => f) as Feature | undefined;
@@ -239,6 +325,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
                 }
 
                 if (isZoneFeature(props)) {
+                    setSelectedZoneId(props.id);
                     onMapEventRef.current?.({
                         type: "zoneClicked",
                         zoneId: props.id,
@@ -276,6 +363,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
             if (!markerAdded) {
                 return;
             }
+            maybeFetchGridSection(markerMgrs);
 
             const marker = new Feature({ geometry: new Point(fromLonLat(lonLat)) });
             const markerProps: MarkerFeature = {
@@ -344,6 +432,8 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
             map.un("contextmenu", contextMenuHandler);
             map.un("moveend", updateInfo);
             mapDiv.removeEventListener("contextmenu", preventContextMenu);
+            map.removeInteraction(geofenceDraw);
+            geofenceDrawRef.current = null;
             map.setTarget(undefined);
             mapRef.current = null;
             zonePopupElRef.current = null;
@@ -376,6 +466,8 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
         openMarkerPopup,
         addMarkerData,
         removeMarker,
+        maybeFetchGridSection,
+        setSelectedZoneId,
     ]);
 }
 

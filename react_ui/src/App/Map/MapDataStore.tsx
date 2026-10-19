@@ -97,6 +97,29 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return true;
     };
 
+    addMarkers = (markerDataList: MarkerData[]): boolean => {
+        if (markerDataList.length === 0) {
+            return true;
+        }
+
+        const state = this.getState();
+        const nextMarkers = new Map(state.markers);
+
+        for (const markerData of markerDataList) {
+            nextMarkers.set(markerData.id, {
+                ...markerData,
+                hidden: this.isHiddenForVisibleRoute(markerData.ownerRouteId),
+            });
+        }
+
+        this.setState({
+            ...state,
+            markers: nextMarkers,
+        });
+
+        return true;
+    };
+
     // Adds a marker with the given data. Generates an ID and MGRS string if not provided. Emits a 'markerAdded' event on success.
     addMarker = (lat: number, lon: number, ownerRouteId: string, name?: string, mgrsText?: string, markerId?: string, timestamp?: number): boolean => {
         const markerData: MarkerData = {
@@ -110,6 +133,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         };
         return this.addMarkerData(markerData);
     };
+
 
     // Removes the marker with the given ID. Also removes any lines connected to that marker. Emits a 'markerRemoved' event on success.
     // Returns false if no marker with the given ID exists.
@@ -143,6 +167,39 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         // AI fix: Clear selection if the selected marker no longer exists.
         this.setState({ ...state, markers: nextMarkers, lines: nextLines, selectedMarkerId: state.selectedMarkerId === id ? undefined : state.selectedMarkerId });
         this.emitEvent({ type: "markerRemoved", marker });
+        return true;
+    };
+
+    removeFreeMarkers = (): boolean => {
+        const state = this.getState();
+        const nextMarkers = new Map(state.markers);
+
+        let selectedMarkerWasRemoved = false;
+
+        for (const [markerId, marker] of state.markers) {
+            const isManualMarker =
+                marker.ownerRouteId === "default" &&
+                !markerId.startsWith("geofence-");
+
+            if (!isManualMarker) {
+                continue;
+            }
+
+            nextMarkers.delete(markerId);
+
+            if (state.selectedMarkerId === markerId) {
+                selectedMarkerWasRemoved = true;
+            }
+        }
+
+        this.setState({
+            ...state,
+            markers: nextMarkers,
+            selectedMarkerId: selectedMarkerWasRemoved
+                ? undefined
+                : state.selectedMarkerId,
+        });
+
         return true;
     };
 
@@ -217,6 +274,76 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return true;
     };
 
+    setRouteVisibility = (routeId: string, visible: boolean): boolean => {
+        const state = this.getState();
+        const markers = new Map(state.markers);
+        const lines = new Map(state.lines);
+
+        for (const [markerId, marker] of markers) {
+            if (marker.ownerRouteId === routeId) {
+                markers.set(markerId, {
+                    ...marker,
+                    hidden: !visible,
+                });
+            }
+        }
+
+        for (const [lineId, line] of lines) {
+            const lineRouteId = this.getLineRouteId(line, markers);
+
+            if (lineRouteId === routeId) {
+                lines.set(lineId, {
+                    ...line,
+                    hidden: !visible,
+                });
+            }
+        }
+
+        this.setState({
+            ...state,
+            markers,
+            lines,
+        });
+
+        return true;
+    };
+
+    addZone = (zone: ZoneData): boolean => {
+        const state = this.getState();
+        const nextZones = new Map(state.zones);
+
+        nextZones.set(zone.id, zone);
+
+        this.setState({
+            ...state,
+            zones: nextZones,
+        });
+
+        return true;
+    };
+
+    updateZoneRisk = (id: string, riskScore: number): boolean => {
+        const state = this.getState();
+        const zone = state.zones.get(id);
+
+        if (!zone) {
+            return false;
+        }
+
+        const nextZones = new Map(state.zones);
+
+        nextZones.set(id, {
+            ...zone,
+            riskScore,
+        });
+
+        this.setState({
+            ...state,
+            zones: nextZones,
+        });
+
+        return true;
+    };
     // Sets the list of zones. This replaces all existing zones with the new list.
     setZones = (zones: ReadonlyMap<string, ZoneData>) => {
         const state = this.getState();
@@ -226,6 +353,68 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         this.setState({ ...state, zones });
     };
 
+    removeZone = (id: string): boolean => {
+        const state = this.getState();
+
+        if (!state.zones.has(id)) {
+            return false;
+        }
+
+        const nextZones = new Map(state.zones);
+        nextZones.delete(id);
+
+        const nextMarkers = new Map(state.markers);
+
+        for (const markerId of nextMarkers.keys()){
+            if (markerId.startsWith(`geofence-${id}-piracy-`)){
+                nextMarkers.delete(markerId);
+            }
+        }
+
+        this.setState({
+            ...state,
+            zones: nextZones,
+            markers: nextMarkers
+        });
+
+        return true;
+    }
+
+    toggleZoneVisibility = (id: string): boolean => {
+        const state = this.getState();
+        const zone = state.zones.get(id);
+
+        if(!zone) {
+            return false;
+        }
+
+        const nextHidden = !zone.hidden;
+
+        const nextZones = new Map(state.zones);
+        nextZones.set(id, {
+            ...zone,
+            hidden: nextHidden,
+        });
+
+        const nextMarkers = new Map(state.markers);
+
+        for (const [markerId, marker] of nextMarkers){
+            if (markerId.startsWith(`geofence-${id}-piracy-`)){
+                nextMarkers.set(markerId, {
+                    ...marker,
+                    hidden: nextHidden,
+                });
+            }
+        }
+
+        this.setState({
+            ...state,
+            zones: nextZones,
+            markers: nextMarkers,
+        });
+
+        return true;
+    }
     // (CAUTION- DO NOT USE IN EFFECTS WITHOUT CONSIDERATION. See `DataStoreBase` documentation. Uses state variables 'markers'.)
     // Gets all markers.
     // Remember that the returned object should be treated as immutable (create new objects for any changes) and that React components
