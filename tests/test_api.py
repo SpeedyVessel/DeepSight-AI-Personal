@@ -59,8 +59,7 @@ def test_analyze_query_too_short():
     assert response.status_code == 422
 
 
-# Tests that /analyze rejects requests that do not include the required grid field
-def test_analyze_missing_grid():
+def test_analyze_without_grid_allows_general_query():
     response = client.post(
         "/analyze",
         json={
@@ -68,8 +67,12 @@ def test_analyze_missing_grid():
         }
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 200
 
+    data = response.json()
+
+    assert data["status"] == "QUEUED"
+    assert "job_id" in data
 
 # Tests that an incoming RAG response is stored correctly in the RESULTS cache
 def test_on_result_stores_result():
