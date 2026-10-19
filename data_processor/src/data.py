@@ -23,7 +23,9 @@ from rmq_client import Rmq_Publisher, Rmq_Receiver
 # ------------------------------------------------- Database ------------------------------------------------------------ #
 logger = logging.getLogger("Data_Processor")
 db_access = DB_Access()
-db_access.init_database()
+
+# Database initialization must be run separately.
+# db_access.init_database()
 
 # ------------------------------------------------- RMQ Publisher ------------------------------------------------------------ #
 # This object will be callable within the rest of your script.
@@ -229,17 +231,63 @@ def handle_piracy_parsed(message_data):
     if location_id is None:
         location_id = db_access.insert_location(grid)
 
-    hash_id = db_access.insert_or_updated_hash(source_id, location_id, "")
+    # Retrieve the SHA-256 hash created by the piracy parser.
+    
+    # Get the content hash from the piracy parser
+    content_hash = parsed_data.get("hash_id")
 
-    incident_id = str(uuid.uuid4())
+    if not content_hash:
+        logger.warning(
+            "Missing piracy content hash; skipping incident."
+        )
+        return
+
+    # Get or create the source hash record
+    # without overwriting an existing hash
+    hash_id = db_access.get_or_create_piracy_hash_id(
+        source_id,
+        location_id,
+        content_hash
+    )
+
+    # Same source + same report = same incident ID.
+    incident_id = str(
+        uuid.uuid5(
+            uuid.NAMESPACE_URL, 
+            f"{url}|{content_hash}"
+        )
+    )   
+
     parsed_at = message_data.get('timestamp')
-    db_access.insert_piracy_data(source_id, location_id, hash_id, incident_id, parsed_data, parsed_at)
+    
+    # Insert piracy incident into PostgreSQL
+    inserted = db_access.insert_piracy_data(
+        source_id,
+        location_id,
+        hash_id,
+        incident_id,
+        parsed_data,
+        parsed_at
+    )
+
+    # Skip duplicate incidents
+    if not inserted:
+        logger.info(
+            f" [=] Duplicate piracy incident skipped: {incident_id}"
+        )
+        return
+
     logger.info(f" [x] Piracy incident stored for {grid}")
 
+    # Only index newly inserted incidents in RAG
     rag_data = build_piracy_rag_dataset(incident_id)
+
     if rag_data:
         publisher.publish('rag.index', rag_data)
-    logger.info(f" [x] Piracy data for {grid} sent to RAG for indexing")
+        logger.info(
+            f" [x] Piracy data for {grid} sent to RAG for indexing"
+        )
+
 
 
 
