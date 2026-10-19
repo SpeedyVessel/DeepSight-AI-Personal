@@ -1,12 +1,18 @@
 import { Sidebar, SidebarDirection } from "../../MiscElements";
-import { Accordion, AccordionDetails, AccordionSummary, Box, Paper, Typography } from "@mui/material";
+import { Accordion, AccordionDetails, AccordionSummary, Box, Paper, Typography, FormControlLabel, Switch } from "@mui/material";
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { RoutePlanner } from "./RoutePlanner";
 import { useDataStoreValue } from "../DataStore";
 
 // Navigation sidebar component that contains the route planner and any future navigation-related features. 
 // It slides in from the left when opened, and can be closed by clicking the close button.
-export default function NavigationSidebar() {
+
+interface NavigationSidebarProps {
+    showHeatIncidents: boolean;
+    setShowHeatIncidents: (show: boolean) => void;
+}
+
+export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncidents }: NavigationSidebarProps) {
     const navSidebarOpen = useDataStoreValue('Navigation', s => s.sidebarOpen);
 
     return (
@@ -22,8 +28,28 @@ export default function NavigationSidebar() {
                             <RoutePlanner />
                         </AccordionDetails>
                     </Accordion>
+                    <Accordion disableGutters>
+                        <AccordionSummary expandIcon={<ExpandMoreIcon />} className="hover-auto" title="Click to expand">
+                            <Typography component="span">Heatmap Visability</Typography>
+                        </AccordionSummary>
+                        <AccordionDetails>
+                            <FormControlLabel
+                                control={
+                                    <Switch
+                                        checked={showHeatIncidents}
+                                        onChange={(event) =>
+                                            setShowHeatIncidents(event.target.checked)
+                                        }
+                                    />
+                                }
+                                label="Show heatmap"
+                            />
+                        </AccordionDetails>
+                    </Accordion>
                 </Paper>
             </Box>
+            
         </Sidebar>
     )
 }
+

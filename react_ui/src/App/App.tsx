@@ -65,11 +65,11 @@ export default function App() {
       affectedChats.forEach(c => AppState.Chat.removeChat(c.id));
   }), []);
   //test points for heatmap
-  // const testHeatPoints: SeedHeatPoint[] = [
-  //   { lon: -73.9857, lat: 40.7484, weight: 1, name: "Test point 1" },
-  //   { lon: -73.9772, lat: 40.7527, weight: 0.8, name: "Test point 2" },
-  //   { lon: -73.9903, lat: 40.7411, weight: 0.6, name: "Test point 3" },
-  // ];
+   const testHeatPoints: SeedHeatPoint[] = [
+     { lon: -73.9857, lat: 40.7484, weight: 1, name: "Test point 1" },
+     { lon: -73.9772, lat: 40.7527, weight: 0.8, name: "Test point 2" },
+     { lon: -73.9903, lat: 40.7411, weight: 0.6, name: "Test point 3" },
+   ];
 
   return (
     <ThemeProvider theme={theme}>
@@ -79,19 +79,12 @@ export default function App() {
         <Box sx={{position: 'absolute', inset: 0, zIndex: 0}}>
           <MapView showHeatIncidents={showHeatIncidents} seedHeatPoints={testHeatPoints}/>
         </Box>
-        <Box sx={{ position: "absolute", top: 16, right: 16, zIndex: 10 }}>
-          <FormControlLabel
-            control={
-              <Switch
-                checked={showHeatIncidents}
-                onChange={(event) => setShowHeatIncidents(event.target.checked)}
-              />
-            }
-            label="Show heatmap"
-          />
-        </Box>
+        
         <Overlay />
-        <NavigationSidebar />
+        <NavigationSidebar 
+          showHeatIncidents={showHeatIncidents}
+          setShowHeatIncidents={setShowHeatIncidents}
+        />
         <ChatSidebar />
         <OnboardingSnackbar/>
         <OnboardingFAB/>
