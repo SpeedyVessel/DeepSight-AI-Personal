@@ -1,5 +1,5 @@
 import { Sidebar, SidebarDirection } from "../../MiscElements";
-import { Accordion, AccordionDetails, AccordionSummary, Box, Paper, Typography } from "@mui/material";
+import { Accordion, AccordionDetails, AccordionSummary, Box, Paper, Typography, Button } from "@mui/material";
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { RoutePlanner } from "./RoutePlanner";
 import { useDataStoreValue } from "../DataStore";
@@ -42,6 +42,12 @@ export default function NavigationSidebar() {
                             </Typography>
                         </AccordionDetails>
                     </Accordion>
+                    <Button
+                        variant="outlined"
+                        onClick={() => AppState.MapData.removeFreeMarkers()}
+                    >
+                        DELETE ALL MARKERS
+                    </Button>
                 </Paper>
             </Box>
         </Sidebar>

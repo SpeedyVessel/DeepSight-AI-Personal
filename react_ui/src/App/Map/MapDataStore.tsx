@@ -170,6 +170,39 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return true;
     };
 
+    removeFreeMarkers = (): boolean => {
+        const state = this.getState();
+        const nextMarkers = new Map(state.markers);
+
+        let selectedMarkerWasRemoved = false;
+
+        for (const [markerId, marker] of state.markers) {
+            const isManualMarker =
+                marker.ownerRouteId === "default" &&
+                !markerId.startsWith("geofence-");
+
+            if (!isManualMarker) {
+                continue;
+            }
+
+            nextMarkers.delete(markerId);
+
+            if (state.selectedMarkerId === markerId) {
+                selectedMarkerWasRemoved = true;
+            }
+        }
+
+        this.setState({
+            ...state,
+            markers: nextMarkers,
+            selectedMarkerId: selectedMarkerWasRemoved
+                ? undefined
+                : state.selectedMarkerId,
+        });
+
+        return true;
+    };
+
     // Gets all markers associated with a given route ID. Returns an empty array if no such markers exist.
     getMarkersByRouteId = (routeId: string): readonly MarkerData[] => {
         return Array.from(this.getState().markers.values()).filter(marker => marker.ownerRouteId === routeId);
@@ -330,9 +363,18 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         const nextZones = new Map(state.zones);
         nextZones.delete(id);
 
+        const nextMarkers = new Map(state.markers);
+
+        for (const markerId of nextMarkers.keys()){
+            if (markerId.startsWith(`geofence-${id}-piracy-`)){
+                nextMarkers.delete(markerId);
+            }
+        }
+
         this.setState({
             ...state,
             zones: nextZones,
+            markers: nextMarkers
         });
 
         return true;
@@ -345,15 +387,30 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         if(!zone) {
             return false;
         }
+
+        const nextHidden = !zone.hidden;
+
         const nextZones = new Map(state.zones);
         nextZones.set(id, {
             ...zone,
-            hidden: !zone.hidden,
+            hidden: nextHidden,
         });
+
+        const nextMarkers = new Map(state.markers);
+
+        for (const [markerId, marker] of nextMarkers){
+            if (markerId.startsWith(`geofence-${id}-piracy-`)){
+                nextMarkers.set(markerId, {
+                    ...marker,
+                    hidden: nextHidden,
+                });
+            }
+        }
 
         this.setState({
             ...state,
             zones: nextZones,
+            markers: nextMarkers,
         });
 
         return true;

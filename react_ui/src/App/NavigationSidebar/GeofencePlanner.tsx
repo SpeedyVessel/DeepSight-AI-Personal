@@ -83,6 +83,24 @@ export function GeofencePlanner() {
 
                                     console.log("Geofence incidents:", incidents);
 
+                                    const incidentCount = incidents.length;
+
+                                    let riskScore = 0;
+
+                                    if (incidentCount === 0){
+                                        riskScore = 0;
+                                    } else if (incidentCount <= 5){
+                                        riskScore = 25;
+                                    } else if (incidentCount <= 15){
+                                        riskScore = 45;
+                                    } else if (incidentCount <= 30){
+                                        riskScore = 65;
+                                    } else{
+                                        riskScore = 85;
+                                    }
+
+                                    AppState.MapData.updateZoneRisk(zone.id, riskScore);
+
                                     AppState.MapData.getAllMarkers()
                                         .filter(marker =>
                                             marker.id.startsWith(`geofence-${zone.id}-piracy-`)

@@ -152,6 +152,15 @@ export function useZoneFeaturePrune(zones: ReadonlyMap<string, ZoneData>, source
             const existingFeature = source.getFeatureById(zoneId);
 
             if (existingFeature) {
+                existingFeature.setProperties({
+                    id: zone.id,
+                    type: "zone",
+                    name: zone.name,
+                    riskScore: zone.riskScore,
+                    reason: zone.reason,
+                    owner: zone.owner,
+                    coordinates: zone.coordinates
+                });
                 existingFeature.setStyle(
                     zone.hidden
                         ? []
