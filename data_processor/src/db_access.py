@@ -153,6 +153,54 @@ class DB_Access:
                 conn.close()
         return hash_id
 
+    # -- Handles both existing and new hash records without overwriting existing hashes. --
+    def get_or_create_piracy_hash_id(
+        self, source_id, location_id, content_hash
+    ):
+        """Get a hash record without overwriting an existing hash."""
+
+        with self.db_connection_lock:
+            conn = self.get_db_connection()
+
+            try:
+                with conn:
+                    with conn.cursor() as cur:
+                        cur.execute("""
+                            INSERT INTO source_hashes
+                                (source_id, location_id, current_hash)
+                            VALUES (%s, %s, %s)
+                            ON CONFLICT (source_id, location_id)
+                            DO NOTHING
+                            RETURNING hash_id;
+                        """, (
+                            source_id,
+                            location_id,
+                            content_hash
+                        ))
+
+                        row = cur.fetchone()
+
+                        if row is None:
+                            cur.execute("""
+                                SELECT hash_id
+                                FROM source_hashes
+                                WHERE source_id = %s
+                                  AND location_id = %s;
+                            """, (source_id, location_id))
+
+                            row = cur.fetchone()
+
+                        if row is None:
+                            raise RuntimeError(
+                                "Could not retrieve piracy hash ID"
+                            )
+
+                        return row[0]
+
+            finally:
+                conn.close()
+
+
     # def insert_cyclone_data(self, hash_id, new_data, grid):
     #     """Insert cyclone fix record if data exists"""
     #     with self.db_connection_lock:
@@ -392,8 +440,21 @@ class DB_Access:
                                 deaths, injuries, description,
                                 parser_confidence, parsed_at_dt
                             ))
+                
+                inserted = cur.rowcount == 1
                 conn.commit()
-                self.logger.info(f"Successfully inserted piracy incident {incident_id}")
+
+                if inserted:
+                    self.logger.info(
+                        f"Successfully inserted piracy incident {incident_id}"
+                    )
+                else:
+                    self.logger.info(
+                        f"Duplicate piracy incident skipped: {incident_id}"
+                    )
+
+                return inserted
+
             except Exception as e:
                 self.logger.error(f"Failed to insert piracy incident: {e}")
                 import traceback
