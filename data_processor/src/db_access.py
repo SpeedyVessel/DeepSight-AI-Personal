@@ -59,23 +59,54 @@ class DB_Access:
             password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
         )
     
-    def init_database(self):
-        try:
-            conn = self.get_db_connection()
-            cur = conn.cursor()
-        # Ensure the database schema is created/updated
-            with open('src/sql/Tables.sql', 'r') as f:
-                cur.execute(f.read())
-            conn.commit()
-            print("Database schema created/updated successfully.")
+   
+    def verify_database_schema(self):
+        """Check that required tables exist without modifying data."""
 
-        except Exception as e:
-            print(f"!!! A fatal error occurred: {e}")
+        required_tables = [
+            "sources",
+            "locations",
+            "source_hashes",
+            "weather_readings",
+            "wave_readings",
+            "piracy_incidents",
+            "request_tracker",
+            "llm_responses"
+        ]
+
+        conn = self.get_db_connection()
+
+        try:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT table_name
+                    FROM information_schema.tables
+                    WHERE table_schema = 'public'
+                      AND table_name = ANY(%s);
+                """, (required_tables,))
+
+                existing_tables = {
+                    row[0] for row in cur.fetchall()
+                }
+
+                missing_tables = (
+                    set(required_tables) - existing_tables
+                )
+
+                if missing_tables:
+                    raise RuntimeError(
+                        f"Missing database tables: {missing_tables}"
+                    )
+
+                self.logger.info(
+                    "Database schema verification successful."
+                )
+
+                return True
+
         finally:
-            if conn:
-                cur.close()
-                conn.close()
-                print("Database connection closed.")
+            conn.close()
+
 
  # ------------------------------------------------- DB CRUD Helper Methods ------------------------------------------ #
 
@@ -154,10 +185,11 @@ class DB_Access:
         return hash_id
 
     # -- Handles both existing and new hash records without overwriting existing hashes. --
+    
     def get_or_create_piracy_hash_id(
-        self, source_id, location_id, content_hash
+        self, source_id, location_id
     ):
-        """Get a hash record without overwriting an existing hash."""
+        """Find or create a piracy source/location reference."""
 
         with self.db_connection_lock:
             conn = self.get_db_connection()
@@ -168,15 +200,11 @@ class DB_Access:
                         cur.execute("""
                             INSERT INTO source_hashes
                                 (source_id, location_id, current_hash)
-                            VALUES (%s, %s, %s)
+                            VALUES (%s, %s, '')
                             ON CONFLICT (source_id, location_id)
                             DO NOTHING
                             RETURNING hash_id;
-                        """, (
-                            source_id,
-                            location_id,
-                            content_hash
-                        ))
+                        """, (source_id, location_id))
 
                         row = cur.fetchone()
 
@@ -199,6 +227,7 @@ class DB_Access:
 
             finally:
                 conn.close()
+
 
 
     # def insert_cyclone_data(self, hash_id, new_data, grid):
