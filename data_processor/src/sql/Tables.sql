@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS llm_responses(
 CREATE TABLE IF NOT EXISTS request_tracker (
     request_id UUID PRIMARY KEY, -- unique ID for each user request, shared across all handlers
     user_id INT REFERENCES users(user_id) ON DELETE CASCADE,
-    location_id INT REFERENCES locations(location_id) ON DELETE CASCADE,
+    grid VARCHAR(50) REFERENCES locations(grid) ON DELETE CASCADE,
     prompt TEXT,
 
 -- For select_tools (see data.py) function to operate:
