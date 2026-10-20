@@ -30,29 +30,49 @@ db_access = DB_Access()
 # ------------------------------------------------- RMQ Publisher ------------------------------------------------------------ #
 # This object will be callable within the rest of your script.
 # You call publisher.publish(<routing_key>, dict[str, any])
+
 publisher = None
 
-# Retry connection to RabbitMQ
-max_retries = 10
-retry_delay = 3
-for attempt in range(max_retries):
-    try:
-        exchange_name = "events"
-        rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
-        logger.info(f"Attempt {attempt + 1}/{max_retries}: Connecting to RabbitMQ at {rmq_host}...")
-        publisher = Rmq_Publisher(rmq_host, exchange_name)
-        logger.info("Connected to RabbitMQ successfully!")
-        break
-    except Exception as e:
-        if attempt < max_retries - 1:
-            logger.warning(f"Connection failed: {e}. Retrying in {retry_delay}s...")
-            time.sleep(retry_delay)
-        else:
-            logger.error("Max retries reached. Could not connect to RabbitMQ.")
-            raise
-    finally:
-        if not publisher:
-            raise RuntimeError("Failed to initialize RabbitMQ publisher")
+def connect_rabbitmq_publisher(
+    rmq_host,
+    exchange_name,
+    max_retries=10,
+    retry_delay=3
+):
+    """Connect to RabbitMQ with retries."""
+
+    for attempt in range(max_retries):
+        try:
+            logger.info(
+                f"Attempt {attempt + 1}/{max_retries}: "
+                f"Connecting to RabbitMQ at {rmq_host}..."
+            )
+
+            new_publisher = Rmq_Publisher(
+                rmq_host,
+                exchange_name
+            )
+
+            logger.info(
+                "Connected to RabbitMQ successfully!"
+            )
+
+            return new_publisher
+
+        except Exception as e:
+            if attempt < max_retries - 1:
+                logger.warning(
+                    f"Connection failed: {e}. "
+                    f"Retrying in {retry_delay}s..."
+                )
+                time.sleep(retry_delay)
+            else:
+                logger.error(
+                    "Max retries reached. "
+                    "Could not connect to RabbitMQ."
+                )
+                raise
+
 
 # ------------------------------------------------------- RMQ Handlers ------------------------------------------------------- #
 
@@ -246,8 +266,7 @@ def handle_piracy_parsed(message_data):
     # without overwriting an existing hash
     hash_id = db_access.get_or_create_piracy_hash_id(
         source_id,
-        location_id,
-        content_hash
+        location_id
     )
 
     # Same source + same report = same incident ID.
@@ -633,7 +652,30 @@ def build_piracy_rag_dataset(incident_id):
 
 # ------------------------------------------------- Main Method --------------------------------------------- #
 
+
 def main():
+    global publisher
+
+    # Step 1: Verify PostgreSQL
+    db_access.verify_database_schema()
+
+    logger.info(
+        "PostgreSQL database verified successfully."
+    )
+
+    # Step 2: Configure RabbitMQ
+    exchange_name = "events"
+    rmq_host = os.getenv(
+        "RMQ_HOST",
+        "rmq_broker"
+    )
+
+    # Step 3: Connect to RabbitMQ
+    publisher = connect_rabbitmq_publisher(
+        rmq_host,
+        exchange_name
+    )
+
 
     # Dictionaries of routing keys : handlers
     # Routing keys are messages you would like to receive.
