@@ -13,6 +13,11 @@ services:
       - RMQ_PORT=5672
       - RMQ_USER=${RABBITMQ_USER:-guest}
       - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+      - DB_NAME=${DB_NAME:-deepsight_ai}
+      - DB_USER=${DB_USER:-deepsight_user}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_HOST=postgres
+      - DB_PORT=5432
     volumes:
       - ./fastapi_server:/app
     ports:
@@ -20,6 +25,8 @@ services:
     restart: unless-stopped
     depends_on:
       rmq_broker:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
     networks:
       - app-network
@@ -227,6 +234,7 @@ services:
     profiles: ["rag", "full", "ragdb"]
     image: ollama/ollama:latest
     container_name: ollama
+    gpus: all
     volumes:
       - ollama_data:/root/.ollama
     healthcheck:
