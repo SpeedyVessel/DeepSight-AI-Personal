@@ -294,6 +294,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             )
         );
         heatSourceRef.current.addFeatures(features);
+        console.log("Heat features added:", heatSourceRef.current.getFeatures().length);
     }, [seedHeatPoints]);
 
     return (
