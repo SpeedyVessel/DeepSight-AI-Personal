@@ -40,15 +40,26 @@ export interface MapDataEventMap {
     'markersCleared': MapMarkersClearedEvent;
 }
 
+export interface MapDataState extends StateInterfaceBase {
+    markers: ReadonlyMap<string, MarkerData>;
+    zones: ReadonlyMap<string, ZoneData>;
+    lines: ReadonlyMap<string, LineData>;
+    incidents: readonly { id: string; lat: number; lon: number }[]; // NEW
+    selectedMarkerId?: string;
+    goToRequest?: GoToRequest;
+    goToFeatureGroupRequest?: GoToFeatureGroupRequest;
+}
+
 // Shared immutable empty maps. Reusing these avoids unnecessary allocations
 // whenever a collection is fully cleared.
 const EMPTY_MARKERS: ReadonlyMap<string, MarkerData> = new Map();
 const EMPTY_ZONES: ReadonlyMap<string, ZoneData> = new Map();
 const EMPTY_LINES: ReadonlyMap<string, LineData> = new Map();
+const EMPTY_INCIDENTS: readonly { id: string; lat: number; lon: number }[] = []; // NEW
 
 export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     private constructor() {
-        super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES });
+        super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES, incidents: EMPTY_INCIDENTS });
     }
 
     // AI-generated helper: If Navigation is filtering to a single route, entities from other routes are hidden.
@@ -85,6 +96,24 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         }
 
         return true;
+    };
+
+    // Ingests raw MGRS strings from the backend, converts them to coordinates, and saves to state
+    setIncidents = (incidentData: { mgrs: string }[]) => {
+        const parsedIncidents = incidentData.map((inc, i) => {
+            try {
+                const [lon, lat] = mgrs.toPoint(inc.mgrs);
+                return { id: `inc-${i}-${inc.mgrs}`, lat, lon };
+            } catch {
+                return null; // Skip if MGRS math fails
+            }
+        }).filter(Boolean) as { id: string; lat: number; lon: number }[];
+
+        this.updateState(state => ({ ...state, incidents: parsedIncidents }));
+    };
+
+    clearIncidents = () => {
+        this.updateState(state => ({ ...state, incidents: EMPTY_INCIDENTS }));
     };
 
     // Internal helper to add marker data.

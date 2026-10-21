@@ -82,6 +82,21 @@ export interface AnalyzeRouteResponse {
     route_id: string;
 }
 
+// Returned by GetGridSections(); contains various data about a coordinate.
+export interface GridSections {
+    weather?: { 
+        data?: { 
+            temperature_2m: number, 
+            apparent_temperature: number, 
+            visibility: number, 
+            wind_speed_10m: number, 
+            wind_gusts_10m: number  
+        } 
+    },
+    // NEW ADDITION:
+    incidents?: { mgrs: string }[]
+}
+
 declare global {
     interface IEndpoint {
         // Given grid (coordinates) and the user question, returns the ai's response with metadata

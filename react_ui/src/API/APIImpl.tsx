@@ -105,6 +105,9 @@ export default function Initialize() {
                             clearTimeout(clientTimeout)
                             es.close()
                             const result = JSON.parse(e.data)
+                            if (result.sections?.incidents) {
+                                AppState.MapData.setIncidents(result.sections.incidents);
+                            }
                             resolve({
                                 summary: result.summary,
                                 sections: result.sections,
