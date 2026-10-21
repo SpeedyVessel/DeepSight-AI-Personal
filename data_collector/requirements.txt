@@ -8,11 +8,12 @@ pika
 openmeteo-requests
 requests-cache 
 retry-requests 
-numpy 
+numpy==1.26.4 
 pandas
 mgrs
 packaging
 pypdf
 fiona
 geopandas
-camelot-py[cv]
+camelot-py
+pdfplumber

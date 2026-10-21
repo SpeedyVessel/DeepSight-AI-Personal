@@ -62,6 +62,13 @@ PIRACY_GEO_TEMPLATE = """What are the approximate central coordinates for this m
 
 Region: {location_description}
 
+If the region is a maritime area such as an ocean, sea, gulf, bay, strait, channel, or offshore region:
+- The coordinates MUST be over water.
+- Do not return coordinates on land.
+- Do not return coordinates directly on a coastline.
+- Prefer a representative point well inside the named body of water.
+- Avoid ports, cities, islands, beaches, and coastal boundaries unless specifically requested.
+
 Provide ONLY a JSON response with latitude and longitude:
 {{
     "latitude": float,
@@ -123,16 +130,24 @@ def _extract_json_object(text: str) -> str:
 
     return text[start:end + 1]
 def _needs_geo_estimation(location: dict) -> bool:
-    """
-    Returns True if the parse result has geographic text but no coordinates.
-    This is the routing condition between piracy.geo_estimate and piracy.parsed.
-    """
-    if location.get('precision_rating') != 'unknown':
+    lat = location.get('latitude')
+    lon = location.get('longitude')
+
+    has_coordinates = (
+        lat not in (None, 0, 0.0)
+        and lon not in (None, 0, 0.0)
+    )
+
+    if has_coordinates:
         return False
-    if location.get('latitude') != 0.0 or location.get('longitude') != 0.0:
-        return False
+
     desc = location.get('location_description', '')
-    return bool(desc and desc != 'Location not specified' and len(desc) > 5)
+
+    return bool(
+        desc
+        and desc != 'Location not specified'
+        and len(desc) > 6
+    )
 
 def _latlng_to_mgrs(parsed_data: dict, precision: int = 4) -> str:
     """
@@ -245,6 +260,7 @@ def handle_parse_request(message: dict, llm: Any, publisher: Any) -> None:
             'timestamp': time.time(),
         }
 
+        logging.info(f"Parsed piracy location: {parsed_data.get('location', {})}")
         # Routing decision
         if not parsed_data.get('parse_error') and _needs_geo_estimation(parsed_data.get('location', {})):
             publisher.publish("rag.geo_estimate", response_payload)

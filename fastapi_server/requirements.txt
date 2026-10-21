@@ -3,3 +3,5 @@ uvicorn[standard]>=0.24.0
 pika
 pytest
 httpx
+psycopg2-binary
+mgrs

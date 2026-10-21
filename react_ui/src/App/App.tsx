@@ -8,8 +8,10 @@ import { NavigationDataStore } from "./NavigationSidebar/NavigationDataStore";
 import { ChatDataStore } from "./ChatSidebar/ChatDataStore";
 import { MapDataStore } from "./Map/MapDataStore";
 import { OnboardingSnackbar } from "./Onboarding/OnboardingSnackbar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { FormControlLabel, Switch } from "@mui/material";
 import { OnboardingFAB } from "./Onboarding/OnboardingFAB";
+import type { SeedHeatPoint } from "./Map/types";
 
 // The app theme (forced to dark because it contrasts better with the map).
 const theme = createTheme({
@@ -49,6 +51,8 @@ MapDataStore.initialize();
 
 // The main App component (React entry point).
 export default function App() {
+  const [showHeatIncidents, setShowHeatIncidents] = useState(true);
+
   // Global effect: removes chats associated with a marker when that marker is removed.
   useEffect(() => AppState.MapData.onEvent('markerRemoved', ({marker}) => {
       const affectedChats = AppState.Chat.getChatsForMarker(marker);
@@ -60,6 +64,32 @@ export default function App() {
       const affectedChats = AppState.Chat.getChats().filter(c => c.isForRoute && c.linkedId === routeId);
       affectedChats.forEach(c => AppState.Chat.removeChat(c.id));
   }), []);
+  useEffect(() => {
+    const loadPiracyHeatmap = async () => {
+      const incidents = await globalThis.Endpoint.getPiracyIncidents();
+
+      const points: SeedHeatPoint[] = incidents
+        .filter(
+          incident =>
+            Number.isFinite(Number(incident.latitude)) &&
+            Number.isFinite(Number(incident.longitude))
+        )
+        .map(incident => ({
+          lon: Number(incident.longitude),
+          lat: Number(incident.latitude),
+          weight: 0.25,
+          name: "Piracy Incident",
+        }));
+
+      console.log("Heatmap piracy points:", points.length);
+
+      setHeatPoints(points);
+    };
+
+    loadPiracyHeatmap();
+  }, []);
+  //test points for heatmap
+   const [heatPoints, setHeatPoints] = useState<SeedHeatPoint[]>([]);
 
   return (
     <ThemeProvider theme={theme}>
@@ -67,14 +97,26 @@ export default function App() {
       {/* Main app container*/}
       <Box sx={{width: '100vw', height: '100vh', position: 'relative'}}>
         <Box sx={{position: 'absolute', inset: 0, zIndex: 0}}>
-          <MapView />
+          <MapView
+            showHeatIncidents={showHeatIncidents}
+            seedHeatPoints={heatPoints}
+          />
         </Box>
+        
         <Overlay />
-        <NavigationSidebar />
+        <NavigationSidebar 
+          showHeatIncidents={showHeatIncidents}
+          setShowHeatIncidents={setShowHeatIncidents}
+        />
         <ChatSidebar />
         <OnboardingSnackbar/>
         <OnboardingFAB/>
       </Box>
     </ThemeProvider>
   );
-}
+}   
+
+{//old mapview code, just in case we need to revert back to it.
+  /* <Box sx={{position: 'absolute', inset: 0, zIndex: 0}}>
+          <MapView />
+        </Box> */}

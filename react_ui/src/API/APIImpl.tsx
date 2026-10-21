@@ -24,6 +24,9 @@ export default function Initialize() {
                     }, 5000);
                 })
             }
+            public getPiracyIncidents(): Promise<any[]> {
+                return Promise.resolve([]);
+            }
 
             public analyzeRoute(options: AnalyzeRouteOptions, init?: any): Promise<AnalyzeRouteResponse> {
                 return new Promise((resolve, reject) => {
@@ -174,6 +177,47 @@ export default function Initialize() {
                     } catch (error) {
                     console.error('Sidebar API error:', error)
                     return {}  // Return empty object on error
+                }
+            }
+
+            public async getPiracyIncidents(): Promise<any[]> {
+                try {
+                    const res = await fetch(`${API_BASE}/piracy/incidents`);
+
+                    if(!res.ok) {
+                        throw new Error(`Piracy incident request failed: ${res.status}`);
+                    }
+
+                    return await res.json();
+                }   catch (error) {
+                    console.error("Piracy incident API error:", error);
+                    return [];
+                }
+            }
+            public async getPiracyIncidentsInGeofence(
+                coordinates: number[][]
+            ): Promise<any[]> {
+                try {
+                    const res = await fetch(`${API_BASE}/piracy/incidents/geofence`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify({
+                            coordinates,
+                        }),
+                    });
+
+                    if (!res.ok) {
+                        throw new Error(
+                            `Geofence piracy incident request failed: ${res.status}`
+                        );
+                    }
+
+                    return await res.json();
+                } catch (error) {
+                    console.error("Geofence piracy incident API error:", error);
+                    return [];
                 }
             }
         }

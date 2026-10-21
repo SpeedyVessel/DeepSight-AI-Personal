@@ -2,7 +2,9 @@ from uuid import uuid4
 from threading import Thread
 import asyncio, time, json, datetime as dt
 import pika, logging, os, signal, sys
-
+import psycopg2
+import mgrs
+import math
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -45,6 +47,14 @@ for attempt in range(max_retries):
 if not publisher:
     raise RuntimeError("Failed to initialize RabbitMQ publisher")
 
+def get_db_connection():
+    return psycopg2.connect(
+        dbname = os.getenv("DB_NAME"),
+        user = os.getenv("DB_USER"),
+        password = os.getenv("DB_PASSWORD"),
+        host = os.getenv("DB_HOST"),
+        port = os.getenv("DB_PORT"),
+    )
 
 def on_result(msg):
     job_id = str(msg.get("job_id") or msg.get("request_id") or "")
@@ -287,6 +297,8 @@ class AnalyzeRequest(BaseModel):
 class GeoCodeRequest(BaseModel):
     location: str = Field(..., min_length=3, description="Region or location name")
 
+class GeofenceRequest(BaseModel):
+    coordinates: list[list[float]]
 class GeoCodeQueuedResponse(BaseModel):
     request_id: str
     status: str = "QUEUED"
@@ -431,3 +443,175 @@ def get_grid_sections(grid: str):
     with GRID_LOCK:
         item = GRID_SECTIONS.get(canonical)
         return item["sections"] if item else {}
+
+@app.get("/piracy/incidents")
+def get_piracy_incidents():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT COUNT(*) FROM piracy_incidents;")
+    logger.info(f"FastAPI total piracy rows: {cur.fetchone()[0]}")
+
+    cur.execute("""
+        SELECT COUNT(*)
+        FROM piracy_incidents
+    """)
+    logger.info(f"FastAPI piracy rows with coordinates: {cur.fetchone()[0]}")
+
+    cur.execute("""
+        SELECT COUNT(*)
+        FROM piracy_incidents pi
+        JOIN locations l ON pi.location_id = l.location_id
+        JOIN sources s ON pi.source_id = s.source_id
+    """)
+    logger.info(f"FastAPI piracy rows after joins: {cur.fetchone()[0]}")
+    cur.execute("""
+    SELECT
+        current_database(),
+        current_schema(),
+        inet_server_addr(),
+        inet_server_port()
+    """)
+
+    logger.info(f"FastAPI DB connection: {cur.fetchone()}")
+
+    try:
+        cur.execute("""
+            SELECT
+                pi.incident_id,
+                pi.incident_date,
+                pi.latitude,
+                pi.longitude,
+                pi.attack_type,
+                pi.vessel_type,
+                pi.vessel_name,
+                pi.threat_level,
+                pi.violence_level,
+                pi.deaths,
+                pi.injuries,
+                pi.description,
+                pi.parser_confidence,
+                l.grid,
+                s.url
+            FROM piracy_incidents pi
+            JOIN locations l ON pi.location_id = l.location_id
+            JOIN sources s ON pi.source_id = s.source_id
+            ORDER BY pi.incident_date DESC;
+        """)
+
+        rows = cur.fetchall()
+        logger.info(f"Piracy incidents returned from DB: {len(rows)}")
+        columns = [desc[0] for desc in cur.description]
+
+        incidents = []
+
+        converter = mgrs.MGRS()
+
+        for row in rows:
+            incident = dict(zip(columns, row))
+
+            lat = incident.get("latitude")
+            lon = incident.get("longitude")
+            grid = incident.get("grid")
+
+            if (lat is None or lon is None) and grid:
+                try:
+                    clean_grid = "".join(grid.split()).upper()
+                    lat, lon = converter.toLatLon(clean_grid.encode())
+
+                    incident["latitude"] = lat
+                    incident["longitude"] = lon
+
+                except Exception as e:
+                    logger.warning(
+                        f"Failed to convert MGRS '{grid}' for incident "
+                        f"{incident.get('incident_id')}: {e}"
+                    )
+                    continue
+
+            if lat is None or lon is None:
+                continue
+
+            incidents.append(incident)
+
+        return incidents
+
+    except Exception as e:
+        logger.error(f"Failed to read piracy incidents: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to read piracy incidents"
+        )
+
+    finally:
+        cur.close()
+        conn.close()
+
+
+def lonlat_to_web_mercator(lon: float, lat: float):
+    radius = 6378137.0
+
+    x = radius * math.radians(lon)
+
+    lat = max(min(lat, 85.05112878), -85.05112878)
+    y = radius * math.log(
+        math.tan(
+            math.pi / 4
+            + math.radians(lat) / 2
+        )
+    )
+
+    return [x, y]
+
+
+@app.post("/piracy/incidents/geofence")
+def get_piracy_incidents_in_geofence(body: GeofenceRequest):
+    polygon = [
+        lonlat_to_web_mercator(lon, lat)
+        for lon, lat in body.coordinates
+    ]
+
+    if len(polygon) < 3:
+        raise HTTPException(
+            status_code=400,
+            detail="Geofence must contain at least 3 points"
+        )
+
+    incidents = get_piracy_incidents()
+
+    def point_in_polygon(lon: float, lat: float, polygon):
+        inside = False
+        j = len(polygon) - 1
+
+        for i in range(len(polygon)):
+            xi, yi = polygon[i]
+            xj, yj = polygon[j]
+
+            intersects = (
+                ((yi > lat) != (yj > lat))
+                and
+                (
+                    lon
+                    < (xj - xi) * (lat - yi)
+                    / ((yj - yi) or 1e-12)
+                    + xi
+                )
+            )
+
+            if intersects:
+                inside = not inside
+
+            j = i
+
+        return inside
+
+    return [
+        incident
+        for incident in incidents
+        if point_in_polygon(
+            *lonlat_to_web_mercator(
+                float(incident["longitude"]),
+                float(incident["latitude"]),
+            ),
+            polygon
+        )
+    ]
