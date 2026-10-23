@@ -141,51 +141,71 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
             })
         });
 
+        //Creates a variable that will remember the coordinate where the user first started drawing the geofence
         let geofenceStartCoordinate: number[] | null = null;
         const geofenceDraw = new Draw({
+            //Tells OpenLayers where the finished drawn feature should be stored
             source: zonesSourceRef.current,
+            //Tells OpenLayers the user is drawing a polygon
             type: "Polygon",
+            //Sets a 25-pixel snapping tolerance for draw interaction
             snapTolerance: 25,
+            //Prevents map's normal click handlers from also reacting to clicks while draw interaction is active
             stopClick: true,
 
+            //Defines a custom rule for when the polygon is allowed to finish, this checks if the starting coordinate has been recorded for the 2nd time
             finishCondition: (event) => {
                 if (!geofenceStartCoordinate){
                     return false;
                 }
 
+                //Converts the saved starting coordinate from map coordinates into screen pixel coordinates
                 const startPixel = map.getPixelFromCoordinate(geofenceStartCoordinate);
+                //Gets current mouse/event location in pixels
                 const currentPixel = event.pixel;
 
+                //Calculates the horizontal and vertical pixel difference, then uses distance formula
                 const dx = startPixel[0] - currentPixel[0];
                 const dy = startPixel[1] - currentPixel[1];
-
                 const distance = Math.sqrt(dx * dx + dy * dy)
 
+                //Only allows the polygon to finish if current mouse location is within 25 pixels of the starting point
                 return distance <= 25;
             },
         });
 
+        //Registers a listener that runs when the user begins drawing a polygon
         geofenceDraw.on("drawstart", (event) => {
+            //Gets the geometry of the feature currently being drawn
             const geometry = event.feature.getGeometry() as Polygon;
+            //Gets polygon coordinates
             const coordinates = geometry.getCoordinates()[0];
-
+            //Takes the first point in the outer ring and saves a copy of it
             geofenceStartCoordinate = [...coordinates[0]];
         })
+        //Registers a listener that runs when the polygon has successfully finished drawing
         geofenceDraw.on("drawend", (event) => {
+            //Gets the completed polygon geometry
             const geometry = event.feature.getGeometry() as Polygon;
+            //Gets the outer polygon ring, loops through each polygon point. Each point is then converted from map projection into normal coordinates
             const coordinates = geometry
                 .getCoordinates()[0]
                 .map((coord) => toLonLat(coord) as LonLat);
 
+            //Generates a unique identifier for this geofence
             const zoneId = crypto.randomUUID();
+            //Creates the application-level object representing the geofence
             const zone: ZoneData = {
                 id: zoneId,
                 name: "Geofence",
                 coordinates,
                 riskScore: 0,
             };
+            //Adds the new geofence into your application's map state
             AppState.MapData.addZone(zone);
+            //Assigns the same unique ID to the OpenLayers feature
             event.feature.setId(zoneId);
+            //Adds custome metadata directly onto the OpenLayers feature
             event.feature.setProperties({
                 id: zoneId,
                 type: "zone",
@@ -194,14 +214,19 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
                 coordinates: zone.coordinates,
             } as ZoneFeature);
             
+            //Resets the saved starting point now that drawing has finished
             geofenceStartCoordinate = null;
-            geofenceDraw.on("drawabord", () => {
-                geofenceStartCoordinate = null;
-            })
+            //Sets short cooldown after drawing finishes to prevent the final click used to close the polygon from also triggering another map action
             ignoreMapClicksUntil = Date.now() + 500;
+            //Broadcasts a custome browser event
             window.dispatchEvent(new CustomEvent("geofenceDrawingFinished"));
+            //Prints completed zone object to the browser console
             console.log("Saved geofence:", zone);
         });
+        //Registers a listener that allows the user to cancel drawing a polygon
+        geofenceDraw.on("drawabort", () => {
+            geofenceStartCoordinate = null;
+        })
 
         geofenceDraw.setActive(false);
         map.addInteraction(geofenceDraw);

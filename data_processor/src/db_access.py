@@ -566,11 +566,15 @@ class DB_Access:
 
         return piracy_data
 
+    #Retrieves  all piracy incidents that can be displayed geographically.
     def read_piracy_incident_for_map(self) -> list:
+        #Opens a connetion to PostgreSQL database
         conn = self.get_db_connection()
+        #Creates a database cursor, the cursor is the object used to execute SQL commands and retrieve results
         cur = conn.cursor()
         piracy_data = None
         try:
+            #Tells PostgreSQL to execute the SQL query
             cur.execute("""
                 SELECT pi.incident_id, pi.incident_date, pi.latitude, pi.longitude, pi.attack_type, pi.vessel_type, pi.vessel_name,
                        pi.threat_level, pi.violence_level, pi.deaths, pi.injuries, pi.description, pi.parser_confidence,
@@ -581,18 +585,22 @@ class DB_Access:
                 WHERE pi.latitude IS NOT NULL AND pi.longitude IS NOT NULL
                 ORDER BY pi.incident_date DESC;
             """)
+            #Retrieves every matching database row
             rows = cur.fetchall()
+            #Extracts the column names returned by PostgreSQL, cur.description contains metadata about each returned SQL column
             columns = [desc[0] for desc in cur.description]
 
+            #Converts every SQL tuple into a dictionary
             return [
+                #Takes 1 row and simplified column and pairs them for every incident
                 dict(zip(columns, row))
                 for row in rows
             ]
         finally:
+            #Closes database cursor and PostgreSQL connection
             cur.close()
             conn.close()
 
-        return piracy_data
     # -- Scrape Check Helper --
 
     def check_for_scraped_data(self, location_id):
