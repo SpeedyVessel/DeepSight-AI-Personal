@@ -591,33 +591,40 @@ def lonlat_to_web_mercator(lon: float, lat: float):
 
     return [x, y]
 
-
+#Endpoint filters piracy incidents based on a user-defined polygon
 @app.post("/piracy/incidents/geofence")
 def get_piracy_incidents_in_geofence(body: GeofenceRequest):
+    #Converts every geofence coordinate from normal longitude/latitude into Web Mercator coordinates
     polygon = [
         lonlat_to_web_mercator(lon, lat)
         for lon, lat in body.coordinates
     ]
-
+    #Checks if the polygon has enough points to actually form an area
     if len(polygon) < 3:
         raise HTTPException(
             status_code=400,
             detail="Geofence must contain at least 3 points"
         )
-
+    #Calls existing piracy incident endpoint to retrieve the map-ready piracy records
     incidents = get_piracy_incidents()
-
+    
+    #A helper function where it takes one incident coordinate and determines if its inside the geofence polygon
     def point_in_polygon(lon: float, lat: float, polygon):
         inside = False
+        #Sets j to the index of the final polygon point
         j = len(polygon) - 1
-
+        #Loops through every polygon vertex, this examines one polygon edge at a time
         for i in range(len(polygon)):
+            #Gets both the current polygon vertex (i) and the previous polygon vertex (j)
             xi, yi = polygon[i]
             xj, yj = polygon[j]
 
+            #Begins calculating if a horizontal ray extending from the incident point crosses a polygon edge
             intersects = (
+                #Checks if the two ends of the polygon edge lie on opposite sides of the test point's horizontal level
                 ((yi > lat) != (yj > lat))
                 and
+                #Calculates the x-coordinate where the polygon edge crosses the same horizontal line as the incident point
                 (
                     lon
                     < (xj - xi) * (lat - yi)
@@ -625,18 +632,21 @@ def get_piracy_incidents_in_geofence(body: GeofenceRequest):
                     + xi
                 )
             )
-
+            #Checks if the current edge crossed the ray
             if intersects:
                 inside = not inside
-
+                
+            #Moves the previous point index forward
             j = i
 
         return inside
-
+    #Starts list that will become the endpoint response
     return [
         incident
         for incident in incidents
+        #Runs point_in_polygon check for each incident
         if point_in_polygon(
+            #Converts the incident's longitude and latitude into Web Mercator coordinates
             *lonlat_to_web_mercator(
                 float(incident["longitude"]),
                 float(incident["latitude"]),

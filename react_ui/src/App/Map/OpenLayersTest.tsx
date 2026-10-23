@@ -251,24 +251,27 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     useGoToRequest(goToRequest, mapRef);
     useGoToFeatureGroupRequest(goToFeatureGroupRequest, mapRef, [markersSourceRef.current, zonesSourceRef.current, linesSourceRef.current, heatSourceRef.current]);
 
+    //This effect connects map component to the geofence controls through custom browser events
     useEffect(() => {
+        //Defines a function that will turn on when React state controlling geofence drawing is on
         const startDrawing = () => {
             setGeofenceDrawingEnabled(true);
         };
-
+        //Defines a function that runs when geofence drawing is canceled
         const cancelDrawing = () => {
             geofenceDrawRef.current?.abortDrawing();
             setGeofenceDrawingEnabled(false);
         };
-
+        //Defines a function hat runs after a geofence has successfully finished drawing
         const finishDrawing = () => {
             setGeofenceDrawingEnabled(false);
         };
 
+        //Adds browser-level event listener for when a geofence is started, canceled, or finished
         window.addEventListener("startGeofenceDrawing", startDrawing);
         window.addEventListener("cancelGeofenceDrawing", cancelDrawing);
         window.addEventListener("geofenceDrawingFinished", finishDrawing);
-
+        //A cleanup function that runs when a component is removed or unmounted. Is used to unregister all browser event listeners that were added earlier
         return () => {
             window.removeEventListener("startGeofenceDrawing", startDrawing);
             window.removeEventListener("cancelGeofenceDrawing", cancelDrawing);
