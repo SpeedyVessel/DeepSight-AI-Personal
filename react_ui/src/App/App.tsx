@@ -64,12 +64,32 @@ export default function App() {
       const affectedChats = AppState.Chat.getChats().filter(c => c.isForRoute && c.linkedId === routeId);
       affectedChats.forEach(c => AppState.Chat.removeChat(c.id));
   }), []);
+  useEffect(() => {
+    const loadPiracyHeatmap = async () => {
+      const incidents = await globalThis.Endpoint.getPiracyIncidents();
+
+      const points: SeedHeatPoint[] = incidents
+        .filter(
+          incident =>
+            Number.isFinite(Number(incident.latitude)) &&
+            Number.isFinite(Number(incident.longitude))
+        )
+        .map(incident => ({
+          lon: Number(incident.longitude),
+          lat: Number(incident.latitude),
+          weight: 0.25,
+          name: "Piracy Incident",
+        }));
+
+      console.log("Heatmap piracy points:", points.length);
+
+      setHeatPoints(points);
+    };
+
+    loadPiracyHeatmap();
+  }, []);
   //test points for heatmap
-   const testHeatPoints: SeedHeatPoint[] = [
-     { lon: -73.9857, lat: 40.7484, weight: 1, name: "Test point 1" },
-     { lon: -73.9772, lat: 40.7527, weight: 0.8, name: "Test point 2" },
-     { lon: -73.9903, lat: 40.7411, weight: 0.6, name: "Test point 3" },
-   ];
+   const [heatPoints, setHeatPoints] = useState<SeedHeatPoint[]>([]);
 
   return (
     <ThemeProvider theme={theme}>
@@ -77,7 +97,10 @@ export default function App() {
       {/* Main app container*/}
       <Box sx={{width: '100vw', height: '100vh', position: 'relative'}}>
         <Box sx={{position: 'absolute', inset: 0, zIndex: 0}}>
-          <MapView showHeatIncidents={showHeatIncidents} seedHeatPoints={testHeatPoints}/>
+          <MapView
+            showHeatIncidents={showHeatIncidents}
+            seedHeatPoints={heatPoints}
+          />
         </Box>
         
         <Overlay />

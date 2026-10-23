@@ -17,8 +17,8 @@ export const ANIMATION_DURATION = 650;
 
 // Heatmap tuning used for incident intensity rendering.
 export const HEATMAP_CONFIG = {
-    blur: 26,
-    radius: 16,
+    blur: 12,
+    radius: 6,
 } as const;
 
 // Styling for the simple non-React zone popup overlay.
