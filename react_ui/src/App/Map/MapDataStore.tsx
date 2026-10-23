@@ -1,6 +1,6 @@
 import { DataStoreBase, StateInterfaceBase, useDataStoreValue } from "../DataStore";
 import type { LineData, MarkerData, ZoneData } from "../types";
-import * as mgrs from "mgrs";
+import * as mgrs from 'mgrs';
 import { GoToFeatureGroupRequest, GoToRequest } from "./types";
 import App from "../App";
 
@@ -98,18 +98,34 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         return true;
     };
 
-    // Ingests raw MGRS strings from the backend, converts them to coordinates, and saves to state
-    setIncidents = (incidentData: { mgrs: string }[]) => {
-        const parsedIncidents = incidentData.map((inc, i) => {
+    // Ingests exact incident data and accumulates in state
+    setIncidents = (incidentData: { id?: string; mgrs?: string; lat?: number; lon?: number }[]) => {
+        const parsedIncidents = incidentData.map((inc, index) => {
             try {
-                const [lon, lat] = mgrs.toPoint(inc.mgrs);
-                return { id: `inc-${i}-${inc.mgrs}`, lat, lon };
+                let lat = inc.lat;
+                let lon = inc.lon;
+                
+                // Fallback to MGRS if exact lat/lon isn't provided
+                if (lat == null || lon == null) {
+                    if (!inc.mgrs) return null;
+                    [lon, lat] = mgrs.toPoint(inc.mgrs);
+                }
+                
+                return { 
+                    id: inc.id || `inc-${index}`, 
+                    lat, 
+                    lon 
+                };
             } catch {
-                return null; // Skip if MGRS math fails
+                return null; 
             }
         }).filter(Boolean) as { id: string; lat: number; lon: number }[];
 
-        this.updateState(state => ({ ...state, incidents: parsedIncidents }));
+        this.updateState(state => {
+            const uniqueIncidents = new globalThis.Map(state.incidents.map(i => [i.id, i]));
+            parsedIncidents.forEach(i => uniqueIncidents.set(i.id, i));
+            return { ...state, incidents: Array.from(uniqueIncidents.values()) };
+        });
     };
 
     clearIncidents = () => {

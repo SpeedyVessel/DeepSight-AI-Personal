@@ -1,4 +1,5 @@
 import { AnalyzeOptions, AnalyzeRouteOptions, AnalyzeRouteResponse, PollResponse, GridSections } from './API';
+import * as mgrs from 'mgrs';
 
 let initialized = false;
 
@@ -114,7 +115,7 @@ export default function Initialize() {
                             resolve({
                                 summary: result.summary,
                                 sections: result.sections,
-                                grid: grid || "", // Fallback for missing grid
+                                grid: grid || "", 
                                 job_id: result.job_id,
                                 status: result.status,
                                 updated_at: result.updated_at,
@@ -147,17 +148,44 @@ export default function Initialize() {
                 const markers = AppState.MapData.getMarkersByRouteId(options.route_id);
                 if(!markers || markers.length === 0) throw new Error(`No markers found for ids ${options.marker_ids.join(', ')}`);
                 
+                // --- NEW: Fetch exact incident coordinates directly from the database ---
+                try {
+                    const routeCoordinates = markers.map(m => {
+                        const [lon, lat] = mgrs.toPoint(m.mgrs);
+                        return [lon, lat];
+                    });
+                    
+                    console.log("[DEBUG] Sending coordinates to backend:", routeCoordinates);
+
+                    const exactIncidents = await this.getPiracyIncidentsInGeofence(routeCoordinates);
+                    
+                    console.log("[DEBUG] Received incidents from backend:", exactIncidents);
+                    
+                    if (exactIncidents && exactIncidents.length > 0) {
+                        const mappedIncidents = exactIncidents.map(inc => ({
+                            id: inc.incident_id || inc.id || Math.random().toString(),
+                            lat: inc.latitude || inc.lat,
+                            lon: inc.longitude || inc.lon
+                        }));
+                        console.log("[DEBUG] Sending to MapStore:", mappedIncidents);
+                        AppState.MapData.setIncidents(mappedIncidents);
+                    } else {
+                        console.warn("[DEBUG] Backend returned 0 incidents for this route.");
+                    }
+                } catch (error) {
+                    console.error("[DEBUG] API Error:", error);
+                }
+
                 // 2. Initialize counters and output.
                 let count = 0;
                 let summary = `# Analysis of Route: ${route.routeName}`
                 options.on_update?.(count, options.marker_ids.length);
 
-                // 3. Sequentially analyze markers.
-                // (again, this would benefit from being implemented in the backend, and you could also analyze
-                // intermediate points)
+                // 3. Sequentially analyze markers for the text summary.
                 for(const marker of markers) {
                     const result = await this.analyze({grid: marker.mgrs, query: "Provide weather and piracy data for this location, if available. If no data is available, return an empty string. The top level header should start with '##'. ", marker_name: marker.name}, init);
                     console.log(`Analysis for marker ${marker.name} (${marker.id}):`, result);
+                    
                     summary += "\n---\n" + result.summary;
                     options.on_update?.(++count, options.marker_ids.length);
                 }
