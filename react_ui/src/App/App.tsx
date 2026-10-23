@@ -64,31 +64,41 @@ export default function App() {
       const affectedChats = AppState.Chat.getChats().filter(c => c.isForRoute && c.linkedId === routeId);
       affectedChats.forEach(c => AppState.Chat.removeChat(c.id));
   }), []);
+
   useEffect(() => {
     const loadPiracyHeatmap = async () => {
+      //Calls frontend API helper
       const incidents = await globalThis.Endpoint.getPiracyIncidents();
 
+      //Creates a new variable and says it should be an array of SeedHeatPoint objects
       const points: SeedHeatPoint[] = incidents
+        //Starts filtering the incidents array to remove any incident that cannot be plotted on the map
         .filter(
           incident =>
+            //Checks if the incident has a usable latitude and longitude
             Number.isFinite(Number(incident.latitude)) &&
             Number.isFinite(Number(incident.longitude))
         )
+        //Turns all remaining piracy incidents into a new object
         .map(incident => ({
+          //Creates the heatmap points longitude and latitude
           lon: Number(incident.longitude),
           lat: Number(incident.latitude),
+          //Assigns a heatpmap weight, this controls how strongly this point contributes to heatmap intensity
           weight: 0.25,
           name: "Piracy Incident",
         }));
 
+      //Prints number of usable heatmap points to browser console
       console.log("Heatmap piracy points:", points.length);
 
+      //Updates React state variable
       setHeatPoints(points);
     };
 
     loadPiracyHeatmap();
   }, []);
-  //test points for heatmap
+  //Creates the React state used to store all heatmap points
    const [heatPoints, setHeatPoints] = useState<SeedHeatPoint[]>([]);
 
   return (

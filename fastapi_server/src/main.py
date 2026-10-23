@@ -455,7 +455,12 @@ def get_piracy_incidents():
     cur.execute("SELECT COUNT(*) FROM piracy_incidents;")
     #Gets that count and writes it to the FastAPI logs
     logger.info(f"FastAPI total piracy rows: {cur.fetchone()[0]}")
-    
+
+    cur.execute("""
+        SELECT COUNT(*)
+        FROM piracy_incidents
+    """)
+    logger.info(f"FastAPI piracy rows with coordinates: {cur.fetchone()[0]}")
     #Counts the number of piracy incidents that successfully match records in both: locations and sources
     cur.execute("""
         SELECT COUNT(*)

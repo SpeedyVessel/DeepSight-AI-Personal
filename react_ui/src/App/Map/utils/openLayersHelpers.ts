@@ -17,7 +17,9 @@ export const ANIMATION_DURATION = 650;
 
 // Heatmap tuning used for incident intensity rendering.
 export const HEATMAP_CONFIG = {
+    //blur controls how spread out each heat point appears
     blur: 12,
+    //Controls how large the influence area of each piracy incident is before blur is applied
     radius: 6,
 } as const;
 
