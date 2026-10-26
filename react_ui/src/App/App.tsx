@@ -80,14 +80,52 @@ export default function App() {
             Number.isFinite(Number(incident.longitude))
         )
         //Turns all remaining piracy incidents into a new object
-        .map(incident => ({
-          //Creates the heatmap points longitude and latitude
-          lon: Number(incident.longitude),
-          lat: Number(incident.latitude),
-          //Assigns a heatpmap weight, this controls how strongly this point contributes to heatmap intensity
-          weight: 0.25,
-          name: "Piracy Incident",
-        }));
+        .map(incident => {
+          const threatWeights: Record<string, number> = {
+            low: 0.20,
+            moderate: 0.40,
+            high: 0.65,
+            critical: 0.85,
+          };
+
+          const violenceBonus: Record<string, number> = {
+            none: 0.00,
+            threatened: 0.05,
+            minor: 0.10,
+            serious: 0.15,
+          };
+
+          let weight =
+            (threatWeights[incident.threat_level?.toLowerCase()] ?? 0.20) +
+            (violenceBonus[incident.violence_level?.toLowerCase()] ?? 0);
+
+          if (Number(incident.injuries) > 0) {
+            weight += 0.05;
+          }
+
+          if (Number(incident.deaths) > 0) {
+            weight += 0.10;
+          }
+
+          weight = Math.min(weight, 1.0);
+
+          console.log(
+            "Heatmap incident:",
+            incident.threat_level,
+            incident.violence_level,
+            incident.injuries,
+            incident.deaths,
+            "weight:",
+            weight
+          );
+
+          return {
+            lon: Number(incident.longitude),
+            lat: Number(incident.latitude),
+            weight,
+            name: "Piracy Incident",
+          };
+        });
 
       //Prints number of usable heatmap points to browser console
       console.log("Heatmap piracy points:", points.length);

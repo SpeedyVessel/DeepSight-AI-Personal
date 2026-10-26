@@ -53,6 +53,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const mapDivRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<OLMap | null>(null);
     const geofenceDrawRef = useRef<Draw | null>(null);
+    const pendingGeofenceNameRef = useRef<string>("Geofence");
 
     // Stable OpenLayers sources/layers are kept in refs so they survive rerenders.
     const zonesSourceRef = useRef(new VectorSource());
@@ -176,6 +177,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         mapDivRef,
         mapRef,
         geofenceDrawRef,
+        pendingGeofenceNameRef,
         geofenceDrawingEnabled,
         zonesSourceRef,
         markersSourceRef,
@@ -254,7 +256,12 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     //This effect connects map component to the geofence controls through custom browser events
     useEffect(() => {
         //Defines a function that will turn on when React state controlling geofence drawing is on
-        const startDrawing = () => {
+        const startDrawing = (event: Event) => {
+            const customEvent = event as CustomEvent<{ name?: string }>;
+
+            pendingGeofenceNameRef.current =
+                customEvent.detail?.name?.trim() || "Geofence";
+
             setGeofenceDrawingEnabled(true);
         };
         //Defines a function that runs when geofence drawing is canceled

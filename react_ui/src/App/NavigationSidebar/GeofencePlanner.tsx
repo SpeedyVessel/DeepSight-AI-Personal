@@ -1,4 +1,4 @@
-import { Box, Button, IconButton, Typography } from "@mui/material";
+import { Box, Button, IconButton, Typography, Dialog, DialogTitle, DialogContent, DialogActions, TextField } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import LightbulbIcon from "@mui/icons-material/Lightbulb";
 import GpsFixedIcon from "@mui/icons-material/GpsFixed";
@@ -10,6 +10,8 @@ import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 export function GeofencePlanner() {
     const zones = useDataStoreValue("MapData", s => s.zones);
     const [drawingActive, setDrawingActive] = useState(false);
+    const [nameDialogOpen, setNameDialogOpen] = useState(false);
+    const [pendingGeofenceName, setPendingGeofenceName] = useState("");
 
     useEffect(() => {
         //Creates a small handler function, so the sidebar exits drawing mode after polygon is completed
@@ -35,15 +37,62 @@ export function GeofencePlanner() {
                         setDrawingActive(false);
                     //If drawing was not already active, the button starts a new geofence
                     } else{
-                        //Map component listens for this event and enables OpenLayers geofence drawing interaction
-                        window.dispatchEvent(new CustomEvent("startGeofenceDrawing"));
-                        //Updates sidebar state to record that drawing has started
-                        setDrawingActive(true);
+                        setNameDialogOpen(true);
                     }
                 }}
             >
                 {drawingActive ? "CANCEL GEOFENCE" : "NEW GEOFENCE"}
             </Button>
+            <Dialog
+                open={nameDialogOpen}
+                onClose={() => {
+                    setNameDialogOpen(false);
+                    setPendingGeofenceName("");
+                }}
+            >
+                <DialogTitle>New Geofence</DialogTitle>
+
+                <DialogContent>
+                    <TextField
+                        autoFocus
+                        fullWidth
+                        label="Geofence Name"
+                        value={pendingGeofenceName}
+                        onChange={(e) => setPendingGeofenceName(e.target.value)}
+                        sx={{ mt: 1}}
+                    />
+                </DialogContent>
+
+                <DialogActions>
+                    <Button
+                        onClick={() => {
+                            setNameDialogOpen(false);
+                            setPendingGeofenceName("");
+                        }}
+                    >
+                        Cancel
+                    </Button>
+
+                    <Button
+                        disabled={!pendingGeofenceName.trim()}
+                        onClick={() => {
+                            window.dispatchEvent(
+                                new CustomEvent("startGeofenceDrawing", {
+                                    detail: {
+                                        name: pendingGeofenceName.trim()
+                                    }
+                                })
+                            );
+
+                            setNameDialogOpen(false);
+                            setDrawingActive(true);
+                            setPendingGeofenceName("");
+                        }}
+                    >
+                        Create
+                    </Button>
+                </DialogActions>
+            </Dialog>
             
             {drawingActive && (
                 <Typography sx={{ mt: 1 }}>
@@ -87,6 +136,9 @@ export function GeofencePlanner() {
                                 title="Evaluate geofence"
                                 //Makes the click handler asynchronous because it has to wait for the backend API response
                                 onClick={async () => {
+                                    if (zone.hidden) {
+                                        AppState.MapData.toggleZoneVisibility(zone.id);
+                                    }
                                     //Calls API helper and sends pokygon coordinates for this zone
                                     const incidents = 
                                         await globalThis.Endpoint.getPiracyIncidentsInGeofence(
@@ -102,17 +154,40 @@ export function GeofencePlanner() {
                                     if (incidentCount === 0){
                                         riskScore = 0;
                                     } else if (incidentCount <= 5){
-                                        riskScore = 25;
+                                        riskScore = 20;
                                     } else if (incidentCount <= 15){
-                                        riskScore = 45;
+                                        riskScore = 40;
                                     } else if (incidentCount <= 30){
-                                        riskScore = 65;
+                                        riskScore = 60;
                                     } else{
-                                        riskScore = 85;
+                                        riskScore = 75;
+                                    }
+                                    
+                                    for (const incident of incidents){
+                                        const threat = String(incident.threat_level ?? "").toLowerCase();
+                                        const violence = String(incident.violence_level ?? "").toLowerCase();
+
+                                        if (threat.includes("high")){
+                                            riskScore += 3;
+                                        } else if (threat.includes("medium")){
+                                            riskScore += 1;
+                                        }
+
+                                        if (violence.includes("severe") || violence.includes("high")){
+                                            riskScore += 3;
+                                        } else if (violence.includes("moderate") || violence.includes("medium")){
+                                            riskScore += 1
+                                        }
+
+                                        riskScore += Math.min(Number(incident.deaths ?? 0) * 2, 10);
+                                        riskScore += Math.min(Number(incident.injuries ?? 0), 5);
+
+                                        riskScore = Math.min(riskScore, 100);
+
+                                        //Stores the newly calculated risk score back into the zone in map state
+                                        AppState.MapData.updateZoneRisk(zone.id, riskScore);
                                     }
 
-                                    //Stores the newly calculated risk score back into the zone in map state
-                                    AppState.MapData.updateZoneRisk(zone.id, riskScore);
                                     //Retrieves all current markers from the map store
                                     AppState.MapData.getAllMarkers()
                                         //Filters the markers down to only those generated for this particular geofence

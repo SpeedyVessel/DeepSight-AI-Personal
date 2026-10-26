@@ -48,6 +48,7 @@ interface UseMapInitializationParams {
     mapDivRef: RefObject<HTMLDivElement | null>;
     mapRef: MutableRefObject<OLMap | null>;
     geofenceDrawRef: MutableRefObject<Draw | null>;
+    pendingGeofenceNameRef: MutableRefObject<string>;
     geofenceDrawingEnabled: boolean;
     zonesSourceRef: MutableRefObject<VectorSource>;
     markersSourceRef: MutableRefObject<VectorSource>;
@@ -78,6 +79,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
     const {
         mapDivRef,
         mapRef,
+        pendingGeofenceNameRef,
         geofenceDrawRef,
         geofenceDrawingEnabled,
         zonesSourceRef,
@@ -197,7 +199,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
             //Creates the application-level object representing the geofence
             const zone: ZoneData = {
                 id: zoneId,
-                name: "Geofence",
+                name: pendingGeofenceNameRef.current,
                 coordinates,
                 riskScore: 0,
             };
@@ -470,6 +472,8 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
     }, [
         mapDivRef,
         mapRef,
+        geofenceDrawRef,
+        pendingGeofenceNameRef,
         zonesSourceRef,
         markersSourceRef,
         linesSourceRef,
