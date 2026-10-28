@@ -13,20 +13,21 @@ services:
       - RMQ_PORT=5672
       - RMQ_USER=${RABBITMQ_USER:-guest}
       - RMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
-      - DB_NAME=${DB_NAME:-deepsight_ai}
-      - DB_USER=${DB_USER:-deepsight_user}
+
+      - DB_NAME=${DB_NAME}
+      - DB_USER=${DB_USER}
       - DB_PASSWORD=${DB_PASSWORD}
-      - DB_HOST=postgres
-      - DB_PORT=5432
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
     volumes:
       - ./fastapi_server:/app
     ports:
       - "8000:8000"
     restart: unless-stopped
     depends_on:
-      rmq_broker:
-        condition: service_healthy
       postgres:
+        condition: service_healthy
+      rmq_broker:
         condition: service_healthy
     networks:
       - app-network
@@ -180,7 +181,7 @@ services:
   minio:
     profiles: ["milvus", "ragdb", "rag", "full"]   
     container_name: milvus-minio
-    image: quay.io/minio/minio:latest
+    image: minio/minio:RELEASE.2024-12-18T13-15-44Z
     environment:
       MINIO_ACCESS_KEY: minioadmin
       MINIO_SECRET_KEY: minioadmin
@@ -234,7 +235,6 @@ services:
     profiles: ["rag", "full", "ragdb"]
     image: ollama/ollama:latest
     container_name: ollama
-    gpus: all
     volumes:
       - ollama_data:/root/.ollama
     healthcheck:
