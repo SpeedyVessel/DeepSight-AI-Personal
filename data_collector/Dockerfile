@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y \
 
 # Copy requirements FIRST (separate from your code)
 COPY data_collector/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --ignore-installed numpy -r requirements.txt
 
 # Create directories that will be mounted as volumes
 RUN mkdir -p /app/webdata /app/logs
