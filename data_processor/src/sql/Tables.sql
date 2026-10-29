@@ -76,9 +76,18 @@ CREATE TABLE IF NOT EXISTS weather_readings (
     wind_direction_180m DECIMAL(5,2),
     wind_gusts_10m DECIMAL(6,2),
 
+    CONSTRAINT uq_weather_source_location_time UNIQUE (source_id, location_id, reading_time);
+
     -- Raw backup
     raw_json_data JSONB
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_weather_source_location_time
+ON weather_readings (source_id, location_id, reading_time);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_wave_source_location_time
+ON wave_readings (source_id, location_id, reading_time);
+
 
 CREATE TABLE IF NOT EXISTS wave_readings (
     reading_id SERIAL PRIMARY KEY,
@@ -107,6 +116,7 @@ CREATE TABLE IF NOT EXISTS wave_readings (
     ocean_current_velocity DECIMAL(6,2),
     ocean_current_direction DECIMAL(6,2),
     sea_level_height_msl DECIMAL(6,2),
+    CONSTRAINT uq_wave_source_location_time UNIQUE (source_id, location_id, reading_time),
     raw_json_data JSONB,
     created_at TIMESTAMP DEFAULT NOW()
 );

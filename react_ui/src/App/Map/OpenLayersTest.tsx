@@ -21,6 +21,10 @@ import { useMapInitialization } from "./hooks/useMapInitialization";
 import { HEATMAP_CONFIG } from "./utils/openLayersHelpers";
 import { makeHeatPoint } from "./utils/openLayersHelpers";
 
+import { Style, Circle as CircleStyle, Fill, Stroke } from 'ol/style';
+import Feature from 'ol/Feature';
+import Point from 'ol/geom/Point';
+
 // OpenLayersTest coordinates map lifecycle, store synchronization, and popup rendering.
 // State stays in data stores; this component keeps OpenLayers in sync with that state.
 export default function OpenLayersTest(props: OpenLayersTestProps) {
@@ -41,6 +45,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const markers = useDataStoreValue("MapData", (state) => state.markers);
     const zones = useDataStoreValue("MapData", (state) => state.zones);
     const lines = useDataStoreValue("MapData", (state) => state.lines);
+    const incidents = useDataStoreValue("MapData", (state) => state.incidents);
     const goToRequest = useDataStoreValue("MapData", (state) => state.goToRequest);
     const goToFeatureGroupRequest = useDataStoreValue("MapData", (state) => state.goToFeatureGroupRequest);
     const popupMarkerId = useDataStoreValue("MapData", (state) => state.selectedMarkerId);
@@ -53,6 +58,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const mapDivRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<OLMap | null>(null);
     const geofenceDrawRef = useRef<Draw | null>(null);
+    const pendingGeofenceNameRef = useRef<string>("Geofence");
 
     // Stable OpenLayers sources/layers are kept in refs so they survive rerenders.
     const zonesSourceRef = useRef(new VectorSource());
@@ -70,6 +76,18 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             radius: HEATMAP_CONFIG.radius,
         })
     );
+    const incidentsSourceRef = useRef(new VectorSource());
+    const incidentsLayerRef = useRef(new VectorLayer({
+        source: incidentsSourceRef.current,
+        style: new Style({
+            image: new CircleStyle({
+                radius: 4,
+                fill: new Fill({ color: '#ff0000' }), // Red dot
+                stroke: new Stroke({ color: '#ffffff', width: 1.5 }) // White border for contrast
+            })
+        }),
+        zIndex: 10 // Force this layer to render on top of heatmaps and zones
+    }));
 
     const zonePopupElRef = useRef<HTMLDivElement | null>(null);
     const zonePopupOverlayRef = useRef<Overlay | null>(null);
@@ -122,6 +140,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         markerPopupOverlayRef.current?.setPosition(undefined);
     }, []);
 
+    
     // Loads sidebar weather/risk data lazily per marker MGRS and caches results.
     const maybeFetchGridSection = useCallback((mgrsText?: string | null) => {
         if (!mgrsText || !globalThis.Endpoint?.getGridSections) {
@@ -176,6 +195,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         mapDivRef,
         mapRef,
         geofenceDrawRef,
+        pendingGeofenceNameRef,
         geofenceDrawingEnabled,
         zonesSourceRef,
         markersSourceRef,
@@ -251,24 +271,32 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     useGoToRequest(goToRequest, mapRef);
     useGoToFeatureGroupRequest(goToFeatureGroupRequest, mapRef, [markersSourceRef.current, zonesSourceRef.current, linesSourceRef.current, heatSourceRef.current]);
 
+    //This effect connects map component to the geofence controls through custom browser events
     useEffect(() => {
-        const startDrawing = () => {
+        //Defines a function that will turn on when React state controlling geofence drawing is on
+        const startDrawing = (event: Event) => {
+            const customEvent = event as CustomEvent<{ name?: string }>;
+
+            pendingGeofenceNameRef.current =
+                customEvent.detail?.name?.trim() || "Geofence";
+
             setGeofenceDrawingEnabled(true);
         };
-
+        //Defines a function that runs when geofence drawing is canceled
         const cancelDrawing = () => {
             geofenceDrawRef.current?.abortDrawing();
             setGeofenceDrawingEnabled(false);
         };
-
+        //Defines a function hat runs after a geofence has successfully finished drawing
         const finishDrawing = () => {
             setGeofenceDrawingEnabled(false);
         };
 
+        //Adds browser-level event listener for when a geofence is started, canceled, or finished
         window.addEventListener("startGeofenceDrawing", startDrawing);
         window.addEventListener("cancelGeofenceDrawing", cancelDrawing);
         window.addEventListener("geofenceDrawingFinished", finishDrawing);
-
+        //A cleanup function that runs when a component is removed or unmounted. Is used to unregister all browser event listeners that were added earlier
         return () => {
             window.removeEventListener("startGeofenceDrawing", startDrawing);
             window.removeEventListener("cancelGeofenceDrawing", cancelDrawing);
@@ -280,6 +308,29 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const popupGridSections = popupMarker?.mgrs ? gridSectionsByMgrs.get(popupMarker.mgrs) : undefined;
     const popupWeatherData = popupGridSections?.weather?.data;
 
+    // Mount the layer to the map independently
+    useEffect(() => {
+        if (!mapRef.current) return;
+        const map = mapRef.current;
+        map.addLayer(incidentsLayerRef.current);
+        return () => { map.removeLayer(incidentsLayerRef.current); };
+    }, []);
+
+    // Keep the red dots synchronized with the MapData store
+    useEffect(() => {
+        const source = incidentsSourceRef.current;
+        source.clear();
+        
+        if (!incidents || incidents.length === 0) return;
+
+        const features = incidents.map(inc => {
+            return new Feature({
+                geometry: new Point(fromLonLat([inc.lon, inc.lat])),
+            });
+        });
+        
+        source.addFeatures(features);
+    }, [incidents]);
     //Effect for heatmap layer to seed initial heat points when the component mounts or when seedHeatPoints changes
     //When new incident data arrives, only the heatmap source is updated. 
     useEffect(() => {

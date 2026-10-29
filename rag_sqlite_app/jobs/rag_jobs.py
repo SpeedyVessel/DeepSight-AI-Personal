@@ -151,12 +151,20 @@ def process_rag_query(message: dict, llm, publisher) -> None:
         llm_response_text = llm.invoke(formatted_prompt)
         logging.info("RAG Step 4 (LLM): Response generated successfully.")
 
+        # Extract MGRS coordinates specifically from the piracy documents
+        incident_data = []
+        for doc in retrieved_piracy_docs:
+            doc_mgrs = doc.metadata.get('mgrs')
+            if doc_mgrs and doc_mgrs != "UNKNOWN":
+                incident_data.append({"mgrs": doc_mgrs})
+
         response_payload = {
             "request_id": request_id,
             "original_prompt": question,
             "grid": mgrs_query,
             "retrieved_count": len(combined_docs),
             "summary": llm_response_text.strip(),
+            "sections": {"incidents": incident_data}, # New incident data array
             "timestamp": time.time()
         }
 
@@ -164,9 +172,13 @@ def process_rag_query(message: dict, llm, publisher) -> None:
         logging.error(f"RAG Error: Failed during pipeline execution: {e}")
         import traceback
         traceback.print_exc()
+        
         response_payload = {
+            "request_id": message.get('request_id', 'UNKNOWN'),
+            "job_id": message.get('request_id', 'UNKNOWN'), 
             "original_prompt": question,
-            "error": str(e),
+            "status": "ERROR",
+            "summary": f"Backend Error: {str(e)}",
             "timestamp": time.time()
         }
 

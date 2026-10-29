@@ -156,13 +156,14 @@ export default function Overlay() {
 
     const geocodeRegion = async (location: string): Promise<string | undefined> => {
         try {
-            const startResponse = await fetch("http://localhost:8000/geocode", {
+            const startResponse = await fetch("/api/geocode", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify({ location })
             });
+
             if(!startResponse.ok) {
                 console.error("Failed to start geocode request:");
                 return undefined;
@@ -173,12 +174,16 @@ export default function Overlay() {
 
             for(let attempt = 0; attempt < 30; attempt++){
                 await new Promise(resolve => setTimeout(resolve, 1000));
-                const resultResponse = await fetch(`http://localhost:8000/geocode/${requestId}`);
+
+                const resultResponse = await fetch(
+                    `/api/geocode/${requestId}`
+                );
 
                 if(!resultResponse.ok) {
                     console.error("Failed to get geocode result:");
                     return undefined;
                 }
+
                 const resultData = await resultResponse.json();
 
                 if(resultData.status === "DONE") {

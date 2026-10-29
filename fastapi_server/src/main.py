@@ -444,11 +444,16 @@ def get_grid_sections(grid: str):
         item = GRID_SECTIONS.get(canonical)
         return item["sections"] if item else {}
 
+#FastAPI endpoint retrieves piracy records from PostgreSQL and prepares them for geographic display in the frontend.
 @app.get("/piracy/incidents")
 def get_piracy_incidents():
+    #Opens a connection to PostgreSQL
     conn = get_db_connection()
+    #Creates a database cursor, this is what runs the SQL queries
     cur = conn.cursor()
+    #Runs simple SQL query that counts every row in piracy_incidents table
     cur.execute("SELECT COUNT(*) FROM piracy_incidents;")
+    #Gets that count and writes it to the FastAPI logs
     logger.info(f"FastAPI total piracy rows: {cur.fetchone()[0]}")
 
     cur.execute("""
@@ -456,14 +461,16 @@ def get_piracy_incidents():
         FROM piracy_incidents
     """)
     logger.info(f"FastAPI piracy rows with coordinates: {cur.fetchone()[0]}")
-
+    #Counts the number of piracy incidents that successfully match records in both: locations and sources
     cur.execute("""
         SELECT COUNT(*)
         FROM piracy_incidents pi
         JOIN locations l ON pi.location_id = l.location_id
         JOIN sources s ON pi.source_id = s.source_id
     """)
+    #Logs how many incidents surive after the JOINs
     logger.info(f"FastAPI piracy rows after joins: {cur.fetchone()[0]}")
+    #Asks PostgreSQL for information about the database connection
     cur.execute("""
     SELECT
         current_database(),
@@ -472,9 +479,11 @@ def get_piracy_incidents():
         inet_server_port()
     """)
 
+    #Logs internet status
     logger.info(f"FastAPI DB connection: {cur.fetchone()}")
 
     try:
+        #Executes the SQL query that retrieves the incident data
         cur.execute("""
             SELECT
                 pi.incident_id,
@@ -498,44 +507,63 @@ def get_piracy_incidents():
             ORDER BY pi.incident_date DESC;
         """)
 
+        #Retrieves every row returned by the query
         rows = cur.fetchall()
+        #Logs how many rows the main query actually returned
         logger.info(f"Piracy incidents returned from DB: {len(rows)}")
+        #Extracts SQL column names
         columns = [desc[0] for desc in cur.description]
 
+        #Creates an empty list, only valid map-ready incidents will eventually be added to it
         incidents = []
 
+        #Creates an MGRS converter object from the mgrs library
         converter = mgrs.MGRS()
 
+        #Loops through every piracy incident returned by PostgreSQL
         for row in rows:
+            #Converts the SQL row from a tuple into a dictionary
             incident = dict(zip(columns, row))
 
+            #Pulls the three important location values out of the dictionary
             lat = incident.get("latitude")
             lon = incident.get("longitude")
             grid = incident.get("grid")
 
+            #Checks if latitude or longitude is missing
             if (lat is None or lon is None) and grid:
                 try:
+                    #Normalizes the MGRS string
                     clean_grid = "".join(grid.split()).upper()
+                    #Converts the cleaned MGRS coordinate into latitude and longitude
                     lat, lon = converter.toLatLon(clean_grid.encode())
 
+                    #Stores the calculated latitude and longitude back inside the incident dictionary
                     incident["latitude"] = lat
                     incident["longitude"] = lon
 
                 except Exception as e:
+                    #Writes a warning to the log identifying: a bad MGRS grid, affected incident, or conversion error
                     logger.warning(
                         f"Failed to convert MGRS '{grid}' for incident "
                         f"{incident.get('incident_id')}: {e}"
                     )
+                    #Skips this incident and moves to the next row
                     continue
 
+            #Checks the coordinates one final time
             if lat is None or lon is None:
+                #Skips the unusable incident
                 continue
 
+            #Adds the valid, map-ready incident to the final response list
             incidents.append(incident)
 
+        #Returns the finished list to FastAPI
         return incidents
 
     except Exception as e:
+        #Logs original error for debugging
         logger.error(f"Failed to read piracy incidents: {e}")
         raise HTTPException(
             status_code=500,
@@ -543,6 +571,7 @@ def get_piracy_incidents():
         )
 
     finally:
+        #Closes PostgreSQL cursor and connection. Prevents database resources from being left open
         cur.close()
         conn.close()
 
@@ -562,33 +591,40 @@ def lonlat_to_web_mercator(lon: float, lat: float):
 
     return [x, y]
 
-
+#Endpoint filters piracy incidents based on a user-defined polygon
 @app.post("/piracy/incidents/geofence")
 def get_piracy_incidents_in_geofence(body: GeofenceRequest):
+    #Converts every geofence coordinate from normal longitude/latitude into Web Mercator coordinates
     polygon = [
         lonlat_to_web_mercator(lon, lat)
         for lon, lat in body.coordinates
     ]
-
+    #Checks if the polygon has enough points to actually form an area
     if len(polygon) < 3:
         raise HTTPException(
             status_code=400,
             detail="Geofence must contain at least 3 points"
         )
-
+    #Calls existing piracy incident endpoint to retrieve the map-ready piracy records
     incidents = get_piracy_incidents()
-
+    
+    #A helper function where it takes one incident coordinate and determines if its inside the geofence polygon
     def point_in_polygon(lon: float, lat: float, polygon):
         inside = False
+        #Sets j to the index of the final polygon point
         j = len(polygon) - 1
-
+        #Loops through every polygon vertex, this examines one polygon edge at a time
         for i in range(len(polygon)):
+            #Gets both the current polygon vertex (i) and the previous polygon vertex (j)
             xi, yi = polygon[i]
             xj, yj = polygon[j]
 
+            #Begins calculating if a horizontal ray extending from the incident point crosses a polygon edge
             intersects = (
+                #Checks if the two ends of the polygon edge lie on opposite sides of the test point's horizontal level
                 ((yi > lat) != (yj > lat))
                 and
+                #Calculates the x-coordinate where the polygon edge crosses the same horizontal line as the incident point
                 (
                     lon
                     < (xj - xi) * (lat - yi)
@@ -596,18 +632,21 @@ def get_piracy_incidents_in_geofence(body: GeofenceRequest):
                     + xi
                 )
             )
-
+            #Checks if the current edge crossed the ray
             if intersects:
                 inside = not inside
-
+                
+            #Moves the previous point index forward
             j = i
 
         return inside
-
+    #Starts list that will become the endpoint response
     return [
         incident
         for incident in incidents
+        #Runs point_in_polygon check for each incident
         if point_in_polygon(
+            #Converts the incident's longitude and latitude into Web Mercator coordinates
             *lonlat_to_web_mercator(
                 float(incident["longitude"]),
                 float(incident["latitude"]),

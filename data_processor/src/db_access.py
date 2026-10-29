@@ -59,23 +59,77 @@ class DB_Access:
             password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT")
         )
     
-    def init_database(self):
-        try:
-            conn = self.get_db_connection()
-            cur = conn.cursor()
-        # Ensure the database schema is created/updated
-            with open('src/sql/Tables.sql', 'r') as f:
-                cur.execute(f.read())
-            conn.commit()
-            print("Database schema created/updated successfully.")
+   
+    def verify_database_schema(self):
+        """Check that required tables exist without modifying data."""
 
-        except Exception as e:
-            print(f"!!! A fatal error occurred: {e}")
+        required_tables = [
+            "sources",
+            "locations",
+            "source_hashes",
+            "weather_readings",
+            "wave_readings",
+            "piracy_incidents",
+            "request_tracker",
+            "llm_responses"
+        ]
+
+        conn = self.get_db_connection()
+
+        try:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT table_name
+                    FROM information_schema.tables
+                    WHERE table_schema = 'public'
+                      AND table_name = ANY(%s);
+                """, (required_tables,))
+
+                existing_tables = {
+                    row[0] for row in cur.fetchall()
+                }
+
+                missing_tables = (
+                    set(required_tables) - existing_tables
+                )
+
+                if missing_tables:
+                    raise RuntimeError(
+                        f"Missing database tables: {missing_tables}"
+                    )
+
+                
+                cur.execute("""
+                    CREATE UNIQUE INDEX IF NOT EXISTS
+                        uq_weather_source_location_time
+                    ON weather_readings (
+                        source_id,
+                        location_id,
+                        reading_time
+                    );
+                """)
+
+                
+                cur.execute("""
+                    CREATE UNIQUE INDEX IF NOT EXISTS
+                        uq_wave_source_location_time
+                    ON wave_readings (
+                        source_id,
+                        location_id,
+                        reading_time
+                    );
+                """)
+
+                conn.commit()
+
+                self.logger.info(
+                    "Database schema verification successful."
+                )
+                return True
+
         finally:
-            if conn:
-                cur.close()
-                conn.close()
-                print("Database connection closed.")
+            conn.close()
+
 
  # ------------------------------------------------- DB CRUD Helper Methods ------------------------------------------ #
 
@@ -153,6 +207,52 @@ class DB_Access:
                 conn.close()
         return hash_id
 
+    # -- Handles both existing and new hash records without overwriting existing hashes. --
+    
+    def get_or_create_piracy_hash_id(
+        self, source_id, location_id
+    ):
+        """Find or create a piracy source/location reference."""
+
+        with self.db_connection_lock:
+            conn = self.get_db_connection()
+
+            try:
+                with conn:
+                    with conn.cursor() as cur:
+                        cur.execute("""
+                            INSERT INTO source_hashes
+                                (source_id, location_id, current_hash)
+                            VALUES (%s, %s, '')
+                            ON CONFLICT (source_id, location_id)
+                            DO NOTHING
+                            RETURNING hash_id;
+                        """, (source_id, location_id))
+
+                        row = cur.fetchone()
+
+                        if row is None:
+                            cur.execute("""
+                                SELECT hash_id
+                                FROM source_hashes
+                                WHERE source_id = %s
+                                  AND location_id = %s;
+                            """, (source_id, location_id))
+
+                            row = cur.fetchone()
+
+                        if row is None:
+                            raise RuntimeError(
+                                "Could not retrieve piracy hash ID"
+                            )
+
+                        return row[0]
+
+            finally:
+                conn.close()
+
+
+
     # def insert_cyclone_data(self, hash_id, new_data, grid):
     #     """Insert cyclone fix record if data exists"""
     #     with self.db_connection_lock:
@@ -208,11 +308,8 @@ class DB_Access:
                 wind_gusts_10m = message_data.get("wind_gusts_10m", []) 
 
                 # Determine number of records (use longest array)
-                num_records = max(
-                    len(timestamps), len(temps), len(precip), 
-                    len(pressure_msl), len(wind_speed_10m)
-                )
-
+                num_records = len(timestamps) #Each weather reading must have a timestamp. 
+                #Use timestamps as the main array to determine the number of records to insert. If timestamps is empty, then no weather readings are available.
                 if num_records == 0:
                     self.logger.warning("No weather data arrays found in message")
                     return
@@ -222,11 +319,7 @@ class DB_Access:
 
                 # Insert each hourly reading
                 for i in range(num_records):
-                    reading_time = (
-                        _coerce_timestamptz(timestamps[i], "reading_time")
-                        if i < len(timestamps)
-                        else None
-                    )
+                    reading_time = (_coerce_timestamptz(timestamps[i], "reading_time")) #Changed so keep reading_time from being NULL.
                     cur.execute("""
                         INSERT INTO weather_readings (
                             source_id, location_id, hash_id, reading_time,
@@ -236,7 +329,8 @@ class DB_Access:
                             wind_direction_10m, wind_direction_80m, wind_direction_120m, wind_direction_180m,
                             wind_gusts_10m
                         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                        ON CONFLICT DO NOTHING;
+                        ON CONFLICT (source_id, location_id, reading_time)
+                        DO NOTHING
                     """, (
                         source_id,
                         location_id,
@@ -328,7 +422,8 @@ class DB_Access:
                         sea_surface_temperature, ocean_current_velocity, ocean_current_direction,
                         sea_level_height_msl
                     ) VALUES ( %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT DO NOTHING;
+                    ON CONFLICT (source_id, location_id, reading_time)
+                    DO NOTHING
                 """, (
                     source_id,
                     hash_id,
@@ -387,7 +482,8 @@ class DB_Access:
                                 deaths, injuries, description,
                                 parser_confidence, parsed_at
                             ) VALUES (%s,%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                                ON CONFLICT DO NOTHING;
+                                ON CONFLICT (incident_id)
+                                DO NOTHING;
                             """, (
                                 incident_id, hash_id, source_id, location_id,
                                 incident_date, report_date, latitude, longitude,
@@ -396,8 +492,21 @@ class DB_Access:
                                 deaths, injuries, description,
                                 parser_confidence, parsed_at_dt
                             ))
+                
+                inserted = cur.rowcount == 1
                 conn.commit()
-                self.logger.info(f"Successfully inserted piracy incident {incident_id}")
+
+                if inserted:
+                    self.logger.info(
+                        f"Successfully inserted piracy incident {incident_id}"
+                    )
+                else:
+                    self.logger.info(
+                        f"Duplicate piracy incident skipped: {incident_id}"
+                    )
+
+                return inserted
+
             except Exception as e:
                 self.logger.error(f"Failed to insert piracy incident: {e}")
                 import traceback
@@ -566,11 +675,15 @@ class DB_Access:
 
         return piracy_data
 
+    #Retrieves  all piracy incidents that can be displayed geographically.
     def read_piracy_incident_for_map(self) -> list:
+        #Opens a connetion to PostgreSQL database
         conn = self.get_db_connection()
+        #Creates a database cursor, the cursor is the object used to execute SQL commands and retrieve results
         cur = conn.cursor()
         piracy_data = None
         try:
+            #Tells PostgreSQL to execute the SQL query
             cur.execute("""
                 SELECT pi.incident_id, pi.incident_date, pi.latitude, pi.longitude, pi.attack_type, pi.vessel_type, pi.vessel_name,
                        pi.threat_level, pi.violence_level, pi.deaths, pi.injuries, pi.description, pi.parser_confidence,
@@ -581,18 +694,22 @@ class DB_Access:
                 WHERE pi.latitude IS NOT NULL AND pi.longitude IS NOT NULL
                 ORDER BY pi.incident_date DESC;
             """)
+            #Retrieves every matching database row
             rows = cur.fetchall()
+            #Extracts the column names returned by PostgreSQL, cur.description contains metadata about each returned SQL column
             columns = [desc[0] for desc in cur.description]
 
+            #Converts every SQL tuple into a dictionary
             return [
+                #Takes 1 row and simplified column and pairs them for every incident
                 dict(zip(columns, row))
                 for row in rows
             ]
         finally:
+            #Closes database cursor and PostgreSQL connection
             cur.close()
             conn.close()
 
-        return piracy_data
     # -- Scrape Check Helper --
 
     def check_for_scraped_data(self, location_id):
@@ -833,6 +950,8 @@ class DB_Access:
                         SET completed_at = NOW()
                         WHERE request_id = %s;
                     """, (request_id,))
+                    
+                    conn.commit()
 
             except Exception as e:
                 self.logger.warning(f'Database failed to update pending request {request_id}. \n{e}')
