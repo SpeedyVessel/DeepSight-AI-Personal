@@ -306,8 +306,7 @@ class DB_Access:
                             wind_direction_10m, wind_direction_80m, wind_direction_120m, wind_direction_180m,
                             wind_gusts_10m
                         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                        ON CONFLICT (source_id, location_id, reading_time)
-                        DO NOTHING;
+                        ON CONFLICT DO NOTHING
                     """, (
                         source_id,
                         location_id,
@@ -399,8 +398,7 @@ class DB_Access:
                         sea_surface_temperature, ocean_current_velocity, ocean_current_direction,
                         sea_level_height_msl
                     ) VALUES ( %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (source_id, location_id, reading_time)
-                    DO NOTHING;
+                    ON CONFLICT DO NOTHING
                 """, (
                     source_id,
                     hash_id,

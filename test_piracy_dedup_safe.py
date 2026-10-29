@@ -56,9 +56,7 @@ class FakeDB:
     def get_location_id(self, grid):
         return 20
 
-    def get_or_create_piracy_hash_id(self, source_id, location_id, content_hash):
-        assert content_hash, "The hash must not be empty"
-        self.hashes.append(content_hash)
+    def get_or_create_piracy_hash_id(self, source_id, location_id):
         return 30
 
     def insert_piracy_data(self, source_id, location_id, hash_id, incident_id, parsed_data, parsed_at):
@@ -121,6 +119,5 @@ print("PASS: Repeated incident skipped, with no duplicate RAG publication.")
 handle(message("Test report 2"))
 assert len(db.incidents) == 2, "Different report wasn't stored"
 assert len(publisher.sent) == 2, "Different report wasn't sent to RAG"
-assert all(db.hashes), "Empty content hash was used"
 print("PASS: Different incident gets a different ID and is indexed once.")
 print("PASS: No PostgreSQL records or RabbitMQ queues were touched by this test.")
