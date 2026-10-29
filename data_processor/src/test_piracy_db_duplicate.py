@@ -8,8 +8,12 @@ any new row. Does not import or run src.data / its RabbitMQ worker.
 
 from contextlib import closing
 from psycopg2.extras import RealDictCursor
-from src.db_access import DB_Access
+import sys
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from db_access import DB_Access
 
 def get_one_and_count(db):
     with closing(db.get_db_connection()) as conn:
