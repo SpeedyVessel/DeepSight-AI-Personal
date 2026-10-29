@@ -82,6 +82,13 @@ CREATE TABLE IF NOT EXISTS weather_readings (
     raw_json_data JSONB
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_weather_source_location_time
+ON weather_readings (source_id, location_id, reading_time);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_wave_source_location_time
+ON wave_readings (source_id, location_id, reading_time);
+
+
 CREATE TABLE IF NOT EXISTS wave_readings (
     reading_id SERIAL PRIMARY KEY,
     hash_id INT REFERENCES source_hashes(hash_id) ON DELETE CASCADE,

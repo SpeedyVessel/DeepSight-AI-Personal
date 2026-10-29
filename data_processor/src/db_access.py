@@ -98,10 +98,33 @@ class DB_Access:
                         f"Missing database tables: {missing_tables}"
                     )
 
+                
+                cur.execute("""
+                    CREATE UNIQUE INDEX IF NOT EXISTS
+                        uq_weather_source_location_time
+                    ON weather_readings (
+                        source_id,
+                        location_id,
+                        reading_time
+                    );
+                """)
+
+                
+                cur.execute("""
+                    CREATE UNIQUE INDEX IF NOT EXISTS
+                        uq_wave_source_location_time
+                    ON wave_readings (
+                        source_id,
+                        location_id,
+                        reading_time
+                    );
+                """)
+
+                conn.commit()
+
                 self.logger.info(
                     "Database schema verification successful."
                 )
-
                 return True
 
         finally:
@@ -306,7 +329,8 @@ class DB_Access:
                             wind_direction_10m, wind_direction_80m, wind_direction_120m, wind_direction_180m,
                             wind_gusts_10m
                         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                        ON CONFLICT DO NOTHING
+                        ON CONFLICT (source_id, location_id, reading_time)
+                        DO NOTHING
                     """, (
                         source_id,
                         location_id,
@@ -398,7 +422,8 @@ class DB_Access:
                         sea_surface_temperature, ocean_current_velocity, ocean_current_direction,
                         sea_level_height_msl
                     ) VALUES ( %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT DO NOTHING
+                    ON CONFLICT (source_id, location_id, reading_time)
+                    DO NOTHING
                 """, (
                     source_id,
                     hash_id,
