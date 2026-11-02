@@ -1,11 +1,10 @@
 """
 IMO monthly piracy report scraper. 
 IN PROGRESS: This is a new implementation that uses pdfplumber and camelot to extract tables from IMO PDF reports. 
-It is intended to replace the original imo_scraper.py, which used tabula-py and had issues with table extraction on some PDFs.
+It is intended to replace the current imo_scraper.py, which used tabula-py and had issues with table extraction on some PDFs.
 Not tested as of 10/23/2026. -Don't use this in production yet.
 """
 from __future__ import annotations
-
 import json
 import re
 import tempfile
@@ -13,20 +12,18 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin
-
 import pdfplumber
 import requests
 from bs4 import BeautifulSoup
-
 try:
     import camelot
 except ImportError:  # Camelot if pdfplumber fails.
     camelot = None
-
 from ..base_scraper import BaseScraper
 
-
 class IMOScraper2(BaseScraper):
+
+    #Column information is generally consistent across IMO reports.
     COLUMN_NAMES = [
         "incident_number",
         "ship_information",
@@ -40,8 +37,7 @@ class IMOScraper2(BaseScraper):
         "coastal_state_action",
     ]
 
-    # Labels are intentionally normalized before matching. Headers often
-    # contain line breaks or slightly different wording across report years.
+    # Labels are intentionally normalized before matching. Headers can have slightly different wording across report years.
     HEADER_ALIASES = {
         "incident_number": ("n°", "nº", "no.", "no", "number"),
         "ship_information": (
@@ -61,7 +57,7 @@ class IMOScraper2(BaseScraper):
     COUNTRIES = [
         "Antigua and Barbuda", "Saint Vincent and the Grenadines",
         "Trinidad and Tobago", "United Arab Emirates", "United Kingdom",
-        "United States", "United Republic of Tanzania", "Hong Kong, China",
+        "United States", "United Republic of Tanzania", "Tanzania", "Hong Kong, China",
         "Hong Kong China", "Papua New Guinea", "Marshall Islands",
         "New Zealand", "South Africa", "South Korea", "Sri Lanka",
         "The Netherlands", "Netherlands", "Bahamas", "Bangladesh",
@@ -95,10 +91,7 @@ class IMOScraper2(BaseScraper):
         )
         self.base_url = "https://www.imo.org"
 
-    # ------------------------------------------------------------------
-    # WEBSITE DISCOVERY
-    # ------------------------------------------------------------------
-
+    # Getting the list of pdf reports from the IMO website.
     def scrape_website(self) -> dict[str, Any]:
         headers = {
             "User-Agent": (
@@ -136,10 +129,7 @@ class IMOScraper2(BaseScraper):
             "reports": reports,
         }
 
-    # ------------------------------------------------------------------
-    # DOWNLOAD + PUBLISH (preserves BaseScraper integration)
-    # ------------------------------------------------------------------
-
+    # DOWNLOAD + PUBLISH
     def parse_content(self, data: dict) -> str:
         latest_report = data.get("latest_report")
         if not latest_report:
@@ -172,7 +162,7 @@ class IMOScraper2(BaseScraper):
                 "incidents": incidents,
             }
 
-            # Keep the existing de-duplication/publishing contract.
+            #De-duplication/publishing contract. No need to publish if the hash matches the previous scrape.
             self.hash_scraped_data(response.content)
             if self.is_new_hash():
                 self.logger.info("New IMO report detected")
@@ -192,10 +182,7 @@ class IMOScraper2(BaseScraper):
                 except OSError:
                     self.logger.warning("Could not remove temporary PDF %s", temp_path)
 
-    # ------------------------------------------------------------------
-    # PDF EXTRACTION
-    # ------------------------------------------------------------------
-
+    #PDF EXTRACTION
     def parse_incidents(self, pdf_path: str | Path) -> list[dict[str, Any]]:
         pdf_path = Path(pdf_path)
         if not pdf_path.is_file():
