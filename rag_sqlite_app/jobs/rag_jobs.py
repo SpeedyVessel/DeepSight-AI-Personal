@@ -97,7 +97,7 @@ def process_rag_query(message: dict, llm, publisher) -> None:
         retrieved_weather_docs = []
         if mgrs_query and mgrs_query != "UNKNOWN":
             weather_filter = f'mgrs == "{mgrs_query}" and record_type == "weather"'
-            weather_retriever = vector_store.as_retriever(search_kwargs={"k": 5, "expr": weather_filter})
+            weather_retriever = vector_store.as_retriever(search_kwargs={"k": 25, "expr": weather_filter})
             retrieved_weather_docs = weather_retriever.invoke(question)
             logging.info(f"RAG Step 2A (Weather): Retrieved {len(retrieved_weather_docs)} documents.")
 
@@ -120,7 +120,7 @@ def process_rag_query(message: dict, llm, publisher) -> None:
                 piracy_filter_10km = f'mgrs like "{prefix}{e10k}{fill}{n10k}{fill}" and record_type == "piracy"'
                 
                 logging.info(f"RAG Step 2B (Piracy): Attempting 10km search with filter: {piracy_filter_10km}")
-                piracy_retriever = vector_store.as_retriever(search_kwargs={"k": 6, "expr": piracy_filter_10km})
+                piracy_retriever = vector_store.as_retriever(search_kwargs={"k": 25, "expr": piracy_filter_10km})
                 retrieved_piracy_docs = piracy_retriever.invoke(question)
             
             # 2. Fallback to 100KM if 10KM search yielded nothing OR mgrs_query was too short
@@ -129,7 +129,7 @@ def process_rag_query(message: dict, llm, publisher) -> None:
                 piracy_filter_100km = f'mgrs like "{broad_grid}%" and record_type == "piracy"'
                 logging.info(f"RAG Step 2B (Piracy): 10km search empty or grid too short. Falling back to 100km: {piracy_filter_100km}")
                 
-                piracy_retriever = vector_store.as_retriever(search_kwargs={"k": 6, "expr": piracy_filter_100km})
+                piracy_retriever = vector_store.as_retriever(search_kwargs={"k": 25, "expr": piracy_filter_100km})
                 retrieved_piracy_docs = piracy_retriever.invoke(question)
 
             logging.info(f"RAG Step 2B (Piracy): Search retrieved {len(retrieved_piracy_docs)} documents.")
@@ -151,12 +151,32 @@ def process_rag_query(message: dict, llm, publisher) -> None:
         llm_response_text = llm.invoke(formatted_prompt)
         logging.info("RAG Step 4 (LLM): Response generated successfully.")
 
-        # Extract MGRS coordinates specifically from the piracy documents
+       # Build structured incident data and prevent duplicate chunks
+        # from being treated as separate piracy incidents.
         incident_data = []
+        seen_incident_ids = set()
+
         for doc in retrieved_piracy_docs:
             doc_mgrs = doc.metadata.get('mgrs')
-            if doc_mgrs and doc_mgrs != "UNKNOWN":
-                incident_data.append({"mgrs": doc_mgrs})
+            incident_id = doc.metadata.get('incident_id')
+            incident_date = doc.metadata.get('incident_date')
+
+            if not doc_mgrs or doc_mgrs == "UNKNOWN":
+                continue
+
+            if not incident_id or incident_id == "unknown":
+                continue
+
+            if incident_id in seen_incident_ids:
+                continue
+
+            seen_incident_ids.add(incident_id)
+
+            incident_data.append({
+                "incident_id": incident_id,
+                "incident_date": incident_date,
+                "mgrs": doc_mgrs
+            })
 
         response_payload = {
             "request_id": request_id,

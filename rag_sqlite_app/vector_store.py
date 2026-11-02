@@ -195,7 +195,9 @@ def load_data_and_setup_vector_store(data_records: list[dict]) -> None:
             metadata={
                 'mgrs': mgrs_coord,
                 'url': record.get('url', 'unknown'),
-                'record_type': record_type
+                'record_type': record_type,
+                'incident_id': str(record.get('incident_id', 'unknown')),
+                'incident_date': str(record.get('incident_date', '')),
             }
         )
 
@@ -281,6 +283,16 @@ def warm_start_vector_store(llm, collection_name: str = COLLECTION_NAME) -> None
             except Exception as e:
                 logging.warning(f"Warmup: LLM failed (non-fatal): {e}")
 
+        REBUILD_COLLECTION_ONCE = False
+
+        if REBUILD_COLLECTION_ONCE and utility.has_collection(collection_name):
+            logging.warning(
+                f"Dropping Milvus collection '{collection_name}' "
+                "so it can be recreated with the updated schema."
+            )
+
+            Collection(collection_name).drop()
+
         # 4. Load existing collection or create a new one
         if utility.has_collection(collection_name):
             try:
@@ -305,6 +317,8 @@ def warm_start_vector_store(llm, collection_name: str = COLLECTION_NAME) -> None
                 FieldSchema(name="mgrs",        dtype=DataType.VARCHAR,     max_length=50),
                 FieldSchema(name="url",         dtype=DataType.VARCHAR,     max_length=1024),
                 FieldSchema(name="record_type", dtype=DataType.VARCHAR,     max_length=50),
+                FieldSchema(name="incident_id", dtype=DataType.VARCHAR, max_length=100),
+                FieldSchema(name="incident_date", dtype=DataType.VARCHAR, max_length=100)
             ]
             schema = CollectionSchema(fields=fields)
             collection = Collection(name=collection_name, schema=schema)

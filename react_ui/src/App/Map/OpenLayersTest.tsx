@@ -21,7 +21,7 @@ import { useMapInitialization } from "./hooks/useMapInitialization";
 import { HEATMAP_CONFIG } from "./utils/openLayersHelpers";
 import { makeHeatPoint } from "./utils/openLayersHelpers";
 
-import { Style, Circle as CircleStyle, Fill, Stroke } from 'ol/style';
+import { Style, Circle as CircleStyle, Fill, Stroke, Text } from 'ol/style';
 import Feature from 'ol/Feature';
 import Point from 'ol/geom/Point';
 
@@ -79,14 +79,30 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     const incidentsSourceRef = useRef(new VectorSource());
     const incidentsLayerRef = useRef(new VectorLayer({
         source: incidentsSourceRef.current,
-        style: new Style({
-            image: new CircleStyle({
-                radius: 4,
-                fill: new Fill({ color: '#ff0000' }), // Red dot
-                stroke: new Stroke({ color: '#ffffff', width: 1.5 }) // White border for contrast
-            })
-        }),
-        zIndex: 10 // Force this layer to render on top of heatmaps and zones
+
+        style: (feature) => {
+            const count = feature.get("incidentCount") ?? 1;
+
+            return new Style({
+                image: new CircleStyle({
+                    radius: count > 1 ? 9 : 4,
+                    fill: new Fill({ color: '#ff0000' }),
+                    stroke: new Stroke({
+                        color: '#ffffff',
+                        width: 1.5
+                    })
+                }),
+
+                text: count > 1
+                    ? new Text({
+                        text: String(count),
+                        fill: new Fill({ color: '#ffffff' })
+                    })
+                    : undefined
+            });
+        },
+
+        zIndex: 10
     }));
 
     const zonePopupElRef = useRef<HTMLDivElement | null>(null);
@@ -323,12 +339,41 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         
         if (!incidents || incidents.length === 0) return;
 
-        const features = incidents.map(inc => {
+        const grouped = new Map<
+            string,
+            {
+                lon: number;
+                lat: number;
+                count: number;
+            }
+        >();
+
+        for (const inc of incidents) {
+            const key = `${inc.lon},${inc.lat}`;
+
+            const existing = grouped.get(key);
+
+            if (existing) {
+                existing.count++;
+            } else {
+                grouped.set(key, {
+                    lon: inc.lon,
+                    lat: inc.lat,
+                    count: 1
+                });
+            }
+        }
+
+        const features = Array.from(grouped.values()).map(group => {
             return new Feature({
-                geometry: new Point(fromLonLat([inc.lon, inc.lat])),
+                geometry: new Point(
+                    fromLonLat([group.lon, group.lat])
+                ),
+
+                incidentCount: group.count
             });
         });
-        
+
         source.addFeatures(features);
     }, [incidents]);
     //Effect for heatmap layer to seed initial heat points when the component mounts or when seedHeatPoints changes
@@ -362,7 +407,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                     weatherData={popupWeatherData}
                 />,
                 markerPopupHostRef.current
-            )}
+    )}
         </div>
     );
 }

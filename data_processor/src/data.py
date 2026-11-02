@@ -647,6 +647,51 @@ def build_piracy_rag_dataset(incident_id):
         return []
     return [dict(zip(columns, convert_decimals(row))) for row in results]
 
+def reindex_all_piracy_incidents():
+    logger.info("Starting piracy RAG re-index...")
+
+    conn = db_access.get_db_connection()
+    cur = conn.cursor()
+
+    try:
+        cur.execute("""
+            SELECT incident_id
+            FROM piracy_incidents
+            ORDER BY incident_date;
+        """)
+
+        incident_ids = [
+            row[0]
+            for row in cur.fetchall()
+        ]
+
+        logger.info(
+            f"Found {len(incident_ids)} piracy incidents to re-index"
+        )
+
+        indexed_count = 0
+
+        for incident_id in incident_ids:
+            rag_data = build_piracy_rag_dataset(incident_id)
+
+            if not rag_data:
+                continue
+
+            publisher.publish(
+                "rag.index",
+                rag_data
+            )
+
+            indexed_count += 1
+
+        logger.info(
+            f"Piracy RAG re-index complete: "
+            f"{indexed_count} incidents published"
+        )
+
+    finally:
+        cur.close()
+        conn.close()
 
 # ------------------------------------------------- Main Method --------------------------------------------- #
 
@@ -673,7 +718,7 @@ def main():
         rmq_host,
         exchange_name
     )
-
+    # reindex_all_piracy_incidents()
 
     # Dictionaries of routing keys : handlers
     # Routing keys are messages you would like to receive.

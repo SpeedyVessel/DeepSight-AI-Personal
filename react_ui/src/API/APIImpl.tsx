@@ -66,7 +66,7 @@ export default function Initialize() {
     else if(__CONTAINER__) {
         const API_BASE = '/api';
         class Endpoint implements IEndpoint {
-            public async analyze({grid, query, marker_name}: AnalyzeOptions, init: any = {}): Promise<PollResponse> {
+            public async analyze({grid, query, marker_name, marker_id, owner_route_id}: AnalyzeOptions, init: any = {}): Promise<PollResponse> {
                 // 0. Preprocess query with marker_name if provided
                 if(marker_name && grid) {
                     query = `NOTE: Refer to the coordinates "${grid}" as "${marker_name}" in your response.\n${query}`;
@@ -109,8 +109,37 @@ export default function Initialize() {
                             clearTimeout(clientTimeout)
                             es.close()
                             const result = JSON.parse(e.data)
-                            if (result.sections?.incidents) {
-                                AppState.MapData.setIncidents(result.sections.incidents);
+                            if (
+                                result.sections?.incidents &&
+                                marker_id &&
+                                owner_route_id
+                            ) {
+                                console.log(
+                                    "[MARKER INCIDENTS] raw incidents:",
+                                    result.sections.incidents
+                                );
+
+                                console.log(
+                                    "[MARKER INCIDENTS] count:",
+                                    result.sections.incidents.length
+                                );
+                                
+                                console.table(
+                                    result.sections.incidents.map((incident: any, index: number) => ({
+                                        index,
+                                        id: incident.id ?? incident.incident_id,
+                                        date: incident.incident_date ?? incident.date,
+                                        mgrs: incident.mgrs ?? incident.grid,
+                                        lat: incident.lat ?? incident.latitude,
+                                        lon: incident.lon ?? incident.longitude
+                                    }))
+                                );
+                                
+                                AppState.MapData.setIncidents(
+                                    result.sections.incidents,
+                                    marker_id,
+                                    owner_route_id
+                                );
                             }
                             resolve({
                                 summary: result.summary,
@@ -157,20 +186,75 @@ export default function Initialize() {
                     
                     console.log("[DEBUG] Sending coordinates to backend:", routeCoordinates);
 
-                    const exactIncidents = await this.getPiracyIncidentsInGeofence(routeCoordinates);
-                    
+                    const exactIncidents =
+                        await this.getPiracyIncidentsNearRoute(routeCoordinates);
+
+                    console.log(
+                        `[ROUTE INCIDENTS] Database returned ${exactIncidents.length} incidents within 50 km of the route`
+                    );
                     console.log("[DEBUG] Received incidents from backend:", exactIncidents);
                     
                     if (exactIncidents && exactIncidents.length > 0) {
-                        const mappedIncidents = exactIncidents.map(inc => ({
-                            id: inc.incident_id || inc.id || Math.random().toString(),
-                            lat: inc.latitude || inc.lat,
-                            lon: inc.longitude || inc.lon
-                        }));
-                        console.log("[DEBUG] Sending to MapStore:", mappedIncidents);
-                        AppState.MapData.setIncidents(mappedIncidents);
+                        console.log(
+                            "[DEBUG] Route-wide incidents found:",
+                            exactIncidents
+                        );
+
+                        let incidentMarkersAdded = 0;
+
+                        for (const incident of exactIncidents) {
+                            const incidentLat =
+                                incident.latitude ?? incident.lat;
+
+                            const incidentLon =
+                                incident.longitude ?? incident.lon;
+
+                            if (incidentLat == null || incidentLon == null) {
+                                continue;
+                            }
+
+                            let nearestMarker = markers[0];
+                            let nearestDistance = Infinity;
+
+                            for (const marker of markers) {
+                                const latDiff = marker.lat - incidentLat;
+                                const lonDiff = marker.lon - incidentLon;
+
+                                const distance =
+                                    latDiff * latDiff +
+                                    lonDiff * lonDiff;
+
+                                if (distance < nearestDistance) {
+                                    nearestDistance = distance;
+                                    nearestMarker = marker;
+                                }
+                            }
+
+                            AppState.MapData.setIncidents(
+                                [{
+                                    id:
+                                        incident.incident_id ??
+                                        incident.id ??
+                                        crypto.randomUUID(),
+
+                                    lat: incidentLat,
+                                    lon: incidentLon
+                                }],
+                                nearestMarker.id,
+                                nearestMarker.ownerRouteId
+                            );
+
+                            incidentMarkersAdded++;
+                        }
+
+                        consolee.log(
+                            `[ROUTE INCIDENTS] Added ${incidentMarkersAdded} incident markers to the map`
+                        );
+
                     } else {
-                        console.warn("[DEBUG] Backend returned 0 incidents for this route.");
+                        console.warn(
+                            "[DEBUG] Backend returned 0 incidents for this route."
+                        );
                     }
                 } catch (error) {
                     console.error("[DEBUG] API Error:", error);
@@ -183,9 +267,22 @@ export default function Initialize() {
 
                 // 3. Sequentially analyze markers for the text summary.
                 for(const marker of markers) {
-                    const result = await this.analyze({grid: marker.mgrs, query: "Provide weather and piracy data for this location, if available. If no data is available, return an empty string. The top level header should start with '##'. ", marker_name: marker.name}, init);
-                    console.log(`Analysis for marker ${marker.name} (${marker.id}):`, result);
-                    
+                    console.log(
+                        `[ROUTE] Starting analysis for ${marker.name || marker.mgrs} (${marker.id})`
+                    );
+                    const result = await this.analyze({
+                        grid: marker.mgrs,
+                        query: "Provide weather and piracy data for this location, if available. If no data is available, return an empty string. The top level header should start with '##'. ",
+                        marker_name: marker.name,
+                        marker_id: marker.id,
+                        owner_route_id: marker.ownerRouteId
+                    }, init);
+
+                    console.log(
+                        `[ROUTE] Finished analysis for ${marker.name || marker.mgrs} (${marker.id})`,
+                        result
+                    );
+
                     summary += "\n---\n" + result.summary;
                     options.on_update?.(++count, options.marker_ids.length);
                 }
@@ -245,6 +342,39 @@ export default function Initialize() {
                     return await res.json();
                 } catch (error) {
                     console.error("Geofence piracy incident API error:", error);
+                    return [];
+                }
+            }
+
+            public async getPiracyIncidentsNearRoute(
+                coordinates: number[][]
+            ): Promise<any[]> {
+                try {
+                    const res = await fetch(`${API_BASE}/piracy/incidents/route`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+
+                        body: JSON.stringify({
+                            coordinates,
+                            radius_km: 50
+                        }),
+                    });
+
+                    if (!res.ok) {
+                        throw new Error(
+                            `Route piracy incident request failed: ${res.status}`
+                        );
+                    }
+
+                    return await res.json();
+
+                } catch (error) {
+                    console.error(
+                        "Route piracy incident API error:",
+                        error
+                    );
                     return [];
                 }
             }

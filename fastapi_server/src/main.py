@@ -297,6 +297,10 @@ class AnalyzeRequest(BaseModel):
 class GeoCodeRequest(BaseModel):
     location: str = Field(..., min_length=3, description="Region or location name")
 
+class RouteIncidentRequest(BaseModel):
+    coordinates: list[list[float]]
+    radius_km: float = 10.0
+
 class GeofenceRequest(BaseModel):
     coordinates: list[list[float]]
 class GeoCodeQueuedResponse(BaseModel):
@@ -591,6 +595,28 @@ def lonlat_to_web_mercator(lon: float, lat: float):
 
     return [x, y]
 
+def distance_point_to_segment(px, py, ax, ay, bx, by):
+    abx = bx - ax
+    aby = by - ay
+
+    if abx == 0 and aby == 0:
+        return math.hypot(px - ax, py - ay)
+
+    t = (
+        ((px - ax) * abx + (py - ay) * aby)
+        / (abx * abx + aby * aby)
+    )
+
+    t = max(0.0, min(1.0, t))
+
+    closest_x = ax + t * abx
+    closest_y = ay + t * aby
+
+    return math.hypot(
+        px - closest_x,
+        py - closest_y
+    )
+
 #Endpoint filters piracy incidents based on a user-defined polygon
 @app.post("/piracy/incidents/geofence")
 def get_piracy_incidents_in_geofence(body: GeofenceRequest):
@@ -654,3 +680,47 @@ def get_piracy_incidents_in_geofence(body: GeofenceRequest):
             polygon
         )
     ]
+
+@app.post("/piracy/incidents/route")
+def get_piracy_incidents_near_route(body: RouteIncidentRequest):
+    if len(body.coordinates) < 2:
+        raise HTTPException(
+            status_code=400,
+            detail="Route must contain at least 2 points"
+        )
+
+    route_points = [
+        lonlat_to_web_mercator(lon, lat)
+        for lon, lat in body.coordinates
+    ]
+
+    radius_meters = body.radius_km * 1000.0
+
+    incidents = get_piracy_incidents()
+
+    nearby_incidents = []
+
+    for incident in incidents:
+        incident_x, incident_y = lonlat_to_web_mercator(
+            float(incident["longitude"]),
+            float(incident["latitude"])
+        )
+
+        for i in range(len(route_points) - 1):
+            ax, ay = route_points[i]
+            bx, by = route_points[i + 1]
+
+            distance = distance_point_to_segment(
+                incident_x,
+                incident_y,
+                ax,
+                ay,
+                bx,
+                by
+            )
+
+            if distance <= radius_meters:
+                nearby_incidents.append(incident)
+                break
+
+    return nearby_incidents

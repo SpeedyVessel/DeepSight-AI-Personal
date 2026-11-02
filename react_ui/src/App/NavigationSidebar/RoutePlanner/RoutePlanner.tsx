@@ -96,13 +96,13 @@ export default function RoutePlanner() {
                     </Button>
                     { nrDialogOpen && <NewRouteDialog onAction={onNrDialogClose}/> }
                 </Stack>
-                <Paper elevation={5} sx={{width: '100%', height: '100%'}}>
-                    <List sx={{width: '100%', maxHeight: '80vh'}} dense>
+                <Paper elevation={5} sx={{width: '100%'}}>
+                    <List sx={{width: '100%'}} dense>
                         {routes.flatMap((route, routeIndex) => {
                             return [
                                 (
                                     <ListSubheader  key={`route-header-${route.routeId}`} 
-                                                    sx={{cursor: 'default', backgroundColor: 'inherit'}}>
+                                                    sx={{cursor: 'default', backgroundColor: 'background.paper'}}>
                                         <Box sx={{display: 'flex', alignItems: 'center', gap: 1, width: '100%', flexDirection: 'row', minWidth: 0}}>
                                             <EditableTypography onTextChange={v => {AppState.Navigation.setRouteName(route.routeId, v)}} 
                                                             variant="subtitle1"
@@ -135,7 +135,15 @@ export default function RoutePlanner() {
                                 ),
                                 (
                                     <Collapse key={`route-body-${route.routeId}`} in={routeIndex === currentRouteIndex}>
-                                        <List disablePadding dense>
+                                        <List 
+                                            disablePadding
+                                            dense
+                                            sx={{
+                                                maxHeight: '70vh',
+                                                overflowY: 'auto',
+                                                overflowX: 'hidden',
+                                            }}
+                                        >
                                             {
                                                 // fundamental assumption: insertion order is preserved
                                                 // optimization: keying by ownerRouteId in MapData would speed this up

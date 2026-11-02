@@ -59,6 +59,10 @@ export interface AnalyzeOptions {
 
     // The optional user-supplied marker name to refer to the coordinates as.
     marker_name?: string;
+
+    marker_id?: string;
+
+    owner_route_id?: string;
 }
 
 // Params of analyzeRoute() function.

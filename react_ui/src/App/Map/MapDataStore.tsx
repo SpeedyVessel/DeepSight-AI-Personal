@@ -44,7 +44,7 @@ export interface MapDataState extends StateInterfaceBase {
     markers: ReadonlyMap<string, MarkerData>;
     zones: ReadonlyMap<string, ZoneData>;
     lines: ReadonlyMap<string, LineData>;
-    incidents: readonly { id: string; lat: number; lon: number }[]; // NEW
+    incidents: readonly { id: string; lat: number; lon: number; parentMarkerId: string; ownerRouteId: string; }[]; // NEW
     selectedMarkerId?: string;
     goToRequest?: GoToRequest;
     goToFeatureGroupRequest?: GoToFeatureGroupRequest;
@@ -55,7 +55,7 @@ export interface MapDataState extends StateInterfaceBase {
 const EMPTY_MARKERS: ReadonlyMap<string, MarkerData> = new Map();
 const EMPTY_ZONES: ReadonlyMap<string, ZoneData> = new Map();
 const EMPTY_LINES: ReadonlyMap<string, LineData> = new Map();
-const EMPTY_INCIDENTS: readonly { id: string; lat: number; lon: number }[] = []; // NEW
+const EMPTY_INCIDENTS: readonly { id: string; lat: number; lon: number; parentMarkerId: string; ownerRouteId: string; }[] = []; // NEW
 
 export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     private constructor() {
@@ -99,27 +99,37 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     };
 
     // Ingests exact incident data and accumulates in state
-    setIncidents = (incidentData: { id?: string; mgrs?: string; lat?: number; lon?: number }[]) => {
+    setIncidents = (incidentData: { id?: string; incident_id?: string; mgrs?: string; grid?: string; lat?: number; lon?: number; latitude?: number; longitude?: number }[], parentMarkerId: string, ownerRouteId: string) => {
         const parsedIncidents = incidentData.map((inc, index) => {
             try {
-                let lat = inc.lat;
-                let lon = inc.lon;
+                let lat = inc.lat ?? inc.latitude;
+                let lon = inc.lon ?? inc.longitude;
                 
                 // Fallback to MGRS if exact lat/lon isn't provided
                 if (lat == null || lon == null) {
-                    if (!inc.mgrs) return null;
-                    [lon, lat] = mgrs.toPoint(inc.mgrs);
+                    const incidentGrid = inc.mgrs ?? inc.grid;
+
+                    if (!incidentGrid) {
+                        return null;
+                    }
+
+                    [lon, lat] = mgrs.toPoint(incidentGrid);
                 }
                 
                 return { 
-                    id: inc.id || `inc-${index}`, 
+                    id:
+                        inc.id ??
+                        inc.incident_id ??
+                        `${parentMarkerId}-inc-${index}`,
                     lat, 
-                    lon 
+                    lon,
+                    parentMarkerId,
+                    ownerRouteId 
                 };
             } catch {
                 return null; 
             }
-        }).filter(Boolean) as { id: string; lat: number; lon: number }[];
+        }).filter(Boolean) as { id: string; lat: number; lon: number; parentMarkerId: string; ownerRouteId: string; }[];
 
         this.updateState(state => {
             const uniqueIncidents = new globalThis.Map(state.incidents.map(i => [i.id, i]));
@@ -199,6 +209,9 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         const nextMarkers = new Map(state.markers);
         nextMarkers.delete(id);
 
+        const nextIncidents = state.incidents.filter(
+            incident => incident.parentMarkerId !== id
+        );
         // Any line touching a removed marker is removed as part of route cleanup.
         const nextLines = new Map(state.lines);
         for (const [lineId, line] of state.lines.entries()) {
@@ -217,7 +230,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         }
 
         // AI fix: Clear selection if the selected marker no longer exists.
-        this.setState({ ...state, markers: nextMarkers, lines: nextLines, selectedMarkerId: state.selectedMarkerId === id ? undefined : state.selectedMarkerId });
+        this.setState({ ...state, markers: nextMarkers, lines: nextLines, incidents: nextIncidents, selectedMarkerId: state.selectedMarkerId === id ? undefined : state.selectedMarkerId });
         this.emitEvent({ type: "markerRemoved", marker });
         return true;
     };
@@ -293,7 +306,10 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             }
         }
 
-        this.setState({ ...state, markers: nextMarkers, lines: nextLines, selectedMarkerId: removedMarkerWasSelected ? undefined : state.selectedMarkerId });
+        const nextIncidents = state.incidents.filter(
+            incident => incident.ownerRouteId !== routeId
+        );
+        this.setState({ ...state, markers: nextMarkers, lines: nextLines, incidents: nextIncidents, selectedMarkerId: removedMarkerWasSelected ? undefined : state.selectedMarkerId });
         for (const marker of removedMarkers) {
             this.emitEvent({ type: "markerRemoved", marker });
         }

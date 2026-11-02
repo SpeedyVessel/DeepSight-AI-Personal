@@ -1,4 +1,4 @@
-import { Box, Button, IconButton, Typography, Dialog, DialogTitle, DialogContent, DialogActions, TextField } from "@mui/material";
+import { Box, Button, IconButton, Typography, Dialog, DialogTitle, DialogContent, DialogActions, TextField, MenuItem } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import LightbulbIcon from "@mui/icons-material/Lightbulb";
 import GpsFixedIcon from "@mui/icons-material/GpsFixed";
@@ -12,7 +12,46 @@ export function GeofencePlanner() {
     const [drawingActive, setDrawingActive] = useState(false);
     const [nameDialogOpen, setNameDialogOpen] = useState(false);
     const [pendingGeofenceName, setPendingGeofenceName] = useState("");
+    const [zoneDateRanges, setZoneDateRanges] = useState<Record<string, string>>({});
 
+    const filterIncidentsByDate = (incidents: any[], range: string) => {
+        if (range === "all") {
+            return incidents;
+        }
+
+        const cutoff = new Date();
+
+        switch (range) {
+            case "1m":
+                cutoff.setMonth(cutoff.getMonth() - 1);
+                break;
+
+            case "3m":
+                cutoff.setMonth(cutoff.getMonth() - 3);
+                break;
+
+            case "6m":
+                cutoff.setMonth(cutoff.getMonth() - 6);
+                break;
+
+            case "1y":
+                cutoff.setFullYear(cutoff.getFullYear() - 1);
+                break;
+
+            case "5y":
+                cutoff.setFullYear(cutoff.getFullYear() - 5);
+                break;
+        }
+
+        return incidents.filter((incident) => {
+            const incidentDate = new Date(incident.incident_date);
+
+            return (
+                !Number.isNaN(incidentDate.getTime()) &&
+                incidentDate >= cutoff
+            );
+        });
+    };
     useEffect(() => {
         //Creates a small handler function, so the sidebar exits drawing mode after polygon is completed
         const finished = () => setDrawingActive(false);
@@ -23,6 +62,25 @@ export function GeofencePlanner() {
             window.removeEventListener("geofenceDrawingFinished", finished);
         };
     }, []);
+    const startGeofenceDrawing = () => {
+        const name = pendingGeofenceName.trim();
+
+        if (!name) {
+            return;
+        }
+
+        window.dispatchEvent(
+            new CustomEvent("startGeofenceDrawing", {
+                detail: {
+                    name
+                }
+            })
+        );
+
+        setNameDialogOpen(false);
+        setDrawingActive(true);
+        setPendingGeofenceName("");
+    };
     return (
         <Box>
             <Button 
@@ -59,7 +117,14 @@ export function GeofencePlanner() {
                         label="Geofence Name"
                         value={pendingGeofenceName}
                         onChange={(e) => setPendingGeofenceName(e.target.value)}
-                        sx={{ mt: 1}}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                startGeofenceDrawing();
+                            }
+                        }}
+                        sx={{ mt: 1 }}
                     />
                 </DialogContent>
 
@@ -75,19 +140,7 @@ export function GeofencePlanner() {
 
                     <Button
                         disabled={!pendingGeofenceName.trim()}
-                        onClick={() => {
-                            window.dispatchEvent(
-                                new CustomEvent("startGeofenceDrawing", {
-                                    detail: {
-                                        name: pendingGeofenceName.trim()
-                                    }
-                                })
-                            );
-
-                            setNameDialogOpen(false);
-                            setDrawingActive(true);
-                            setPendingGeofenceName("");
-                        }}
+                        onClick={startGeofenceDrawing}
                     >
                         Create
                     </Button>
@@ -123,6 +176,27 @@ export function GeofencePlanner() {
                             {zone.name}
                         </Typography>
 
+                        <TextField
+                            select
+                            size="small"
+                            label="Date Range"
+                            value={zoneDateRanges[zone.id] ?? "all"}
+                            onChange={(e) => {
+                                setZoneDateRanges((current) => ({
+                                    ...current,
+                                    [zone.id]: e.target.value
+                                }));
+                            }}
+                            sx={{ minWidth: 130 }}
+                        >
+                            <MenuItem value="all">All Time</MenuItem>
+                            <MenuItem value="1m">1 Month</MenuItem>
+                            <MenuItem value="3m">3 Months</MenuItem>
+                            <MenuItem value="6m">6 Months</MenuItem>
+                            <MenuItem value="1y">1 Year</MenuItem>
+                            <MenuItem value="5y">5 Years</MenuItem>
+                        </TextField>
+
                         <Box>
                             <IconButton
                                 title="Delete geofence"
@@ -140,12 +214,21 @@ export function GeofencePlanner() {
                                         AppState.MapData.toggleZoneVisibility(zone.id);
                                     }
                                     //Calls API helper and sends pokygon coordinates for this zone
-                                    const incidents = 
+                                    const allIncidents =
                                         await globalThis.Endpoint.getPiracyIncidentsInGeofence(
                                             zone.coordinates
                                         );
 
-                                    console.log("Geofence incidents:", incidents);
+                                    const dateRange = zoneDateRanges[zone.id] ?? "all";
+
+                                    const incidents = filterIncidentsByDate(
+                                        allIncidents,
+                                        dateRange
+                                    );
+
+                                    console.log("All geofence incidents:", allIncidents.length);
+                                    console.log("Filtered geofence incidents:", incidents.length);
+                                    console.log("Date range:", dateRange);
                                     //Counts how many incidents were returned inside the geofence
                                     const incidentCount = incidents.length;
                                     //Creates a risk-score variable
@@ -181,13 +264,12 @@ export function GeofencePlanner() {
 
                                         riskScore += Math.min(Number(incident.deaths ?? 0) * 2, 10);
                                         riskScore += Math.min(Number(incident.injuries ?? 0), 5);
-
-                                        riskScore = Math.min(riskScore, 100);
-
-                                        //Stores the newly calculated risk score back into the zone in map state
-                                        AppState.MapData.updateZoneRisk(zone.id, riskScore);
                                     }
 
+                                    riskScore = Math.min(riskScore, 100);
+                                    //Stores the newly calculated risk score back into the zone in map state
+                                    AppState.MapData.updateZoneRisk(zone.id, riskScore);
+                                    
                                     //Retrieves all current markers from the map store
                                     AppState.MapData.getAllMarkers()
                                         //Filters the markers down to only those generated for this particular geofence

@@ -246,7 +246,7 @@ export class ChatDataStore extends DataStoreBase<ChatState, ChatEventMap> {
                     this.setLoading(chatId, undefined);
                     return resolve({code: ChatErrorCode.MarkerIdNotFound, msg: `Failed to find marker for chat with id '${chatId}' and linked id '${chat.linkedId}' when trying to send message to backend. This likely means the marker was deleted while the chat was open.`} as ChatError);
                 }
-                Endpoint.analyze({grid: mgrs, query: message, marker_name: marker?.name}).then(response => {
+                Endpoint.analyze({grid: mgrs, query: message, marker_name: marker?.name, marker_id: marker.id, owner_route_id: marker.ownerRouteId}).then(response => {
                     this.newChatMessage(chatId, response.summary, ChatMessageSource.System, false);
                     resolve(undefined);
                 }, rejection => {
