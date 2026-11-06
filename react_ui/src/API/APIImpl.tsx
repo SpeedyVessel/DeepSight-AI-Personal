@@ -104,39 +104,30 @@ export default function Initialize() {
                             reject(new Error('Request timeout'))
                         }, 120000)
 
-                        es.onmessage = (e) => {
+                        es.onmessage = async (e) => {
                             console.log(`[SSE] Result received for job_id=${job_id}`)
                             clearTimeout(clientTimeout)
                             es.close()
                             const result = JSON.parse(e.data)
                             if (
-                                result.sections?.incidents &&
+                                grid &&
                                 marker_id &&
                                 owner_route_id
                             ) {
-                                console.log(
-                                    "[MARKER INCIDENTS] raw incidents:",
-                                    result.sections.incidents
-                                );
+                                const [markerLon, markerLat] = mgrs.toPoint(grid);
+
+                                const nearbyIncidents =
+                                    await this.getPiracyIncidentsNearMarker(
+                                        markerLat,
+                                        markerLon
+                                    );
 
                                 console.log(
-                                    "[MARKER INCIDENTS] count:",
-                                    result.sections.incidents.length
+                                    `[MARKER INCIDENTS] Database returned ${nearbyIncidents.length} incidents within 25 km`
                                 );
-                                
-                                console.table(
-                                    result.sections.incidents.map((incident: any, index: number) => ({
-                                        index,
-                                        id: incident.id ?? incident.incident_id,
-                                        date: incident.incident_date ?? incident.date,
-                                        mgrs: incident.mgrs ?? incident.grid,
-                                        lat: incident.lat ?? incident.latitude,
-                                        lon: incident.lon ?? incident.longitude
-                                    }))
-                                );
-                                
+
                                 AppState.MapData.setIncidents(
-                                    result.sections.incidents,
+                                    nearbyIncidents,
                                     marker_id,
                                     owner_route_id
                                 );
@@ -247,7 +238,7 @@ export default function Initialize() {
                             incidentMarkersAdded++;
                         }
 
-                        consolee.log(
+                        console.log(
                             `[ROUTE INCIDENTS] Added ${incidentMarkersAdded} incident markers to the map`
                         );
 
@@ -358,7 +349,7 @@ export default function Initialize() {
 
                         body: JSON.stringify({
                             coordinates,
-                            radius_km: 50
+                            radius_km: 25
                         }),
                     });
 
@@ -373,6 +364,40 @@ export default function Initialize() {
                 } catch (error) {
                     console.error(
                         "Route piracy incident API error:",
+                        error
+                    );
+                    return [];
+                }
+            }
+            public async getPiracyIncidentsNearMarker(
+                latitude: number,
+                longitude: number
+            ): Promise<any[]> {
+                try {
+                    const res = await fetch(`${API_BASE}/piracy/incidents/near`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+
+                        body: JSON.stringify({
+                            latitude,
+                            longitude,
+                            radius_km: 25
+                        }),
+                    });
+
+                    if (!res.ok) {
+                        throw new Error(
+                            `Marker piracy incident request failed: ${res.status}`
+                        );
+                    }
+
+                    return await res.json();
+
+                } catch (error) {
+                    console.error(
+                        "Marker piracy incident API error:",
                         error
                     );
                     return [];

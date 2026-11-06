@@ -5,6 +5,8 @@ import OLMap from "ol/Map";
 import VectorLayer from "ol/layer/Vector";
 import HeatmapLayer from "ol/layer/Heatmap";
 import VectorSource from "ol/source/Vector";
+import Cluster from "ol/source/Cluster";
+
 import Overlay from "ol/Overlay";
 import { fromLonLat } from "ol/proj";
 import Draw from "ol/interaction/Draw";
@@ -77,16 +79,45 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         })
     );
     const incidentsSourceRef = useRef(new VectorSource());
+
+    const incidentsClusterSourceRef = useRef(
+        new Cluster({
+            distance: 35,
+            source: incidentsSourceRef.current
+        })
+    );
     const incidentsLayerRef = useRef(new VectorLayer({
-        source: incidentsSourceRef.current,
+        source: incidentsClusterSourceRef.current,
 
         style: (feature) => {
-            const count = feature.get("incidentCount") ?? 1;
+            const clusteredFeatures =
+                feature.get("features") ?? [];
+
+            const count = clusteredFeatures.reduce(
+                (total: number, childFeature: Feature) => {
+                    return total + (
+                        childFeature.get("incidentCount") ?? 1
+                    );
+                },
+                0
+            );
+
+            const zoom =
+                mapRef.current?.getView().getZoom() ?? 0;
 
             return new Style({
                 image: new CircleStyle({
-                    radius: count > 1 ? 9 : 4,
-                    fill: new Fill({ color: '#ff0000' }),
+                    radius:
+                        count > 99 ? 12 :
+                        count > 19 ? 11 :
+                        count > 4 ? 9 :
+                        count > 1 ? 7 :
+                        4,
+
+                    fill: new Fill({
+                        color: '#ff0000'
+                    }),
+
                     stroke: new Stroke({
                         color: '#ffffff',
                         width: 1.5
@@ -96,7 +127,9 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 text: count > 1
                     ? new Text({
                         text: String(count),
-                        fill: new Fill({ color: '#ffffff' })
+                        fill: new Fill({
+                            color: '#ffffff'
+                        })
                     })
                     : undefined
             });
@@ -392,6 +425,46 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         heatSourceRef.current.addFeatures(features);
         console.log("Heat features added:", heatSourceRef.current.getFeatures().length);
     }, [seedHeatPoints]);
+
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map) return;
+
+        const view = map.getView();
+
+        const updateClusterDistance = () => {
+            const rawZoom = view.getZoom() ?? 0;
+            const zoom = Math.round(rawZoom * 10) / 10;
+
+            let distance = 0;
+
+            if (zoom < 5) {
+                distance = 35;
+            } else if (zoom < 7) {
+                distance = 22;
+            } else if (zoom < 8.5) {
+                distance = 12;
+            } else {
+                distance = 0;
+            }
+
+            console.log(
+                "[INCIDENT CLUSTER] zoom:",
+                zoom,
+                "distance:",
+                distance
+            );
+            incidentsClusterSourceRef.current.setDistance(distance);
+        };
+
+        updateClusterDistance();
+
+        view.on("change:resolution", updateClusterDistance);
+
+        return () => {
+            view.un("change:resolution", updateClusterDistance);
+        };
+    }, []);
 
     return (
         <div style={{ width: "100%", height: "100%", position: "relative" }}>

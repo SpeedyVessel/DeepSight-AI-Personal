@@ -303,6 +303,12 @@ class RouteIncidentRequest(BaseModel):
 
 class GeofenceRequest(BaseModel):
     coordinates: list[list[float]]
+
+class MarkerIncidentRequest(BaseModel):
+    latitude: float
+    longitude: float
+    radius_km: float = 25.0
+
 class GeoCodeQueuedResponse(BaseModel):
     request_id: str
     status: str = "QUEUED"
@@ -722,5 +728,68 @@ def get_piracy_incidents_near_route(body: RouteIncidentRequest):
             if distance <= radius_meters:
                 nearby_incidents.append(incident)
                 break
+
+    return nearby_incidents
+
+@app.post("/piracy/incidents/near")
+def get_piracy_incidents_near_marker(body: MarkerIncidentRequest):
+    incidents = get_piracy_incidents()
+
+    marker_lat = body.latitude
+    marker_lon = body.longitude
+    radius_km = body.radius_km
+
+    def haversine_km(
+        lat1: float,
+        lon1: float,
+        lat2: float,
+        lon2: float
+    ) -> float:
+        earth_radius_km = 6371.0088
+
+        lat1_rad = math.radians(lat1)
+        lat2_rad = math.radians(lat2)
+
+        delta_lat = math.radians(lat2 - lat1)
+        delta_lon = math.radians(lon2 - lon1)
+
+        a = (
+            math.sin(delta_lat / 2) ** 2
+            + math.cos(lat1_rad)
+            * math.cos(lat2_rad)
+            * math.sin(delta_lon / 2) ** 2
+        )
+
+        c = 2 * math.atan2(
+            math.sqrt(a),
+            math.sqrt(1 - a)
+        )
+
+        return earth_radius_km * c
+
+    nearby_incidents = []
+
+    for incident in incidents:
+        incident_lat = incident.get("latitude")
+        incident_lon = incident.get("longitude")
+
+        if incident_lat is None or incident_lon is None:
+            continue
+
+        distance_km = haversine_km(
+            marker_lat,
+            marker_lon,
+            float(incident_lat),
+            float(incident_lon)
+        )
+
+        if distance_km <= radius_km:
+            nearby_incidents.append(incident)
+
+    logger.info(
+        f"Marker incident search returned "
+        f"{len(nearby_incidents)} incidents "
+        f"within {radius_km} km"
+    )
 
     return nearby_incidents
