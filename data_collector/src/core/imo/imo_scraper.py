@@ -1,8 +1,6 @@
 """
 IMO monthly piracy report scraper. 
 IN PROGRESS: This is a new implementation that uses pdfplumber and camelot to extract tables from IMO PDF reports. 
-It is intended to replace the current imo_scraper.py, which used tabula-py and had issues with table extraction on some PDFs.
-Not tested as of 10/23/2026. -Don't use this in production yet.
 """
 from __future__ import annotations
 import json
@@ -21,7 +19,7 @@ except ImportError:  # Camelot if pdfplumber fails.
     camelot = None
 from ..base_scraper import BaseScraper
 
-class IMOScraper2(BaseScraper):
+class IMOScraper(BaseScraper):
 
     #Column information is generally consistent across IMO reports.
     COLUMN_NAMES = [
@@ -587,7 +585,7 @@ class IMOScraper2(BaseScraper):
 
     @staticmethod
     def clean_pdf_text(value: Any) -> str:
-        return IMOScraper2._clean_cell(value)
+        return IMOScraper._clean_cell(value)
 
     @classmethod
     def parse_ship_information(cls, value: str) -> dict[str, Any]:
@@ -658,7 +656,7 @@ class IMOScraper2(BaseScraper):
 
     @staticmethod
     def parse_date_time(value: str) -> dict[str, str | None]:
-        value = IMOScraper2.clean_pdf_text(value or "")
+        value = IMOScraper.clean_pdf_text(value or "")
         date_match = re.search(r"\b(\d{2}/\d{2}/\d{4})\b", value)
         time_match = re.search(r"\b(\d{1,2}:\d{2})\s*(UTC|LT|L.T.)?\b", value, re.IGNORECASE)
         return {
@@ -673,7 +671,7 @@ class IMOScraper2(BaseScraper):
     @staticmethod
     def extract_coordinates(position: str) -> dict[str, str | None]:
         result = {"latitude": None, "longitude": None}
-        text = IMOScraper2.clean_pdf_text(position or "")
+        text = IMOScraper.clean_pdf_text(position or "")
         pattern = re.compile(
             r"(?P<degrees>\d{1,3})\s*°\s*(?P<minutes>\d{1,2}(?:\.\d+)?)\s*['′]?\s*(?P<direction>[NSEW])",
             re.IGNORECASE,
@@ -715,7 +713,7 @@ if __name__ == "__main__":
     if not path.is_file():
         raise SystemExit(f"PDF not found: {path}")
 
-    scraper = IMOScraper2(publisher=None)
+    scraper = IMOScraper(publisher=None)
     parsed = scraper.parse_incidents(path)
     print(f"Found {len(parsed)} incidents")
     print(json.dumps(parsed, indent=2, ensure_ascii=False))
