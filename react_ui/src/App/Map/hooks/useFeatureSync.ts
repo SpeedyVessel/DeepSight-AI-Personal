@@ -11,7 +11,7 @@ import { fromLonLat } from "ol/proj";
 
 import type { LineFeature, LonLat, MapEvent, MarkerFeature, ZoneFeature } from "../types";
 import type { LineData, MarkerData, ZoneData } from "../../types";
-import { lineStyle, markerStyle, polygonRiskStyle } from "../utils/openLayersHelpers";
+import { lineStyle, markerStyle, selectedMarkerStyle, polygonRiskStyle } from "../utils/openLayersHelpers";
 
 // These hooks reconcile store state to OpenLayers VectorSource content.
 // Think of them as "diff and apply" layers for map features.
@@ -55,8 +55,11 @@ export function useMarkerFeatureSync(params: MarkerSyncParams): void {
                 existingFeature.setStyle(
                     markerData.hidden
                         ? []
-                        : markerStyle()
+                        : popupMarkerId === markerId
+                            ? selectedMarkerStyle()
+                            : markerStyle()
                 );
+
                 continue;
             }
 
@@ -72,7 +75,7 @@ export function useMarkerFeatureSync(params: MarkerSyncParams): void {
 
             marker.setId(markerId);
             marker.setProperties(markerProps);
-            marker.setStyle(markerData.hidden ? [] : markerStyle());
+            marker.setStyle(markerData.hidden ? [] : popupMarkerId === markerId ? selectedMarkerStyle() : markerStyle());
             source.addFeature(marker);
         }
     }, [markers, source, popupMarkerId, closeMarkerPopup, zonePopupOverlayRef, onMapEventRef]);

@@ -321,6 +321,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
         updateInfo();
 
         // @ts-expect-error - OL typings are wrong about event type
+        let selectedMarkerId: string | null = null;
         const clickHandler = (evt: MapBrowserEvent<UIEvent>) => {
             if (Date.now() < ignoreMapClicksUntil){
                 return;
@@ -347,7 +348,21 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
 
                 if (isMarkerFeature(props)) {
                     zonePopupOverlayRef.current?.setPosition(undefined);
+
+                    // First click: select marker and update top MGRS field.
+                    if (selectedMarkerId !== props.id) {
+                        selectedMarkerId = props.id;
+
+                        closeMarkerPopup();
+
+                        AppState.Navigation.focusMarker(props.id);
+
+                        return;
+                    }
+
+                    // Second click on same marker: open popup.
                     openMarkerPopup(props.id);
+
                     return;
                 }
 
@@ -369,6 +384,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
                 // Don't create a marker when clicking other feature types.
                 if (props.type === "heat" || props.type === "line") return; 
             } else {
+                selectedMarkerId = null;
                 zonePopupOverlayRef.current?.setPosition(undefined);
                 closeMarkerPopup();
             }

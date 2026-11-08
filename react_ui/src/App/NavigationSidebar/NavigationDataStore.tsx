@@ -251,10 +251,21 @@ export class NavigationDataStore extends DataStoreBase<NavigationState, Navigati
         this.emitEvent({type: 'routeNameChanged', routeId, newName});
     }
 
+    focusMarker = (markerId: string) => {
+        this.emitEvent({
+            type: 'focusMarker',
+            markerId
+        });
+    }
+
     // Helper command to pan the map to a given marker. Emits a 'focusMarker' event.
     panToMarker = (marker: MarkerData) => {
-        AppState.MapData.goTo({lat: marker.lat, lon: marker.lon});
-        this.emitEvent({type: 'focusMarker', markerId: marker.id});
+        AppState.MapData.goTo({
+            lat: marker.lat,
+            lon: marker.lon
+        });
+
+        this.focusMarker(marker.id);
     }
 
     // Initializer for the NavigationDataStore. Call during app startup.

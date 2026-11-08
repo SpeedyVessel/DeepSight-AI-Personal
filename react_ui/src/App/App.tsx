@@ -51,7 +51,7 @@ MapDataStore.initialize();
 
 // The main App component (React entry point).
 export default function App() {
-  const [showHeatIncidents, setShowHeatIncidents] = useState(true);
+  const [showHeatIncidents, setShowHeatIncidents] = useState(false);
 
   // Global effect: removes chats associated with a marker when that marker is removed.
   useEffect(() => AppState.MapData.onEvent('markerRemoved', ({marker}) => {

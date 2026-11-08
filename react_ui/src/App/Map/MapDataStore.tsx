@@ -116,15 +116,19 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
                     [lon, lat] = mgrs.toPoint(incidentGrid);
                 }
                 
-                return { 
+                return {
+                    ...inc,
+
                     id:
                         inc.id ??
                         inc.incident_id ??
                         `${parentMarkerId}-inc-${index}`,
-                    lat, 
+
+                    lat,
                     lon,
+
                     parentMarkerId,
-                    ownerRouteId 
+                    ownerRouteId
                 };
             } catch {
                 return null; 
@@ -241,6 +245,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         const state = this.getState();
         //Creates a copy of all markers
         const nextMarkers = new Map(state.markers);
+        const removedMarkerIds = new Set<string>();
         //Creates a flag that remembers if the currently selected marker gets deleted
         let selectedMarkerWasRemoved = false;
         //Loops through the original marker map
@@ -255,15 +260,18 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             }
             //Deletes the manual marker from the copied map
             nextMarkers.delete(markerId);
+            removedMarkerIds.add(markerId);
             //Check if the marker being deleted is also the currently selected marker
             if (state.selectedMarkerId === markerId) {
                 selectedMarkerWasRemoved = true;
             }
         }
+        const nextIncidents = state.incidents.filter(incident => !removedMarkerIds.has(incident.parentMarkerId));
         //Updates map state
         this.setState({
             ...state,
             markers: nextMarkers,
+            incidents: nextIncidents,
             selectedMarkerId: selectedMarkerWasRemoved
                 ? undefined
                 : state.selectedMarkerId,
@@ -340,7 +348,7 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         const markerIds = Array.from(state.markers.keys());
         const markers = Array.from(state.markers.values())
         // AI-detected bugfix: update selectedMarkerId if the selected marker is removed
-        this.setState({ ...state, markers: EMPTY_MARKERS, lines: EMPTY_LINES, selectedMarkerId: undefined });
+        this.setState({ ...state, markers: EMPTY_MARKERS, lines: EMPTY_LINES, incidents: EMPTY_INCIDENTS, selectedMarkerId: undefined });
         this.emitEvent({ type: "markersCleared", markerIds });
         markers.forEach(m => this.emitEvent({type: 'markerRemoved', marker: m}));
         return true;
@@ -540,6 +548,27 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         this.updateState(state => ({ ...state, markers: new Map(state.markers).set(markerId, { ...marker, name: name }) }));
         return true;
     }
+
+    setMarkerPiracyIncidents = (
+        markerId: string,
+        incidents: any[]
+    ): boolean => {
+        const marker = this.getState().markers.get(markerId);
+
+        if (!marker) {
+            return false;
+        }
+
+        this.updateState(state => ({
+            ...state,
+            markers: new Map(state.markers).set(markerId, {
+                ...marker,
+                piracyIncidents: incidents,
+            }),
+        }));
+
+        return true;
+    };
 
     // Adds a line with the given data. Returns false if any of the marker IDs in the line data do not exist or if there are fewer than 2 marker IDs.
     addLineData = (lineData: LineData): boolean => {

@@ -51,6 +51,18 @@ const PIN_SVG = `
 </svg>
 `;
 
+const SELECTED_PIN_SVG = `
+<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 24 24">
+  <path
+    fill="#2196f3"
+    stroke="#ffffff"
+    stroke-width="1.5"
+    d="M12 2c-3.314 0-6 2.686-6 6c0 4.5 6 14 6 14s6-9.5 6-14c0-3.314-2.686-6-6-6z"
+  />
+  <circle cx="12" cy="8" r="2.3" fill="#ffffff"/>
+</svg>
+`;
+
 function svgDataUri(svg: string): string {
     return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg.trim())}`;
 }
@@ -67,6 +79,17 @@ export function markerStyle(): Style {
             anchor: [0.5, 1],
             scale: 1,
         }),
+    });
+}
+
+export function selectedMarkerStyle(): Style {
+    return new Style({
+        image: new Icon({
+            src: svgDataUri(SELECTED_PIN_SVG),
+            anchor: [0.5, 1],
+            scale: 1.2,
+        }),
+        zIndex: 10000,
     });
 }
 

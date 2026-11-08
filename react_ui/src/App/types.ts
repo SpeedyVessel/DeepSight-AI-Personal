@@ -46,6 +46,10 @@ export interface MarkerData {
 
     // Whether the marker is hidden on the map.
     readonly hidden?: boolean;
+
+    readonly piracyIncident?: any;
+
+    readonly piracyIncidents?: any[];
 }
 
 // Describes a zone that's drawn on the map between coordinates.

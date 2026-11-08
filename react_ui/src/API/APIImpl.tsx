@@ -126,6 +126,13 @@ export default function Initialize() {
                                     `[MARKER INCIDENTS] Database returned ${nearbyIncidents.length} incidents within 25 km`
                                 );
 
+                                // Store ALL incident records for the popup
+                                AppState.MapData.setMarkerPiracyIncidents(
+                                    marker_id,
+                                    nearbyIncidents
+                                );
+
+                                // Store plottable incidents for the small red map dots
                                 AppState.MapData.setIncidents(
                                     nearbyIncidents,
                                     marker_id,

@@ -368,9 +368,13 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     // Keep the red dots synchronized with the MapData store
     useEffect(() => {
         const source = incidentsSourceRef.current;
+
         source.clear();
-        
-        if (!incidents || incidents.length === 0) return;
+        incidentsClusterSourceRef.current.refresh();
+
+        if (!incidents || incidents.length === 0) {
+            return;
+        }
 
         const grouped = new Map<
             string,
@@ -408,6 +412,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         });
 
         source.addFeatures(features);
+        incidentsClusterSourceRef.current.refresh();
     }, [incidents]);
     //Effect for heatmap layer to seed initial heat points when the component mounts or when seedHeatPoints changes
     //When new incident data arrives, only the heatmap source is updated. 
@@ -470,17 +475,15 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         <div style={{ width: "100%", height: "100%", position: "relative" }}>
 
             <div ref={mapDivRef} style={{ width: "100%", height: "100%" }} />
-            {popupMarker && markerPopupHostRef.current && createPortal(
+            {popupMarker && (
                 <MarkerPopup
                     marker={popupMarker}
-                    anchored
                     tab={popupTab}
                     onTabChange={setPopupTab}
                     onClose={closeMarkerPopup}
                     weatherData={popupWeatherData}
-                />,
-                markerPopupHostRef.current
-    )}
+                />
+            )}
         </div>
     );
 }

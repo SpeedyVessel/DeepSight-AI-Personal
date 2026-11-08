@@ -288,7 +288,9 @@ export function GeofencePlanner() {
                                         mgrs: incident.grid,
                                         timestamp: Date.now(),
                                         ownerRouteId: "default",
-                                        name: "Piracy Incident"
+                                        name: "Piracy Incident",
+
+                                        piracyIncident: incident
                                     }));
                                     //Adds all the newly created piracy markers into the map state at once
                                     AppState.MapData.addMarkers(markerDataList);

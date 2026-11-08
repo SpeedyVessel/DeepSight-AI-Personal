@@ -231,6 +231,24 @@ function formatWeatherValue(value?: number, suffix = ""): string {
     return `${value}${suffix}`;
 }
 
+function formatIncidentDate(value?: string): string {
+    if (!value) {
+        return "N/A";
+    }
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return value;
+    }
+
+    return date.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+    });
+}
+
 export default function MarkerPopup(props: MarkerPopupProps) {
     const { marker, pixel, anchored = false, tab, onTabChange, onClose, weatherData } = props;
     const [coordinateWeather, setCoordinateWeather] = useState<OpenMeteoResponse | null>(null);
@@ -240,8 +258,24 @@ export default function MarkerPopup(props: MarkerPopupProps) {
         allChats.filter(c => !c.isForRoute && c.linkedId === props.marker.id)
         .sort((a, b) => b.lastDate - a.lastDate), 
     [allChats, props.marker.id])
+    const allIncidents = useDataStoreValue(
+        "MapData",
+        state => state.incidents
+    );
+    const markerIncidents = useMemo(() => {
+        if (marker.piracyIncident) {
+            return [marker.piracyIncident];
+        }
+
+        return allIncidents.filter(
+            incident => incident.parentMarkerId === marker.id
+        );
+    }, [allIncidents, marker]);
     const [focusedChatID, setFocusedChatID] = useState<string | null>(null);
     const focusedChat = (focusedChatID ? chats.find(c => c.id === focusedChatID) : null) || null;
+    const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+    const [isDragging, setIsDragging] = useState(false);
+    const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
     
     useEffect(() => {
         const controller = new AbortController();
@@ -325,6 +359,43 @@ export default function MarkerPopup(props: MarkerPopupProps) {
         setFocusedChatID(chatId);
     }, [props.marker, props.marker.id]);
 
+    const handleDragStart = (e: React.MouseEvent) => {
+        e.preventDefault();
+        setIsDragging(true);
+
+        setDragStart({
+            x: e.clientX - dragOffset.x,
+            y: e.clientY - dragOffset.y,
+        });
+    };
+
+    const handleDragMove = useCallback((e: MouseEvent) => {
+        if (!isDragging) return;
+
+        setDragOffset({
+            x: e.clientX - dragStart.x,
+            y: e.clientY - dragStart.y,
+        });
+    }, [isDragging, dragStart]);
+
+    const handleDragEnd = useCallback(() => {
+        setIsDragging(false);
+    }, []);
+
+    useEffect(() => {
+        if (!isDragging) return;
+
+        window.addEventListener("mousemove", handleDragMove);
+        window.addEventListener("mouseup", handleDragEnd);
+        window.addEventListener("mouseleave", handleDragEnd);
+
+        return () => {
+            window.removeEventListener("mousemove", handleDragMove);
+            window.removeEventListener("mouseup", handleDragEnd);
+            window.removeEventListener("mouseleave", handleDragEnd);
+        };
+    }, [isDragging, handleDragMove, handleDragEnd]);
+
     // When a chat is removed, if the chat was focused, unfocus it.
     useEffect(() => AppState.Chat.onEvent('chatRemoved', e => {
         setFocusedChatID(v => v === e.chat.id ? null : v);
@@ -337,12 +408,14 @@ export default function MarkerPopup(props: MarkerPopupProps) {
         <Paper
             elevation={10}
             sx={{
-                position: anchored ? "relative" : "absolute",
-                left: anchored ? undefined : pixel?.x,
-                top: anchored ? undefined : pixel?.y,
-                transform: anchored ? "none" : "translate(-50%, calc(-100% - 14px))",
-                width: 500,
-                maxWidth: "min(500px, calc(100vw - 24px))",
+                userSelect: isDragging ? "none" : "auto",
+                position: "absolute",
+                left: 40,
+                top: 100,
+                transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`,
+                width: 440,
+                maxWidth: "min(440px, calc(100vw - 24px))",
+                maxHeight: "70vh",
                 borderRadius: 2,
                 bgcolor: "rgba(18,18,18,0.94)",
                 color: "#f5f5f5",
@@ -353,6 +426,7 @@ export default function MarkerPopup(props: MarkerPopupProps) {
             }}
         >
             <Box
+                onMouseDown={handleDragStart}
                 sx={{
                     px: 1.5,
                     py: 1,
@@ -361,12 +435,14 @@ export default function MarkerPopup(props: MarkerPopupProps) {
                     alignItems: "center",
                     borderBottom: "1px solid rgba(255,255,255,0.16)",
                     bgcolor: "rgba(30,30,30,0.96)",
+                    cursor: isDragging ? "grabbing" : "grab",
+                    userSelect: "none",
                 }}
             >
                 <EditableTypography variant="h6" sx={{ fontSize: 30, fontWeight: 500 }} onTextChange={onNameChange}>
                     {marker.name || `Point ${marker.mgrs}`}
                 </EditableTypography>
-                <IconButton size="small" onClick={onClose} sx={{ color: "#f5f5f5", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 1 }}>
+                <IconButton size="small" onMouseDown={(e) => e.stopPropagation()} onClick={onClose} sx={{ color: "#f5f5f5", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 1 }}>
                     <CloseIcon fontSize="small" />
                 </IconButton>
             </Box>
@@ -390,10 +466,11 @@ export default function MarkerPopup(props: MarkerPopupProps) {
                 }}
             >
                 <Tab label="Weather" />
+                <Tab label="Piracy" />
                 <Tab label="Chat" />
             </Tabs>
 
-            <Box sx={{ px: 1.5, pb: 1.5, pt: 1 }}>
+            <Box sx={{ px: 1.5, pb: 1.5, pt: 1, maxHeight: "calc(70vh - 110px)", overflowY: "auto" }}>
 
                 {tab === 0 && (
                     <Box sx={{ border: "1px solid rgba(255,255,255,0.16)", bgcolor: "rgba(26,26,26,0.9)" }}>
@@ -486,6 +563,103 @@ export default function MarkerPopup(props: MarkerPopupProps) {
                 )}
 
                 {tab === 1 && (
+                    <Box
+                        sx={{
+                            border: "1px solid rgba(255,255,255,0.16)",
+                            bgcolor: "rgba(26,26,26,0.9)",
+                        }}
+                    >
+                        {markerIncidents.length === 0 ? (
+                            <Typography sx={{ p: 2 }}>
+                                No piracy incidents found for this marker.
+                            </Typography>
+                        ) : (
+                            <>
+                                <Typography
+                                    sx={{
+                                        px: 2,
+                                        py: 1.5,
+                                        fontWeight: 600,
+                                        borderBottom: "1px solid rgba(255,255,255,0.12)",
+                                    }}
+                                >
+                                    {markerIncidents.length} Piracy Incident
+                                    {markerIncidents.length !== 1 ? "s" : ""}
+                                </Typography>
+
+                                {markerIncidents.map((incident, index) => (
+                                    <Box
+                                        key={incident.id ?? incident.incident_id ?? index}
+                                        sx={{
+                                            px: 2,
+                                            py: 1.5,
+                                            borderBottom: "1px solid rgba(255,255,255,0.12)",
+                                        }}
+                                    >
+                                        <Typography sx={{ fontWeight: 600 }}>
+                                            Incident {index + 1}
+                                        </Typography>
+
+                                        <Typography variant="body2">
+                                            <strong>ID:</strong>{" "}
+                                            {incident.id ?? incident.incident_id ?? "N/A"}
+                                        </Typography>
+
+                                        <Typography variant="body2">
+                                            <strong>Incident Date:</strong>{" "}
+                                            {formatIncidentDate(incident.incident_date)}
+                                        </Typography>
+
+                                        <Typography variant="body2">
+                                            <strong>Attack Type:</strong>{" "}
+                                            {incident.attack_type ?? "N/A"}
+                                        </Typography>
+
+                                        <Typography variant="body2">
+                                            <strong>Vessel Type:</strong>{" "}
+                                            {incident.vessel_type ?? "N/A"}
+                                        </Typography>
+
+                                        <Typography variant="body2">
+                                            <strong>Vessel Name:</strong>{" "}
+                                            {incident.vessel_name ?? "N/A"}
+                                        </Typography>
+
+                                        <Typography variant="body2">
+                                            <strong>Threat Level:</strong>{" "}
+                                            {incident.threat_level ?? "N/A"}
+                                        </Typography>
+
+                                        <Typography variant="body2">
+                                            <strong>Violence Level:</strong>{" "}
+                                            {incident.violence_level ?? "N/A"}
+                                        </Typography>
+
+                                        <Typography variant="body2">
+                                            <strong>Deaths:</strong>{" "}
+                                            {incident.deaths ?? 0}
+                                        </Typography>
+
+                                        <Typography variant="body2">
+                                            <strong>Injuries:</strong>{" "}
+                                            {incident.injuries ?? 0}
+                                        </Typography>
+
+                                        <Typography
+                                            variant="body2"
+                                            sx={{ mt: 1 }}
+                                        >
+                                            <strong>Description:</strong>{" "}
+                                            {incident.description ?? "N/A"}
+                                        </Typography>
+                                    </Box>
+                                ))}
+                            </>
+                        )}
+                    </Box>
+                )}
+
+                {tab === 2 && (
                     <Box sx={{display: 'flex', flexDirection: 'column', gap: 1, height: 396, minHeight: 0} /*Eyeballed height seems to work*/}>
                         <ChatTitle focusedChat={focusedChat} onUnfocusChatRequested={() => setFocusedChatID(null)} explicitMarkerId={props.marker.id} onNewChatRequested={onNewChatRequested}/>
                         <Box sx={{flex: '1 1 0', minHeight: 0, overflow: "hidden"} /*AI-Fix: overflow issues*/}>
