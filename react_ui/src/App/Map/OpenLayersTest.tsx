@@ -453,12 +453,13 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 distance = 0;
             }
 
-            console.log(
+            /*console.log(
                 "[INCIDENT CLUSTER] zoom:",
                 zoom,
                 "distance:",
                 distance
             );
+            */
             incidentsClusterSourceRef.current.setDistance(distance);
         };
 
