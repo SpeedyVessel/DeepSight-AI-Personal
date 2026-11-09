@@ -12,9 +12,9 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1] / "data_collector"))
 from data_collector.src.core.imo.imo_scraper import IMOScraper
 
 # Define test directories.
-TEST_DIR = Path(__file__).resolve().parent
-PDF_DIR = TEST_DIR / "fixtures" / "imo_pdfs"
-EXPECTED_DIR = TEST_DIR / "expected"
+TEST_DIR = Path(__file__).resolve().parent / "fixtures"
+PDF_DIR = TEST_DIR / "imo_pdfs"
+EXPECTED_DIR = TEST_DIR / "output_test_results"
 
 # Create the scraper with a fake RabbitMQ publisher.
 @pytest.fixture
