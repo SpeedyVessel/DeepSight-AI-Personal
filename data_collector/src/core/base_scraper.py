@@ -1,7 +1,7 @@
 import logging, json, time, random, requests, pika, sys, os, threading, queue, mgrs
 from pathlib import Path
 from datetime import datetime, timezone
-from src.config import Config
+from ..config import Config
 from abc import ABC, abstractmethod
 from hashlib import blake2b
 from typing import Any
