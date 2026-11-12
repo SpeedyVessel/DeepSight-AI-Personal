@@ -11,6 +11,7 @@ import type { HeatFeature, ZoneFeature, LonLat } from "../types";
 
 // Central place for map constants and style factories used by hooks/components.
 export const TILE_URL = "https://{a-d}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_4hjh_1_7c557d11690e69aa6a3bfebe";
+export const OFFLINE_TILE_URL = "/api/tiles/{z}/{x}/{y}.png";
 export const DEFAULT_CENTER: LonLat = [0, 0];
 export const DEFAULT_ZOOM = 2;
 export const ANIMATION_DURATION = 650;

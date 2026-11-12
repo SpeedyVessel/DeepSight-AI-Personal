@@ -8,8 +8,10 @@ import math
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from .offline_tiles import router as offline_tile_router
 from pydantic import BaseModel, Field
 from contextlib import asynccontextmanager
+
 
 logging.basicConfig(
     level=logging.INFO,
@@ -275,6 +277,8 @@ app = FastAPI(
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",                 
 )
+#Register the offline map tile endpoints
+app.include_router(offline_tile_router)
 
 app.add_middleware(
     CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]

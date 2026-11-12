@@ -34,6 +34,7 @@ import {
     DEFAULT_ZOOM,
     POPUP_STYLE,
     TILE_URL,
+    OFFLINE_TILE_URL,
     createZonePopupHTML,
     generateId,
     //makeHeatPoint,
@@ -114,14 +115,34 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
         const preventContextMenu = (e: MouseEvent) => e.preventDefault();
         mapDiv.addEventListener("contextmenu", preventContextMenu);
 
-        // Base layer + overlays are added in draw order (bottom -> top).
+        // Base layer + overlays are added in draw order (bottom -> top). + offline 
+        
+        const useOfflineTiles = new URLSearchParams(window.location.search).get("tiles") === "offline";
+
+        console.log("Offline mode:", useOfflineTiles);
+        console.log("Current URL:", window.location.href);
+
         const raster = new TileLayer({
-            source: new XYZ({ url: TILE_URL, maxZoom: 19 }),
+            source: new XYZ({
+                url: useOfflineTiles
+                ? OFFLINE_TILE_URL
+                : TILE_URL,
+
+                maxZoom: useOfflineTiles ? 3 : 19,
+            }),
         });
+
+        console.log(
+            "Selected tile URL:",
+            useOfflineTiles ? OFFLINE_TILE_URL : TILE_URL
+        );
 
         const view = new View({
             center: fromLonLat(DEFAULT_CENTER),
-            zoom: DEFAULT_ZOOM,
+            zoom: useOfflineTiles
+            ? Math.min(DEFAULT_ZOOM, 3)
+            : DEFAULT_ZOOM,
+            maxZoom: useOfflineTiles ? 3 : 19,
         });
 
         const map = new OLMap({
