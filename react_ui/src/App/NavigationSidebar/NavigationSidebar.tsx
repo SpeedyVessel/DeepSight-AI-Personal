@@ -1,5 +1,5 @@
 import { Sidebar, SidebarDirection } from "../../MiscElements";
-import { Accordion, AccordionDetails, AccordionSummary, Box, Paper, Typography, FormControlLabel, Switch, Button } from "@mui/material";
+import { Accordion, AccordionDetails, AccordionSummary, Box, Paper, Typography, FormControlLabel, Switch, Button, TextField, MenuItem } from "@mui/material";
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { RoutePlanner } from "./RoutePlanner";
 import { useDataStoreValue } from "../DataStore";
@@ -11,9 +11,11 @@ import { GeofencePlanner } from "./GeofencePlanner";
 interface NavigationSidebarProps {
     showHeatIncidents: boolean;
     setShowHeatIncidents: (show: boolean) => void;
+    heatmapDateRange: string;
+    setHeatmapDateRange: (range: string) => void;
 }
 
-export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncidents }: NavigationSidebarProps) {
+export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncidents, heatmapDateRange, setHeatmapDateRange }: NavigationSidebarProps) {
     const navSidebarOpen = useDataStoreValue('Navigation', s => s.sidebarOpen);
 
     return (
@@ -56,7 +58,7 @@ export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncide
                     </Button>
                     <Accordion disableGutters>
                         <AccordionSummary expandIcon={<ExpandMoreIcon />} className="hover-auto" title="Click to expand">
-                            <Typography component="span">Heatmap Visability</Typography>
+                            <Typography component="span">Heatmap Visibility</Typography>
                         </AccordionSummary>
                         <AccordionDetails>
                             <FormControlLabel
@@ -70,6 +72,26 @@ export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncide
                                 }
                                 label="Show heatmap"
                             />
+                            <TextField
+                                select
+                                size="small"
+                                label="Date Range"
+                                value={heatmapDateRange}
+                                onChange={(e) =>
+                                    setHeatmapDateRange(e.target.value)
+                                }
+                                sx={{
+                                    minWidth: 130,
+                                    mt: 1
+                                }}
+                            >
+                                <MenuItem value="all">All Time</MenuItem>
+                                <MenuItem value="1m">1 Month</MenuItem>
+                                <MenuItem value="3m">3 Months</MenuItem>
+                                <MenuItem value="6m">6 Months</MenuItem>
+                                <MenuItem value="1y">1 Year</MenuItem>
+                                <MenuItem value="5y">5 Years</MenuItem>
+                            </TextField>
                         </AccordionDetails>
                     </Accordion>
                 </Paper>

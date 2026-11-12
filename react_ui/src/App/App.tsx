@@ -52,6 +52,8 @@ MapDataStore.initialize();
 // The main App component (React entry point).
 export default function App() {
   const [showHeatIncidents, setShowHeatIncidents] = useState(false);
+  const [heatmapDateRange, setHeatmapDateRange] = useState("all");
+  const [heatmapIncidents, setHeatmapIncidents] = useState<any[]>([]);
 
   // Global effect: removes chats associated with a marker when that marker is removed.
   useEffect(() => AppState.MapData.onEvent('markerRemoved', ({marker}) => {
@@ -67,75 +69,101 @@ export default function App() {
 
   useEffect(() => {
     const loadPiracyHeatmap = async () => {
-      //Calls frontend API helper
       const incidents = await globalThis.Endpoint.getPiracyIncidents();
 
-      //Creates a new variable and says it should be an array of SeedHeatPoint objects
-      const points: SeedHeatPoint[] = incidents
-        //Starts filtering the incidents array to remove any incident that cannot be plotted on the map
-        .filter(
-          incident =>
-            //Checks if the incident has a usable latitude and longitude
-            Number.isFinite(Number(incident.latitude)) &&
-            Number.isFinite(Number(incident.longitude))
-        )
-        //Turns all remaining piracy incidents into a new object
-        .map(incident => {
-          const threatWeights: Record<string, number> = {
-            low: 0.20,
-            moderate: 0.40,
-            high: 0.65,
-            critical: 0.85,
-          };
-
-          const violenceBonus: Record<string, number> = {
-            none: 0.00,
-            threatened: 0.05,
-            minor: 0.10,
-            serious: 0.15,
-          };
-
-          let weight =
-            (threatWeights[incident.threat_level?.toLowerCase()] ?? 0.20) +
-            (violenceBonus[incident.violence_level?.toLowerCase()] ?? 0);
-
-          if (Number(incident.injuries) > 0) {
-            weight += 0.05;
-          }
-
-          if (Number(incident.deaths) > 0) {
-            weight += 0.10;
-          }
-
-          weight = Math.min(weight, 1.0);
-
-          console.log(
-            "Heatmap incident:",
-            incident.threat_level,
-            incident.violence_level,
-            incident.injuries,
-            incident.deaths,
-            "weight:",
-            weight
-          );
-
-          return {
-            lon: Number(incident.longitude),
-            lat: Number(incident.latitude),
-            weight,
-            name: "Piracy Incident",
-          };
-        });
-
-      //Prints number of usable heatmap points to browser console
-      console.log("Heatmap piracy points:", points.length);
-
-      //Updates React state variable
-      setHeatPoints(points);
+      setHeatmapIncidents(incidents);
     };
 
     loadPiracyHeatmap();
   }, []);
+  useEffect(() => {
+    let filteredIncidents = heatmapIncidents;
+
+    if (heatmapDateRange !== "all") {
+      const cutoff = new Date();
+
+      switch (heatmapDateRange) {
+        case "1m":
+          cutoff.setMonth(cutoff.getMonth() - 1);
+          break;
+
+        case "3m":
+          cutoff.setMonth(cutoff.getMonth() - 3);
+          break;
+
+        case "6m":
+          cutoff.setMonth(cutoff.getMonth() - 6);
+          break;
+
+        case "1y":
+          cutoff.setFullYear(cutoff.getFullYear() - 1);
+          break;
+
+        case "5y":
+          cutoff.setFullYear(cutoff.getFullYear() - 5);
+          break;
+      }
+
+      filteredIncidents = heatmapIncidents.filter((incident) => {
+        const incidentDate = new Date(incident.incident_date);
+
+        return (
+          !Number.isNaN(incidentDate.getTime()) &&
+          incidentDate >= cutoff
+        );
+      });
+    }
+
+    const points: SeedHeatPoint[] = filteredIncidents
+      .filter(
+        incident =>
+          Number.isFinite(Number(incident.latitude)) &&
+          Number.isFinite(Number(incident.longitude))
+      )
+      .map(incident => {
+        const threatWeights: Record<string, number> = {
+          low: 0.20,
+          moderate: 0.40,
+          high: 0.65,
+          critical: 0.85,
+        };
+
+        const violenceBonus: Record<string, number> = {
+          none: 0.00,
+          threatened: 0.05,
+          minor: 0.10,
+          serious: 0.15,
+        };
+
+        let weight =
+          (threatWeights[incident.threat_level?.toLowerCase()] ?? 0.20) +
+          (violenceBonus[incident.violence_level?.toLowerCase()] ?? 0);
+
+        if (Number(incident.injuries) > 0) {
+          weight += 0.05;
+        }
+
+        if (Number(incident.deaths) > 0) {
+          weight += 0.10;
+        }
+
+        weight = Math.min(weight, 1.0);
+
+        return {
+          lon: Number(incident.longitude),
+          lat: Number(incident.latitude),
+          weight,
+          name: "Piracy Incident",
+        };
+      });
+
+    console.log(
+      `Heatmap range ${heatmapDateRange}:`,
+      points.length
+    );
+
+    setHeatPoints(points);
+  }, [heatmapIncidents, heatmapDateRange]);
   //Creates the React state used to store all heatmap points
    const [heatPoints, setHeatPoints] = useState<SeedHeatPoint[]>([]);
 
@@ -155,6 +183,8 @@ export default function App() {
         <NavigationSidebar 
           showHeatIncidents={showHeatIncidents}
           setShowHeatIncidents={setShowHeatIncidents}
+          heatmapDateRange={heatmapDateRange}
+          setHeatmapDateRange={setHeatmapDateRange}
         />
         <ChatSidebar />
         <OnboardingSnackbar/>
