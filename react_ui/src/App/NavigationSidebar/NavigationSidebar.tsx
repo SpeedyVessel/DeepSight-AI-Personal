@@ -17,6 +17,8 @@ interface NavigationSidebarProps {
 
 export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncidents, heatmapDateRange, setHeatmapDateRange }: NavigationSidebarProps) {
     const navSidebarOpen = useDataStoreValue('Navigation', s => s.sidebarOpen);
+    const incidentStartDate = useDataStoreValue("MapData", state => state.incidentStartDate);
+    const incidentEndDate = useDataStoreValue("MapData", state => state.incidentEndDate);
 
     return (
         <Sidebar open={navSidebarOpen} onCloseRequested={() => AppState.Navigation.closeSidebar()} onExport={() => AppState.Navigation.exportData()} title="Navigation" from={SidebarDirection.Left}>
@@ -27,6 +29,66 @@ export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncide
             >
                 <Paper elevation={3} sx={{width: '100%', height: '100%', padding: 0}}>
                     {/*Can add more accordions for settings/user accounts, grid/weather/risk overlays, etc*/}
+                    <Box
+                        sx={{
+                            p: 2,
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 1.5,
+                        }}
+                    >
+                        <Typography variant="subtitle1">
+                            Incident Date Filter
+                        </Typography>
+
+                        <Box
+                            sx={{
+                                display: "flex",
+                                gap: 1.5,
+                            }}
+                        >
+                            <TextField
+                                type="date"
+                                size="small"
+                                label="Start Date"
+                                value={incidentStartDate}
+                                onChange={(e) =>
+                                    AppState.MapData.setIncidentStartDate(
+                                        e.target.value
+                                    )
+                                }
+                                InputLabelProps={{
+                                    shrink: true,
+                                }}
+                                fullWidth
+                            />
+
+                            <TextField
+                                type="date"
+                                size="small"
+                                label="End Date"
+                                value={incidentEndDate}
+                                onChange={(e) =>
+                                    AppState.MapData.setIncidentEndDate(
+                                        e.target.value
+                                    )
+                                }
+                                InputLabelProps={{
+                                    shrink: true,
+                                }}
+                                fullWidth
+                            />
+                        </Box>
+
+                        {!incidentEndDate && (
+                            <Typography
+                                variant="caption"
+                                sx={{ opacity: 0.7 }}
+                            >
+                                End date defaults to today
+                            </Typography>
+                        )}
+                    </Box>
                     <Accordion disableGutters>
                         <AccordionSummary expandIcon={<ExpandMoreIcon />} className="hover-auto" title="Click to expand">
                             <Typography component="span">Route Planning</Typography>
@@ -72,26 +134,6 @@ export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncide
                                 }
                                 label="Show heatmap"
                             />
-                            <TextField
-                                select
-                                size="small"
-                                label="Date Range"
-                                value={heatmapDateRange}
-                                onChange={(e) =>
-                                    setHeatmapDateRange(e.target.value)
-                                }
-                                sx={{
-                                    minWidth: 130,
-                                    mt: 1
-                                }}
-                            >
-                                <MenuItem value="all">All Time</MenuItem>
-                                <MenuItem value="1m">1 Month</MenuItem>
-                                <MenuItem value="3m">3 Months</MenuItem>
-                                <MenuItem value="6m">6 Months</MenuItem>
-                                <MenuItem value="1y">1 Year</MenuItem>
-                                <MenuItem value="5y">5 Years</MenuItem>
-                            </TextField>
                         </AccordionDetails>
                     </Accordion>
                 </Paper>

@@ -116,11 +116,35 @@ export default function Initialize() {
                             ) {
                                 const [markerLon, markerLat] = mgrs.toPoint(grid);
 
-                                const nearbyIncidents =
+                                const allNearbyIncidents =
                                     await this.getPiracyIncidentsNearMarker(
                                         markerLat,
                                         markerLon
                                     );
+
+                                const nearbyIncidents =
+                                    AppState.MapData.filterIncidentsByDate(
+                                        allNearbyIncidents
+                                    );
+
+                                console.log(
+                                    `[MARKER INCIDENTS] Database returned ${allNearbyIncidents.length} total incidents`
+                                );
+
+                                console.log(
+                                    `[MARKER INCIDENTS] ${nearbyIncidents.length} incidents after date filter`
+                                );
+
+                                AppState.MapData.setMarkerPiracyIncidents(
+                                    marker_id,
+                                    nearbyIncidents
+                                );
+
+                                AppState.MapData.setIncidents(
+                                    nearbyIncidents,
+                                    marker_id,
+                                    owner_route_id
+                                );
 
                                 console.log(
                                     `[MARKER INCIDENTS] Database returned ${nearbyIncidents.length} incidents within 25 km`
@@ -169,6 +193,7 @@ export default function Initialize() {
             }
 
             public async analyzeRoute(options: AnalyzeRouteOptions, init?: any): Promise<AnalyzeRouteResponse> {
+                AppState.MapData.clearIncidentsByRouteId(options.route_id);
                 // 1. Gather route and marker data, and validate their existence.
                 const route = AppState.Navigation.getState().routes.find(r => r.routeId === options.route_id);
                 if(!route) throw new Error(`Route with id ${options.route_id} not found`);
@@ -184,9 +209,23 @@ export default function Initialize() {
                     
                     console.log("[DEBUG] Sending coordinates to backend:", routeCoordinates);
 
-                    const exactIncidents =
-                        await this.getPiracyIncidentsNearRoute(routeCoordinates);
+                    const allExactIncidents =
+                        await this.getPiracyIncidentsNearRoute(
+                            routeCoordinates
+                        );
 
+                    const exactIncidents =
+                        AppState.MapData.filterIncidentsByDate(
+                            allExactIncidents
+                        );
+
+                    console.log(
+                        `[ROUTE INCIDENTS] Database returned ${allExactIncidents.length} total incidents`
+                    );
+
+                    console.log(
+                        `[ROUTE INCIDENTS] ${exactIncidents.length} incidents after date filter`
+                    );
                     console.log(
                         `[ROUTE INCIDENTS] Database returned ${exactIncidents.length} incidents within 50 km of the route`
                     );
@@ -230,6 +269,8 @@ export default function Initialize() {
 
                             AppState.MapData.setIncidents(
                                 [{
+                                    ...incident,
+
                                     id:
                                         incident.incident_id ??
                                         incident.id ??

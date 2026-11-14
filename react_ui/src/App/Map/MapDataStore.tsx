@@ -45,6 +45,8 @@ export interface MapDataState extends StateInterfaceBase {
     zones: ReadonlyMap<string, ZoneData>;
     lines: ReadonlyMap<string, LineData>;
     incidents: readonly { id: string; lat: number; lon: number; parentMarkerId: string; ownerRouteId: string; }[]; // NEW
+    incidentStartDate: string;
+    incidentEndDate: string;
     selectedMarkerId?: string;
     goToRequest?: GoToRequest;
     goToFeatureGroupRequest?: GoToFeatureGroupRequest;
@@ -59,7 +61,7 @@ const EMPTY_INCIDENTS: readonly { id: string; lat: number; lon: number; parentMa
 
 export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     private constructor() {
-        super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES, incidents: EMPTY_INCIDENTS });
+        super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES, incidents: EMPTY_INCIDENTS, incidentStartDate: "", incidentEndDate: "" });
     }
 
     // AI-generated helper: If Navigation is filtering to a single route, entities from other routes are hidden.
@@ -144,6 +146,76 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
 
     clearIncidents = () => {
         this.updateState(state => ({ ...state, incidents: EMPTY_INCIDENTS }));
+    };
+
+    clearIncidentsByRouteId = (routeId: string) => {
+        this.updateState(state => ({
+            ...state,
+            incidents: state.incidents.filter(
+                incident => incident.ownerRouteId !== routeId
+            ),
+        }));
+    };
+    
+    setIncidentStartDate = (date: string) => {
+        this.updateState(state => ({
+            ...state,
+            incidentStartDate: date,
+        }));
+    };
+
+    setIncidentEndDate = (date: string) => {
+        this.updateState(state => ({
+            ...state,
+            incidentEndDate: date,
+        }));
+    };
+
+    filterIncidentsByDate = (incidents: any[]) => {
+        const {
+            incidentStartDate,
+            incidentEndDate
+        } = this.getState();
+
+        let startDate: Date | null = null;
+
+        if (incidentStartDate) {
+            startDate = new Date(
+                `${incidentStartDate}T00:00:00Z`
+            );
+        }
+
+        let endDate: Date;
+
+        if (incidentEndDate) {
+            endDate = new Date(
+                `${incidentEndDate}T23:59:59.999Z`
+            );
+        } else {
+            endDate = new Date();
+        }
+
+        return incidents.filter((incident) => {
+            if (!incident.incident_date) {
+                return false;
+            }
+
+            const incidentDate =
+                new Date(incident.incident_date);
+
+            if (Number.isNaN(incidentDate.getTime())) {
+                return false;
+            }
+
+            if (
+                startDate &&
+                incidentDate < startDate
+            ) {
+                return false;
+            }
+
+            return incidentDate <= endDate;
+        });
     };
 
     // Internal helper to add marker data.

@@ -11,7 +11,9 @@ import { OnboardingSnackbar } from "./Onboarding/OnboardingSnackbar";
 import { useEffect, useState } from "react";
 import { FormControlLabel, Switch } from "@mui/material";
 import { OnboardingFAB } from "./Onboarding/OnboardingFAB";
+import { useDataStoreValue } from "./DataStore";
 import type { SeedHeatPoint } from "./Map/types";
+
 
 // The app theme (forced to dark because it contrasts better with the map).
 const theme = createTheme({
@@ -52,9 +54,9 @@ MapDataStore.initialize();
 // The main App component (React entry point).
 export default function App() {
   const [showHeatIncidents, setShowHeatIncidents] = useState(false);
-  const [heatmapDateRange, setHeatmapDateRange] = useState("all");
   const [heatmapIncidents, setHeatmapIncidents] = useState<any[]>([]);
-
+  const incidentStartDate = useDataStoreValue("MapData", state => state.incidentStartDate);
+  const incidentEndDate = useDataStoreValue("MapData", state => state.incidentEndDate);
   // Global effect: removes chats associated with a marker when that marker is removed.
   useEffect(() => AppState.MapData.onEvent('markerRemoved', ({marker}) => {
       const affectedChats = AppState.Chat.getChatsForMarker(marker);
@@ -77,42 +79,10 @@ export default function App() {
     loadPiracyHeatmap();
   }, []);
   useEffect(() => {
-    let filteredIncidents = heatmapIncidents;
-
-    if (heatmapDateRange !== "all") {
-      const cutoff = new Date();
-
-      switch (heatmapDateRange) {
-        case "1m":
-          cutoff.setMonth(cutoff.getMonth() - 1);
-          break;
-
-        case "3m":
-          cutoff.setMonth(cutoff.getMonth() - 3);
-          break;
-
-        case "6m":
-          cutoff.setMonth(cutoff.getMonth() - 6);
-          break;
-
-        case "1y":
-          cutoff.setFullYear(cutoff.getFullYear() - 1);
-          break;
-
-        case "5y":
-          cutoff.setFullYear(cutoff.getFullYear() - 5);
-          break;
-      }
-
-      filteredIncidents = heatmapIncidents.filter((incident) => {
-        const incidentDate = new Date(incident.incident_date);
-
-        return (
-          !Number.isNaN(incidentDate.getTime()) &&
-          incidentDate >= cutoff
-        );
-      });
-    }
+    const filteredIncidents =
+      AppState.MapData.filterIncidentsByDate(
+        heatmapIncidents
+      );
 
     const points: SeedHeatPoint[] = filteredIncidents
       .filter(
@@ -158,12 +128,18 @@ export default function App() {
       });
 
     console.log(
-      `Heatmap range ${heatmapDateRange}:`,
+      "Filtered heatmap piracy points:",
       points.length
     );
 
     setHeatPoints(points);
-  }, [heatmapIncidents, heatmapDateRange]);
+
+  }, [
+    heatmapIncidents,
+    incidentStartDate,
+    incidentEndDate
+  ]);
+  
   //Creates the React state used to store all heatmap points
    const [heatPoints, setHeatPoints] = useState<SeedHeatPoint[]>([]);
 
@@ -183,8 +159,6 @@ export default function App() {
         <NavigationSidebar 
           showHeatIncidents={showHeatIncidents}
           setShowHeatIncidents={setShowHeatIncidents}
-          heatmapDateRange={heatmapDateRange}
-          setHeatmapDateRange={setHeatmapDateRange}
         />
         <ChatSidebar />
         <OnboardingSnackbar/>

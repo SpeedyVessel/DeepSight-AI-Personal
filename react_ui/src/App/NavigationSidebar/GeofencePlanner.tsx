@@ -12,46 +12,7 @@ export function GeofencePlanner() {
     const [drawingActive, setDrawingActive] = useState(false);
     const [nameDialogOpen, setNameDialogOpen] = useState(false);
     const [pendingGeofenceName, setPendingGeofenceName] = useState("");
-    const [zoneDateRanges, setZoneDateRanges] = useState<Record<string, string>>({});
 
-    const filterIncidentsByDate = (incidents: any[], range: string) => {
-        if (range === "all") {
-            return incidents;
-        }
-
-        const cutoff = new Date();
-
-        switch (range) {
-            case "1m":
-                cutoff.setMonth(cutoff.getMonth() - 1);
-                break;
-
-            case "3m":
-                cutoff.setMonth(cutoff.getMonth() - 3);
-                break;
-
-            case "6m":
-                cutoff.setMonth(cutoff.getMonth() - 6);
-                break;
-
-            case "1y":
-                cutoff.setFullYear(cutoff.getFullYear() - 1);
-                break;
-
-            case "5y":
-                cutoff.setFullYear(cutoff.getFullYear() - 5);
-                break;
-        }
-
-        return incidents.filter((incident) => {
-            const incidentDate = new Date(incident.incident_date);
-
-            return (
-                !Number.isNaN(incidentDate.getTime()) &&
-                incidentDate >= cutoff
-            );
-        });
-    };
     useEffect(() => {
         //Creates a small handler function, so the sidebar exits drawing mode after polygon is completed
         const finished = () => setDrawingActive(false);
@@ -176,27 +137,6 @@ export function GeofencePlanner() {
                             {zone.name}
                         </Typography>
 
-                        <TextField
-                            select
-                            size="small"
-                            label="Date Range"
-                            value={zoneDateRanges[zone.id] ?? "all"}
-                            onChange={(e) => {
-                                setZoneDateRanges((current) => ({
-                                    ...current,
-                                    [zone.id]: e.target.value
-                                }));
-                            }}
-                            sx={{ minWidth: 130 }}
-                        >
-                            <MenuItem value="all">All Time</MenuItem>
-                            <MenuItem value="1m">1 Month</MenuItem>
-                            <MenuItem value="3m">3 Months</MenuItem>
-                            <MenuItem value="6m">6 Months</MenuItem>
-                            <MenuItem value="1y">1 Year</MenuItem>
-                            <MenuItem value="5y">5 Years</MenuItem>
-                        </TextField>
-
                         <Box>
                             <IconButton
                                 title="Delete geofence"
@@ -219,16 +159,59 @@ export function GeofencePlanner() {
                                             zone.coordinates
                                         );
 
-                                    const dateRange = zoneDateRanges[zone.id] ?? "all";
-
-                                    const incidents = filterIncidentsByDate(
-                                        allIncidents,
-                                        dateRange
+                                    console.log(
+                                        "GEOFENCE:",
+                                        zone.id,
+                                        zone.coordinates
                                     );
 
-                                    console.log("All geofence incidents:", allIncidents.length);
-                                    console.log("Filtered geofence incidents:", incidents.length);
-                                    console.log("Date range:", dateRange);
+                                    console.log(
+                                        "RAW GEOFENCE INCIDENTS:",
+                                        allIncidents.map((incident) => ({
+                                            id: incident.incident_id,
+                                            lat: incident.latitude,
+                                            lon: incident.longitude,
+                                        }))
+                                    );
+                                    const incidents =
+                                        AppState.MapData.filterIncidentsByDate(
+                                            allIncidents
+                                        );
+
+                                    console.log(
+                                        "FILTERED GEOFENCE INCIDENTS:",
+                                        incidents.map((incident) => ({
+                                            id: incident.incident_id,
+                                            lat: incident.latitude,
+                                            lon: incident.longitude,
+                                        }))
+                                    );
+                                    console.log(
+                                        "All geofence incidents:",
+                                        allIncidents.length
+                                    );
+
+                                    console.log(
+                                        "Filtered geofence incidents:",
+                                        incidents.length
+                                    );
+
+                                    const oldGeofenceMarkers =
+                                        AppState.MapData.getAllMarkers().filter(
+                                            marker =>
+                                                marker.id.startsWith(
+                                                    `geofence-${zone.id}-piracy-`
+                                                )
+                                        );
+
+                                    console.log(
+                                        "Removing old geofence markers:",
+                                        oldGeofenceMarkers.length
+                                    );
+
+                                    oldGeofenceMarkers.forEach(marker =>
+                                        AppState.MapData.removeMarker(marker.id)
+                                    );
                                     //Counts how many incidents were returned inside the geofence
                                     const incidentCount = incidents.length;
                                     //Creates a risk-score variable
