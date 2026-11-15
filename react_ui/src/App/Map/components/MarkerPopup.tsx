@@ -263,13 +263,29 @@ export default function MarkerPopup(props: MarkerPopupProps) {
         state => state.incidents
     );
     const markerIncidents = useMemo(() => {
-        if (marker.piracyIncident) {
-            return [marker.piracyIncident];
+        let incidents;
+
+        if (marker.piracyIncidents?.length) {
+            incidents = marker.piracyIncidents;
+        } else if (marker.piracyIncident) {
+            incidents = [marker.piracyIncident];
+        } else {
+            incidents = allIncidents.filter(
+                incident => incident.parentMarkerId === marker.id
+            );
         }
 
-        return allIncidents.filter(
-            incident => incident.parentMarkerId === marker.id
-        );
+        return [...incidents].sort((a, b) => {
+            const dateA = a.incident_date
+                ? new Date(a.incident_date).getTime()
+                : -Infinity;
+
+            const dateB = b.incident_date
+                ? new Date(b.incident_date).getTime()
+                : -Infinity;
+
+            return dateB - dateA;
+        });
     }, [allIncidents, marker]);
     const [focusedChatID, setFocusedChatID] = useState<string | null>(null);
     const focusedChat = (focusedChatID ? chats.find(c => c.id === focusedChatID) : null) || null;

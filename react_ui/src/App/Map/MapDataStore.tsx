@@ -47,6 +47,7 @@ export interface MapDataState extends StateInterfaceBase {
     incidents: readonly { id: string; lat: number; lon: number; parentMarkerId: string; ownerRouteId: string; }[]; // NEW
     incidentStartDate: string;
     incidentEndDate: string;
+    incidentViolenceLevels: string[];
     selectedMarkerId?: string;
     goToRequest?: GoToRequest;
     goToFeatureGroupRequest?: GoToFeatureGroupRequest;
@@ -61,7 +62,14 @@ const EMPTY_INCIDENTS: readonly { id: string; lat: number; lon: number; parentMa
 
 export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
     private constructor() {
-        super({ name: "MapData", markers: EMPTY_MARKERS, zones: EMPTY_ZONES, lines: EMPTY_LINES, incidents: EMPTY_INCIDENTS, incidentStartDate: "", incidentEndDate: "" });
+        super({ name: "MapData",
+            markers: EMPTY_MARKERS,
+            zones: EMPTY_ZONES,
+            lines: EMPTY_LINES,
+            incidents: EMPTY_INCIDENTS,
+            incidentStartDate: "",
+            incidentEndDate: "",
+            incidentViolenceLevels: ["none", "threatened", "minor", "serious"] });
     }
 
     // AI-generated helper: If Navigation is filtering to a single route, entities from other routes are hidden.
@@ -171,10 +179,18 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         }));
     };
 
+    setIncidentViolenceLevels = (levels: string[]) => {
+        this.updateState(state => ({
+            ...state,
+            incidentViolenceLevels: levels,
+        }));
+    };
+
     filterIncidentsByDate = (incidents: any[]) => {
         const {
             incidentStartDate,
-            incidentEndDate
+            incidentEndDate,
+            incidentViolenceLevels
         } = this.getState();
 
         let startDate: Date | null = null;
@@ -214,9 +230,21 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
                 return false;
             }
 
-            return incidentDate <= endDate;
+            if (incidentDate > endDate) {
+                return false;
+            }
+
+            const violenceLevel =
+                String(incident.violence_level ?? "")
+                    .toLowerCase();
+
+            return incidentViolenceLevels.includes(
+                violenceLevel
+            );
         });
     };
+
+    
 
     // Internal helper to add marker data.
     private addMarkerData = (markerData: MarkerData): boolean => {

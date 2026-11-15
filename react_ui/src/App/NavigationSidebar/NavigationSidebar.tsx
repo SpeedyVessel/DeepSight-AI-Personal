@@ -1,5 +1,5 @@
 import { Sidebar, SidebarDirection } from "../../MiscElements";
-import { Accordion, AccordionDetails, AccordionSummary, Box, Paper, Typography, FormControlLabel, Switch, Button, TextField, MenuItem } from "@mui/material";
+import { Accordion, AccordionDetails, AccordionSummary, Box, Paper, Typography, FormControlLabel, Switch, Button, TextField, MenuItem, Checkbox } from "@mui/material";
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { RoutePlanner } from "./RoutePlanner";
 import { useDataStoreValue } from "../DataStore";
@@ -19,6 +19,7 @@ export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncide
     const navSidebarOpen = useDataStoreValue('Navigation', s => s.sidebarOpen);
     const incidentStartDate = useDataStoreValue("MapData", state => state.incidentStartDate);
     const incidentEndDate = useDataStoreValue("MapData", state => state.incidentEndDate);
+    const incidentViolenceLevels = useDataStoreValue("MapData", state => state.incidentViolenceLevels);
 
     return (
         <Sidebar open={navSidebarOpen} onCloseRequested={() => AppState.Navigation.closeSidebar()} onExport={() => AppState.Navigation.exportData()} title="Navigation" from={SidebarDirection.Left}>
@@ -88,6 +89,65 @@ export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncide
                                 End date defaults to today
                             </Typography>
                         )}
+                    </Box>
+                    <Box
+                        sx={{
+                            px: 2,
+                            pb: 1,
+                        }}
+                    >
+                        <Typography
+                            variant="subtitle2"
+                            sx={{ mb: 0.5 }}
+                        >
+                            Severity
+                        </Typography>
+
+                        <Box
+                            sx={{
+                                display: "flex",
+                                flexWrap: "wrap",
+                                gap: 0.5,
+                            }}
+                        >
+                            {[
+                                "none",
+                                "threatened",
+                                "minor",
+                                "serious"
+                            ].map((level) => (
+                                <FormControlLabel
+                                    key={level}
+                                    control={
+                                        <Checkbox
+                                            checked={incidentViolenceLevels.includes(level)}
+                                            onChange={(e) => {
+                                                let nextLevels =
+                                                    [...incidentViolenceLevels];
+
+                                                if (e.target.checked) {
+                                                    nextLevels.push(level);
+                                                } else {
+                                                    nextLevels =
+                                                        nextLevels.filter(
+                                                            value => value !== level
+                                                        );
+                                                }
+
+                                                AppState.MapData
+                                                    .setIncidentViolenceLevels(
+                                                        nextLevels
+                                                    );
+                                            }}
+                                        />
+                                    }
+                                    label={
+                                        level.charAt(0).toUpperCase() +
+                                        level.slice(1)
+                                    }
+                                />
+                            ))}
+                        </Box>
                     </Box>
                     <Accordion disableGutters>
                         <AccordionSummary expandIcon={<ExpandMoreIcon />} className="hover-auto" title="Click to expand">

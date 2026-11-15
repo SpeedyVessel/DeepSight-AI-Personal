@@ -57,6 +57,7 @@ export default function App() {
   const [heatmapIncidents, setHeatmapIncidents] = useState<any[]>([]);
   const incidentStartDate = useDataStoreValue("MapData", state => state.incidentStartDate);
   const incidentEndDate = useDataStoreValue("MapData", state => state.incidentEndDate);
+  const incidentViolenceLevels = useDataStoreValue("MapData", state => state.incidentViolenceLevels);
   // Global effect: removes chats associated with a marker when that marker is removed.
   useEffect(() => AppState.MapData.onEvent('markerRemoved', ({marker}) => {
       const affectedChats = AppState.Chat.getChatsForMarker(marker);
@@ -137,7 +138,8 @@ export default function App() {
   }, [
     heatmapIncidents,
     incidentStartDate,
-    incidentEndDate
+    incidentEndDate,
+    incidentViolenceLevels
   ]);
   
   //Creates the React state used to store all heatmap points
