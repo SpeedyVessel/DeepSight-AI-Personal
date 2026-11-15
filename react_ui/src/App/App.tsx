@@ -92,30 +92,24 @@ export default function App() {
           Number.isFinite(Number(incident.longitude))
       )
       .map(incident => {
-        const threatWeights: Record<string, number> = {
-          low: 0.20,
-          moderate: 0.40,
-          high: 0.65,
-          critical: 0.85,
-        };
-
-        const violenceBonus: Record<string, number> = {
-          none: 0.00,
-          threatened: 0.05,
-          minor: 0.10,
-          serious: 0.15,
+        const violenceWeights: Record<string, number> = {
+          none: 0.05,
+          threatened: 0.20,
+          minor: 0.45,
+          serious: 1.00,
         };
 
         let weight =
-          (threatWeights[incident.threat_level?.toLowerCase()] ?? 0.20) +
-          (violenceBonus[incident.violence_level?.toLowerCase()] ?? 0);
+          violenceWeights[
+            incident.violence_level?.toLowerCase()
+          ] ?? 0.25;
 
         if (Number(incident.injuries) > 0) {
-          weight += 0.05;
+          weight += 0.03;
         }
 
         if (Number(incident.deaths) > 0) {
-          weight += 0.10;
+          weight += 0.05;
         }
 
         weight = Math.min(weight, 1.0);

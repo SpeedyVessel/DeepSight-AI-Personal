@@ -414,6 +414,58 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         source.addFeatures(features);
         incidentsClusterSourceRef.current.refresh();
     }, [incidents]);
+
+    useEffect(() => {
+        const map = mapRef.current;
+
+        if (!map) {
+            return;
+        }
+
+        const view = map.getView();
+
+        const updateHeatmapScale = () => {
+            const zoom = view.getZoom() ?? 0;
+
+            let radius = 16;
+            let blur = 8;
+
+            if (zoom < 4) {
+                radius = 8;
+                blur = 8;
+            } else if (zoom < 6) {
+                radius = 12;
+                blur = 12;
+            } else if (zoom < 8) {
+                radius = 16;
+                blur = 16;
+            } else {
+                radius = 20;
+                blur = 20;
+            }
+
+            heatLayerRef.current.setRadius(radius);
+            heatLayerRef.current.setBlur(blur);
+
+            console.log(
+                `Heatmap zoom ${zoom.toFixed(1)}: radius=${radius}, blur=${blur}`
+            );
+        };
+
+        updateHeatmapScale();
+
+        view.on(
+            "change:resolution",
+            updateHeatmapScale
+        );
+
+        return () => {
+            view.un(
+                "change:resolution",
+                updateHeatmapScale
+            );
+        };
+    }, []);
     //Effect for heatmap layer to seed initial heat points when the component mounts or when seedHeatPoints changes
     //When new incident data arrives, only the heatmap source is updated. 
     useEffect(() => {
@@ -476,6 +528,83 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         <div style={{ width: "100%", height: "100%", position: "relative" }}>
 
             <div ref={mapDivRef} style={{ width: "100%", height: "100%" }} />
+            {showHeatIncidents && (
+                <div
+                    style={{
+                        position: "absolute",
+                        right: 20,
+                        bottom: 20,
+                        zIndex: 1000,
+                        width: 220,
+                        padding: "12px 14px",
+                        borderRadius: 8,
+                        background: "rgba(20, 20, 20, 0.88)",
+                        color: "white",
+                        border: "1px solid rgba(255,255,255,0.2)",
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
+                        fontSize: 13,
+                        pointerEvents: "none",
+                    }}
+                >
+                    <div
+                        style={{
+                            fontWeight: 600,
+                            fontSize: 15,
+                            marginBottom: 8,
+                        }}
+                    >
+                        Piracy Risk Heatmap
+                    </div>
+
+                    <div
+                        style={{
+                            height: 14,
+                            borderRadius: 4,
+                            marginBottom: 6,
+                            background:
+                                "linear-gradient(to right, green, yellow, orange, red)",
+                        }}
+                    />
+
+                    <div
+                        style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(4, 1fr)",
+                            fontSize: 10,
+                            marginBottom: 10,
+                            textAlign: "center",
+                        }}
+                    >
+                        <span>None</span>
+                        <span>Threatened</span>
+                        <span>Minor</span>
+                        <span>Serious</span>
+                    </div>
+
+                    <div
+                        style={{
+                            fontSize: 12,
+                            lineHeight: 1.4,
+                            opacity: 0.9,
+                        }}
+                    >
+                        Heat intensity represents relative piracy risk based on
+                        incident density and severity.
+                    </div>
+
+                    <div
+                        style={{
+                            fontSize: 11,
+                            lineHeight: 1.4,
+                            opacity: 0.7,
+                            marginTop: 6,
+                        }}
+                    >
+                        Severity is based on violence level including number 
+                        of injuries and deaths.
+                    </div>
+                </div>
+            )}
             {popupMarker && (
                 <MarkerPopup
                     marker={popupMarker}
