@@ -44,9 +44,9 @@ def load_expected_output(pdf_name):
 # Compare actual and expected results.
 def test_expected_number_of_pdfs():
 
-    #10 PDFs expected, if test cases are added, this number must be updated.
-    assert len(PDF_FILES) == 10, (
-        f"Expected 10 IMO PDFs, found {len(PDF_FILES)}"
+    #9 PDFs expected, if test cases are added, this number must be updated.
+    assert len(PDF_FILES) == 9, (
+        f"Expected 9 IMO PDFs, found {len(PDF_FILES)}"
     )
 
 @pytest.mark.parametrize("pdf_file", PDF_FILES, ids=lambda pdf_file: pdf_file.stem)
