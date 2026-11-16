@@ -125,8 +125,8 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
         const raster = new TileLayer({
             source: new XYZ({
                 url: useOfflineTiles
-                ? OFFLINE_TILE_URL
-                : TILE_URL,
+                    ? OFFLINE_TILE_URL
+                    : TILE_URL,
 
                 maxZoom: useOfflineTiles ? 3 : 19,
             }),
@@ -140,8 +140,7 @@ export function useMapInitialization(params: UseMapInitializationParams): void {
         const view = new View({
             center: fromLonLat(DEFAULT_CENTER),
             zoom: useOfflineTiles
-            ? Math.min(DEFAULT_ZOOM, 3)
-            : DEFAULT_ZOOM,
+            ? 2 : DEFAULT_ZOOM,
             maxZoom: useOfflineTiles ? 3 : 19,
         });
 
