@@ -3,7 +3,7 @@
     "incident_number": "1",
     "ship_information": "Golden Arsenal Bulk carrier Saint Vincent and the Grenadines 17025 9493212",
     "date_time": "01/07/2026 06:50 UTC",
-    "position": "INDIAN OCEAN Gulf of Aden Yemen 12░ 47.00' N 048░ 02.00' E",
+    "position": "INDIAN OCEAN Gulf of Aden Yemen 12° 47.00' N 048° 02.00' E",
     "incident_details": "Duty crew onboard a ship underway noticed a skiff with armed pirates approaching. Seeing the threat, master stopped the vessel, activated the distress alert, switched on the AIS and instructed all crew to retreat to the citadel. After a while, the crew exited the citadel. While no pirates were seen, the crew noticed the boarding ladders still rigged to the ship side resulting in the crew returning to the citadel as precaution. The Master's assessment indicated that four pirates had boarded the ship and later departed. All crew reported safe.",
     "consequences": "NA",
     "crew_action": "Master stopped the vessel, activated the distress alert, switched on the AIS and instructed all crew to retreat to the citadel.",
@@ -20,8 +20,8 @@
     "date": "01/07/2026",
     "time": "06:50 UTC",
     "coordinates": {
-      "latitude": "12░ 47.00' N",
-      "longitude": "048░ 02.00' E"
+      "latitude": "12° 47.00' N",
+      "longitude": "048° 02.00' E"
     },
     "latitude": 12.783333,
     "longitude": 48.033333
@@ -30,7 +30,7 @@
     "incident_number": "2",
     "ship_information": "Name Withheld Product tanker United Republic of Tanzania 6441",
     "date_time": "17/07/2026 06:30 UTC",
-    "position": "INDIAN OCEAN Gulf of Aden Yemen 13░ 36.80' N 048░ 35.00' E",
+    "position": "INDIAN OCEAN Gulf of Aden Yemen 13° 36.80' N 048° 35.00' E",
     "incident_details": "While underway, a tanker was boarded and hijacked by pirates. The tanker appears to be sailing towards Somalia. Authorities are investigating.",
     "consequences": "Pirates took hostage 22 crew members and hijacked the tanker",
     "crew_action": "NA",
@@ -47,8 +47,8 @@
     "date": "17/07/2026",
     "time": "06:30 UTC",
     "coordinates": {
-      "latitude": "13░ 36.80' N",
-      "longitude": "048░ 35.00' E"
+      "latitude": "13° 36.80' N",
+      "longitude": "048° 35.00' E"
     },
     "latitude": 13.613333,
     "longitude": 48.583333
@@ -57,7 +57,7 @@
     "incident_number": "1",
     "ship_information": "PM Crown Product tanker Singapore 43797 9324291",
     "date_time": "04/07/2026 21:00 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Singapore 01░ 11.80' N 103░ 25.10' E",
+    "position": "MALACCA STRAIT Singapore Straits Singapore 01° 11.80' N 103° 25.10' E",
     "incident_details": "Unnoticed, robbers boarded a tanker underway and escaped with stolen engine spares. The incident was reported to the authorities. All crew reported safe.",
     "consequences": "Engine spares were stolen",
     "crew_action": "Incident was reported to the authorities.",
@@ -74,8 +74,8 @@
     "date": "04/07/2026",
     "time": "21:00 UTC",
     "coordinates": {
-      "latitude": "01░ 11.80' N",
-      "longitude": "103░ 25.10' E"
+      "latitude": "01° 11.80' N",
+      "longitude": "103° 25.10' E"
     },
     "latitude": 1.196667,
     "longitude": 103.418333
@@ -84,7 +84,7 @@
     "incident_number": "1",
     "ship_information": "Columbia River Bulk carrier Hong Kong, China 31304 9331907",
     "date_time": "07/07/2026 15:39 UTC",
-    "position": "MALACCA STRAIT Jakarta Anchorage, Indonesia Indonesia 06░ 01.00' S 106░ 55.50' E",
+    "position": "MALACCA STRAIT Jakarta Anchorage, Indonesia Indonesia 06° 01.00' S 106° 55.50' E",
     "incident_details": "Duty crew on board an anchored ship noticed ropes and a hook on the quarter deck and two unauthorised persons in the engine room. Alarm raised resulting in the unauthorised persons escaping with stolen engine spares. The incident was reported to Jakarta VTS and local agent.",
     "consequences": "Engine spares were stolen",
     "crew_action": "Alarm raised",
@@ -101,8 +101,8 @@
     "date": "07/07/2026",
     "time": "15:39 UTC",
     "coordinates": {
-      "latitude": "06░ 01.00' S",
-      "longitude": "106░ 55.50' E"
+      "latitude": "06° 01.00' S",
+      "longitude": "106° 55.50' E"
     },
     "latitude": -6.016667,
     "longitude": 106.925
@@ -111,7 +111,7 @@
     "incident_number": "1",
     "ship_information": "Lady Naeima Bulk carrier Palau 9978 9223643",
     "date_time": "05/07/2026 07:15 UTC",
-    "position": "INDIAN OCEAN Around 25nm SW of Hodeidah, Red Sea Yemen 14░ 24.00' N 042░ 44.00' E",
+    "position": "INDIAN OCEAN Around 25nm SW of Hodeidah, Red Sea Yemen 14° 24.00' N 042° 44.00' E",
     "incident_details": "Armed pirates in a skiff approached and fired upon a ship underway. The onboard armed security team returned fire, resulting in the skiff moving away and proceeding towards a suspected mothership. Vessel and crew reported safe.",
     "consequences": "NA",
     "crew_action": "The onboard armed security team returned fire",
@@ -128,8 +128,8 @@
     "date": "05/07/2026",
     "time": "07:15 UTC",
     "coordinates": {
-      "latitude": "14░ 24.00' N",
-      "longitude": "042░ 44.00' E"
+      "latitude": "14° 24.00' N",
+      "longitude": "042° 44.00' E"
     },
     "latitude": 14.4,
     "longitude": 42.733333

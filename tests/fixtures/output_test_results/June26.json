@@ -3,9 +3,9 @@
     "incident_number": "1",
     "ship_information": "Jin Hwa 45/Jin Hwa 37 Tug Malaysia 142 9648958",
     "date_time": "20/06/2026 19:00 UTC",
-    "position": "MALACCA STRAIT 104:54.096E, Around 25nm NE of Berakit Island, Indonesia Indonesia 01░ 30.36' N 104░ 54.09' E",
-    "incident_details": "Three unauthorised persons boarded a barge under tow and escaped with stolen bargeÆs properties.",
-    "consequences": "BargeÆs properties stolen",
+    "position": "MALACCA STRAIT 104:54.096E, Around 25nm NE of Berakit Island, Indonesia Indonesia 01° 30.36' N 104° 54.09' E",
+    "incident_details": "Three unauthorised persons boarded a barge under tow and escaped with stolen barge's properties.",
+    "consequences": "Barge's properties stolen",
     "crew_action": "Nil",
     "coastal_authority_report": "Yes NA",
     "reporting_state_or_organization": "IMBKL",
@@ -20,8 +20,8 @@
     "date": "20/06/2026",
     "time": "19:00 UTC",
     "coordinates": {
-      "latitude": "01░ 30.36' N",
-      "longitude": "104░ 54.09' E"
+      "latitude": "01° 30.36' N",
+      "longitude": "104° 54.09' E"
     },
     "latitude": 1.506,
     "longitude": 104.9015
@@ -30,7 +30,7 @@
     "incident_number": "1",
     "ship_information": "Star Luna Bulk carrier Marshall Islands 43168 9440849",
     "date_time": "04/06/2026 20:06 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Singapore 01░ 03.73' N 104░ 40.77' E",
+    "position": "MALACCA STRAIT Singapore Straits Singapore 01° 03.73' N 104° 40.77' E",
     "incident_details": "Three robbers armed with a gun and knife boarded a bulk carrier under way and took hostage an engine crew while they stole engine spares. The crew reported the incident to the bridge after the robbers had escaped. Alarm raised, crew mustered and a search was carried out. VTIS Central informed. Upon anchoring the coast guard boarded the vessel for inspection. All crew safe.",
     "consequences": "An engine crew taken hostage, engine spares stolen",
     "crew_action": "Alarm raised, all crew mustered and a search was carried out",
@@ -47,8 +47,8 @@
     "date": "04/06/2026",
     "time": "20:06 UTC",
     "coordinates": {
-      "latitude": "01░ 03.73' N",
-      "longitude": "104░ 40.77' E"
+      "latitude": "01° 03.73' N",
+      "longitude": "104° 40.77' E"
     },
     "latitude": 1.062167,
     "longitude": 104.6795
@@ -57,8 +57,8 @@
     "incident_number": "2",
     "ship_information": "Xing Hai He Bulk carrier Marshall Islands 31117 9487213",
     "date_time": "05/06/2026 22:28 LT",
-    "position": "MALACCA STRAIT Approximately 1.9 nm off Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01░ 04.16' N 103░ 41.91' E",
-    "incident_details": "While underway, two unarmed perpetrators were sighted on deck by crew. The shipÆs general alarm was activated, and all crew members were mustered and accounted for. The crew was not injured and nothing was stolen. No further assistance was required. The incident was reported to Singapore Vessel Traffic Information System (VTIS). Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the Singapore Strait (SS). The Republic of Singapore Navy (RSN) and Singapore Police Coast Guard (SPCG) were notified of the incident. Information was shared with the Indonesian authority. Upon arrival at Pilot Eastern Boarding Ground B (PEBGB), SPCG boarded the vessel and conducted a search onboard, with no perpetrators found.",
+    "position": "MALACCA STRAIT Approximately 1.9 nm off Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01° 04.16' N 103° 41.91' E",
+    "incident_details": "While underway, two unarmed perpetrators were sighted on deck by crew. The ship's general alarm was activated, and all crew members were mustered and accounted for. The crew was not injured and nothing was stolen. No further assistance was required. The incident was reported to Singapore Vessel Traffic Information System (VTIS). Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the Singapore Strait (SS). The Republic of Singapore Navy (RSN) and Singapore Police Coast Guard (SPCG) were notified of the incident. Information was shared with the Indonesian authority. Upon arrival at Pilot Eastern Boarding Ground B (PEBGB), SPCG boarded the vessel and conducted a search onboard, with no perpetrators found.",
     "consequences": "Nothing was stolen. The crew was not injured.",
     "crew_action": "Master raised the general alarm and mustered the crew.",
     "coastal_authority_report": "Yes The incident was reported to Singapore VTIS West on VHF Ch 73.",
@@ -74,8 +74,8 @@
     "date": "05/06/2026",
     "time": "22:28 LT",
     "coordinates": {
-      "latitude": "01░ 04.16' N",
-      "longitude": "103░ 41.91' E"
+      "latitude": "01° 04.16' N",
+      "longitude": "103° 41.91' E"
     },
     "latitude": 1.069333,
     "longitude": 103.6985
@@ -84,10 +84,10 @@
     "incident_number": "3",
     "ship_information": "Gul Bano Bulk carrier Bangladesh 32351 9425899",
     "date_time": "13/06/2026 05:03 LT",
-    "position": "MALACCA STRAIT Approximately 3.2 nm off Pulau Cula (Indonesia), in the eastbound lane of the Traffic Separation Sch Indonesia 01░ 05.45' N 103░ 43.88' E",
-    "incident_details": "While underway, four perpetrators were sighted in the engine room. One of the perpetrators carried a gun-like object and three perpetrators were unarmed. The shipÆs general alarm was activated, deck lights switched on and the crew was mustered. A search was conducted, with no further sighting of the perpetrators onboard. All crew members were accounted for and safe, with no injuries reported. Some engine spares were missing. No further assistance was required. The incident was reported to Singapore Vessel Traffic Information System (VTIS). Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the Singapore Strait (SS). The Republic of Singapore Navy (RSN) and Singapore Police Coast Guard (SPCG) were notified of the incident. Information was shared with the Indonesian authorities. Upon arrival at Eastern Holding A Anchorage (AEHA), SPCG boarded the vessel and conducted a search onboard, with no perpetrators found.",
+    "position": "MALACCA STRAIT Approximately 3.2 nm off Pulau Cula (Indonesia), in the eastbound lane of the Traffic Separation Sch Indonesia 01° 05.45' N 103° 43.88' E",
+    "incident_details": "While underway, four perpetrators were sighted in the engine room. One of the perpetrators carried a gun-like object and three perpetrators were unarmed. The ship's general alarm was activated, deck lights switched on and the crew was mustered. A search was conducted, with no further sighting of the perpetrators onboard. All crew members were accounted for and safe, with no injuries reported. Some engine spares were missing. No further assistance was required. The incident was reported to Singapore Vessel Traffic Information System (VTIS). Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the Singapore Strait (SS). The Republic of Singapore Navy (RSN) and Singapore Police Coast Guard (SPCG) were notified of the incident. Information was shared with the Indonesian authorities. Upon arrival at Eastern Holding A Anchorage (AEHA), SPCG boarded the vessel and conducted a search onboard, with no perpetrators found.",
     "consequences": "Some engine spares were missing. All crew members were accounted for and safe, with no injuries reported.",
-    "crew_action": "The shipÆs general alarm was activated, deck lights switched on and the crew was mustered.",
+    "crew_action": "The ship's general alarm was activated, deck lights switched on and the crew was mustered.",
     "coastal_authority_report": "Yes The incident was reported to Singapore VTIS.",
     "reporting_state_or_organization": "ReCAAP-ISC",
     "coastal_state_action": "Safety broadcast on anti-piracy watch was carried out to warn all vessels to always maintain a vigilant watch at all times in the SS. The RSN and SPCG were notified of the incident. Information was shared with the Indonesian authorities. Upon arrival at AEHA, SPCG boarded the vessel and conducted a search onboard, with no perpetrators found.",
@@ -101,8 +101,8 @@
     "date": "13/06/2026",
     "time": "05:03 LT",
     "coordinates": {
-      "latitude": "01░ 05.45' N",
-      "longitude": "103░ 43.88' E"
+      "latitude": "01° 05.45' N",
+      "longitude": "103° 43.88' E"
     },
     "latitude": 1.090833,
     "longitude": 103.731333
@@ -111,7 +111,7 @@
     "incident_number": "4",
     "ship_information": "Maria D Bulk carrier Liberia 94009 9689689",
     "date_time": "26/06/2026 00:40 LT",
-    "position": "MALACCA STRAIT Approx. 9.7 nm off Pulau Iyu Kecil, Indonesia, in the eastbound lane of the TSS Indonesia 01░ 08.43' N 103░ 30.30' E",
+    "position": "MALACCA STRAIT Approx. 9.7 nm off Pulau Iyu Kecil, Indonesia, in the eastbound lane of the TSS Indonesia 01° 08.43' N 103° 30.30' E",
     "incident_details": "While underway, 5 perpetrators armed with a knife and a gun- like object were sighted in the engine room. Ship's general alarm was activated, deck lights switched on and all crew mustered. A search was conducted with no further sighting of the perpetrators onboard. All crew were accounted for and were safe. Some engine spares were stolen. The incident was reported to Singapore VTIS. Safety broadcast on anti-piracy watch carried out to warn vessels to maintain a vigilant watch at all times in the Singapore Strait. Republic of Singapore Navy (RSN) and Police Coast Guard (PCG) were notified of the incident. PCG boarded the vessel and conducted a security search. No perpetrators were found on board. Information was shared with the Indonesia authorities.",
     "consequences": "Some engine spares were stolen. The crew were not injured.",
     "crew_action": "Master raised alarm and mustered crew to carry out a security search.",
@@ -128,8 +128,8 @@
     "date": "26/06/2026",
     "time": "00:40 LT",
     "coordinates": {
-      "latitude": "01░ 08.43' N",
-      "longitude": "103░ 30.30' E"
+      "latitude": "01° 08.43' N",
+      "longitude": "103° 30.30' E"
     },
     "latitude": 1.1405,
     "longitude": 103.505
@@ -138,9 +138,9 @@
     "incident_number": "1",
     "ship_information": "CMA CGM Valparaiso Container ship Malta 28592 9294185",
     "date_time": "03/06/2026 20:15 UTC",
-    "position": "SOUTH CHINA SEA MICT Anchorage, Manila, Philippines Philippines 14░ 36.59' N 120░ 49.00' E",
+    "position": "SOUTH CHINA SEA MICT Anchorage, Manila, Philippines Philippines 14° 36.59' N 120° 49.00' E",
     "incident_details": "During routine rounds on an anchored ship, the duty watchman was held at gunpoint by four robbers armed with three guns and a knife. The robbers forced him to open the bosun's store, tied his hands with rope, and escaped with stolen ship's stores. After freeing himself, the watchman alerted the OOW, who raised the general alarm and mustered the crew on the bridge. The incident was subsequently reported to the port authority.",
-    "consequences": "The watchman's hands were tied, and the shipÆs stores had been stolen",
+    "consequences": "The watchman's hands were tied, and the ship's stores had been stolen",
     "crew_action": "Raised the general alarm and mustered the crew on the bridge",
     "coastal_authority_report": "Yes Port Authorities",
     "reporting_state_or_organization": "IMBKL",
@@ -155,8 +155,8 @@
     "date": "03/06/2026",
     "time": "20:15 UTC",
     "coordinates": {
-      "latitude": "14░ 36.59' N",
-      "longitude": "120░ 49.00' E"
+      "latitude": "14° 36.59' N",
+      "longitude": "120° 49.00' E"
     },
     "latitude": 14.609833,
     "longitude": 120.816667
@@ -165,9 +165,9 @@
     "incident_number": "2",
     "ship_information": "Teh Victory Container ship Marshall Islands 9272 9362566",
     "date_time": "12/06/2026 05:40 UTC",
-    "position": "SOUTH CHINA SEA Manila North Port Anchorage, Manila, Philippines Philippines 14░ 36.40' N 120░ 50.69' E",
-    "incident_details": "Duty crew onboard an anchored ship noticed an unauthorised person on the poop deck. Upon sighting, the person escaped. The crew then noticed six robbers armed with a gun near the forward storeroom. On notifying the OOW, alarm raised, PA announcement made and crew mustered. Seeing the alerted crew the robbers escaped with stolen shipÆs stores.",
-    "consequences": "ShipÆs stores stolen",
+    "position": "SOUTH CHINA SEA Manila North Port Anchorage, Manila, Philippines Philippines 14° 36.40' N 120° 50.69' E",
+    "incident_details": "Duty crew onboard an anchored ship noticed an unauthorised person on the poop deck. Upon sighting, the person escaped. The crew then noticed six robbers armed with a gun near the forward storeroom. On notifying the OOW, alarm raised, PA announcement made and crew mustered. Seeing the alerted crew the robbers escaped with stolen ship's stores.",
+    "consequences": "Ship's stores stolen",
     "crew_action": "Alarm raised, PA announcement made and crew mustered",
     "coastal_authority_report": "Yes NA",
     "reporting_state_or_organization": "IMBKL",
@@ -182,8 +182,8 @@
     "date": "12/06/2026",
     "time": "05:40 UTC",
     "coordinates": {
-      "latitude": "14░ 36.40' N",
-      "longitude": "120░ 50.69' E"
+      "latitude": "14° 36.40' N",
+      "longitude": "120° 50.69' E"
     },
     "latitude": 14.606667,
     "longitude": 120.844833
@@ -192,9 +192,9 @@
     "incident_number": "3",
     "ship_information": "EA Gatun Container ship Portugal 15375 9395109",
     "date_time": "18/06/2026 13:05 UTC",
-    "position": "SOUTH AMERICA (P) Callao Anchorage, Peru Peru 11░ 59.50' S 077░ 13.40' W",
-    "incident_details": "Unnoticed, robbers boarded an anchored ship, stole the shipÆs properties and escaped. The theft was discovered the following morning.",
-    "consequences": "ShipÆs properties stolen",
+    "position": "SOUTH AMERICA (P) Callao Anchorage, Peru Peru 11° 59.50' S 077° 13.40' W",
+    "incident_details": "Unnoticed, robbers boarded an anchored ship, stole the ship's properties and escaped. The theft was discovered the following morning.",
+    "consequences": "Ship's properties stolen",
     "crew_action": "NA",
     "coastal_authority_report": "Yes NA",
     "reporting_state_or_organization": "IMBKL",
@@ -209,8 +209,8 @@
     "date": "18/06/2026",
     "time": "13:05 UTC",
     "coordinates": {
-      "latitude": "11░ 59.50' S",
-      "longitude": "077░ 13.40' W"
+      "latitude": "11° 59.50' S",
+      "longitude": "077° 13.40' W"
     },
     "latitude": -11.991667,
     "longitude": -77.223333
@@ -220,8 +220,8 @@
     "ship_information": "TS Pusan Container ship Marshall Islands 17449 9854844",
     "date_time": "19/06/2026 00:15 UTC",
     "position": "SOUTH CHINA SEA MICT Anchorage, Manila, Philippines Philippines",
-    "incident_details": "Bosun onboard an anchored ship noticed four robbers armed with a knife at the forecastle deck and immediately raised the alarm resulting in the robbers escaping with stolen shipÆs properties.",
-    "consequences": "ShipÆs properties stolen",
+    "incident_details": "Bosun onboard an anchored ship noticed four robbers armed with a knife at the forecastle deck and immediately raised the alarm resulting in the robbers escaping with stolen ship's properties.",
+    "consequences": "Ship's properties stolen",
     "crew_action": "Alarm raised",
     "coastal_authority_report": "No",
     "reporting_state_or_organization": "IMBKL",
@@ -246,9 +246,9 @@
     "incident_number": "5",
     "ship_information": "SDM Shenyang Bulk carrier Liberia 53042 9949261",
     "date_time": "22/06/2026 06:00 UTC",
-    "position": "MALACCA STRAIT Belawan Anchorage, Indonesia Indonesia 03░ 55.10' N 098░ 47.30' E",
+    "position": "MALACCA STRAIT Belawan Anchorage, Indonesia Indonesia 03° 55.10' N 098° 47.30' E",
     "incident_details": "Duty officer onboard an anchored bulk carrier noticed several small boats near the forward of the vessel and notified the bosun to check. After several minutes, on not receiving any response from the bosun, the duty officer raised the alarm. Crew mustered and proceeded to the forecastle where they saw the bosun tied up. Seven robbers armed with knives were seen escaping from the forecastle store. On investigating ships properties were reported as stolen. Incident reported to Belawan VTS, Coast Guard and the local agent.",
-    "consequences": "The bosunÆs hands were tied, and the ships properties were reported stolen",
+    "consequences": "The bosun's hands were tied, and the ships properties were reported stolen",
     "crew_action": "Alarm raised and crew mustered",
     "coastal_authority_report": "Yes Belawan VTS, Coast Guard and the local agent.",
     "reporting_state_or_organization": "IMBKL",
@@ -263,8 +263,8 @@
     "date": "22/06/2026",
     "time": "06:00 UTC",
     "coordinates": {
-      "latitude": "03░ 55.10' N",
-      "longitude": "098░ 47.30' E"
+      "latitude": "03° 55.10' N",
+      "longitude": "098° 47.30' E"
     },
     "latitude": 3.918333,
     "longitude": 98.788333
@@ -273,7 +273,7 @@
     "incident_number": "6",
     "ship_information": "Southern Hawk Bulk carrier Singapore 43518 9858527",
     "date_time": "29/06/2026 20:30 UTC",
-    "position": "MALACCA STRAIT Bahodopi Anchorage, Indonesia. Indonesia 02░ 51.41' S 122░ 13.76' E",
+    "position": "MALACCA STRAIT Bahodopi Anchorage, Indonesia. Indonesia 02° 51.41' S 122° 13.76' E",
     "incident_details": "Unnoticed, robbers boarded an anchored ship and escaped with stolen ship's properties. The incident was reported to the authorities through the local agent.",
     "consequences": "Ship's properties stolen",
     "crew_action": "NA",
@@ -290,8 +290,8 @@
     "date": "29/06/2026",
     "time": "20:30 UTC",
     "coordinates": {
-      "latitude": "02░ 51.41' S",
-      "longitude": "122░ 13.76' E"
+      "latitude": "02° 51.41' S",
+      "longitude": "122° 13.76' E"
     },
     "latitude": -2.856833,
     "longitude": 122.229333
@@ -300,7 +300,7 @@
     "incident_number": "1",
     "ship_information": "LBC TUGCE General cargo ship Palau 2735 9088299",
     "date_time": "14/06/2026 10:30 LT",
-    "position": "INDIAN OCEAN Coast of Yemen Yemen 09░ 51.80' N 051░ 19.90' E",
+    "position": "INDIAN OCEAN Coast of Yemen Yemen 09° 51.80' N 051° 19.90' E",
     "incident_details": "Two suspicious boats carrying approximately six persons each approached the vessel from the aft. The boats opened continuous gunfire and ordered the vessel to stop. The embarked armed security team responded immediately and returned fire. An exchange of fire continued for approximately 30 minutes, after which the suspected pirate boats abandoned their approach and retreated from the area. During the incident, the Master activated the piracy alarm and transmitted the Ship Security Alert System (SSAS). Attempts were also made to contact nearby warships and vessels to report the incident. Following the event, all crew members and armed guards were accounted for and found safe. No injuries, unauthorized boarding, damage to the vessel, or damage to the cargo have been reported. The vessel remains seaworthy and has continued her voyage safely.",
     "consequences": "No injuries, unauthorized boarding, damage to the vessel, or damage to the cargo have been reported",
     "crew_action": "The Master activated the piracy alarm and transmitted the Ship Security Alert System (SSAS). Attempts were also made to contact nearby warships and vessels to report the incident",
@@ -317,8 +317,8 @@
     "date": "14/06/2026",
     "time": "10:30 LT",
     "coordinates": {
-      "latitude": "09░ 51.80' N",
-      "longitude": "051░ 19.90' E"
+      "latitude": "09° 51.80' N",
+      "longitude": "051° 19.90' E"
     },
     "latitude": 9.863333,
     "longitude": 51.331667
@@ -327,7 +327,7 @@
     "incident_number": "2",
     "ship_information": "Greta Star Container ship Panama 16803 9230787",
     "date_time": "15/06/2026 07:36 UTC",
-    "position": "INDIAN OCEAN Gulf of Aden Yemen 13░ 10.80' N 046░ 27.90' E",
+    "position": "INDIAN OCEAN Gulf of Aden Yemen 13° 10.80' N 046° 27.90' E",
     "incident_details": "Seven pirates armed with guns approached, fired upon and attempted to board the ship underway. Alarm raised, crew mustered, speed increased and evasive manoeuvres executed resulting in the pirates aborting the boarding attempt and moving away.",
     "consequences": "Nil",
     "crew_action": "Alarm raised, crew mustered, speed increased and evasive manoeuvres executed",
@@ -344,8 +344,8 @@
     "date": "15/06/2026",
     "time": "07:36 UTC",
     "coordinates": {
-      "latitude": "13░ 10.80' N",
-      "longitude": "046░ 27.90' E"
+      "latitude": "13° 10.80' N",
+      "longitude": "046° 27.90' E"
     },
     "latitude": 13.18,
     "longitude": 46.465
@@ -354,7 +354,7 @@
     "incident_number": "3",
     "ship_information": "VST Amara Product tanker Panama 63076 9742211",
     "date_time": "15/06/2026 13:50 UTC",
-    "position": "INDIAN OCEAN Gulf of Aden Panama 12░ 24.13' N 046░ 46.55' E",
+    "position": "INDIAN OCEAN Gulf of Aden Panama 12° 24.13' N 046° 46.55' E",
     "incident_details": "Seeing an approaching skiff, a tanker underway commenced evasive manoeuvre. As the skiff approached, a RPG was fired towards the vessel which missed. The onboard armed security team returned fire resulting in the pirates aborting the approach and moving away.",
     "consequences": "Nil",
     "crew_action": "Commenced evasive manoeuvre. The onboard armed security team returned fire",
@@ -371,8 +371,8 @@
     "date": "15/06/2026",
     "time": "13:50 UTC",
     "coordinates": {
-      "latitude": "12░ 24.13' N",
-      "longitude": "046░ 46.55' E"
+      "latitude": "12° 24.13' N",
+      "longitude": "046° 46.55' E"
     },
     "latitude": 12.402167,
     "longitude": 46.775833
@@ -381,7 +381,7 @@
     "incident_number": "4",
     "ship_information": "Sea Heart Product tanker Panama 23217 9240706",
     "date_time": "21/06/2026 10:12 UTC",
-    "position": "INDIAN OCEAN Gulf of Aden Yemen 14░ 30.81' N 050░ 19.31' E",
+    "position": "INDIAN OCEAN Gulf of Aden Yemen 14° 30.81' N 050° 19.31' E",
     "incident_details": "Five individuals armed with guns in a skiff approached and attempted to board a tanker underway. Alarm raised, crew mustered, speed increased and evasive manoeuvres executed resulting in the skiffs aborting the attempted boarding.",
     "consequences": "Nil",
     "crew_action": "Alarm raised, crew mustered, speed increased and evasive manoeuvres executed",
@@ -398,8 +398,8 @@
     "date": "21/06/2026",
     "time": "10:12 UTC",
     "coordinates": {
-      "latitude": "14░ 30.81' N",
-      "longitude": "050░ 19.31' E"
+      "latitude": "14° 30.81' N",
+      "longitude": "050° 19.31' E"
     },
     "latitude": 14.5135,
     "longitude": 50.321833

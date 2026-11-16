@@ -3,7 +3,7 @@
     "incident_number": "1",
     "ship_information": "Orihime Ore/bulk/oil Carrier Japan 132647 9621235",
     "date_time": "07/07/2024 20:10 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Singapore 01░ 03.40' N 103░ 38.40' E",
+    "position": "MALACCA STRAIT Singapore Straits Singapore 01° 03.40' N 103° 38.40' E",
     "incident_details": "Alert crew onboard the ship underway noticed two unauthorised persons onboard. Alarm raised and the crew mustered, resulting the persons escaping empty handed. The incident reported to Singapore VTS.",
     "consequences": "-",
     "crew_action": "Alarm raised and crew mustered",
@@ -20,8 +20,8 @@
     "date": "07/07/2024",
     "time": "20:10 UTC",
     "coordinates": {
-      "latitude": "01░ 03.40' N",
-      "longitude": "103░ 38.40' E"
+      "latitude": "01° 03.40' N",
+      "longitude": "103° 38.40' E"
     },
     "latitude": 1.056667,
     "longitude": 103.64
@@ -30,7 +30,7 @@
     "incident_number": "2",
     "ship_information": "HK Tug 9/LKH2882 Tug Singapore 4430 9767120",
     "date_time": "15/07/2024 16:40 LT",
-    "position": "MALACCA STRAIT Approx. 7.5 nm of Tanjung Tondong, Indonesia. Eastbound lane of the Traffic Separation Scheme (TSS) Indonesia 01░ 16.10' N 104░ 13.36' E",
+    "position": "MALACCA STRAIT Approx. 7.5 nm of Tanjung Tondong, Indonesia. Eastbound lane of the Traffic Separation Scheme (TSS) Indonesia 01° 16.10' N 104° 13.36' E",
     "incident_details": "While the tug boat towing barge was underway from Jurong Port, Singapore to Cigading, Indonesia, three small boats carrying 10 perpetrators approached and boarded the barge at about 1620 hrs. They transferred scrap metals from the barge into their boats. The perpetrators stopped and fled when they sighted a RSN warship in the vicinity at around 1650 hrs. However, at around 1720 hrs after the RSN warship left the vicinity, the boats returned to the barge to steal more scrap metals. No injury or damage to the barge or the tug boat was reported. Scrap metals were stolen from the barge. The crew was safe. The incident was reported to the VTIS East.",
     "consequences": "The crew was not injured. Scrap metals were stolen.",
     "crew_action": "Reported to VTIS East",
@@ -47,8 +47,8 @@
     "date": "15/07/2024",
     "time": "16:40 LT",
     "coordinates": {
-      "latitude": "01░ 16.10' N",
-      "longitude": "104░ 13.36' E"
+      "latitude": "01° 16.10' N",
+      "longitude": "104° 13.36' E"
     },
     "latitude": 1.268333,
     "longitude": 104.222667
@@ -57,7 +57,7 @@
     "incident_number": "3",
     "ship_information": "Wadi Feran Bulk carrier Egypt 33925 9460083",
     "date_time": "16/07/2024 02:30 LT",
-    "position": "MALACCA STRAIT Eastbound lane of the Traffic Separation Scheme (TSS), 1.3 nm from Pulau Takong Light, Indonesia 01░ 05.00' N 103░ 43.20' E",
+    "position": "MALACCA STRAIT Eastbound lane of the Traffic Separation Scheme (TSS), 1.3 nm from Pulau Takong Light, Indonesia 01° 05.00' N 103° 43.20' E",
     "incident_details": "While underway, five perpetrators armed with knives and guns were sighted in the engine room. The ship general alarm was raised and crew mustered. A search was conducted. All crew members were accounted for, no injury to crew and no assistance required. The master reported the incident to Singapore Vessel Traffic Information Service (VTIS). Safety navigational broadcast was initiated. Singapore Police Coast Guard (PCG) boarded the ship on her arrival at the anchorage and completed the search. No perpetrators were found. The Republic of Singapore Navy's (RSN) Maritime Security Task Force (MSTF) was also notified. Information of the incident was shared with the Indonesian and Malaysian authorities.",
     "consequences": "The crew was not injured. Nothing was stolen.",
     "crew_action": "Ship general alarm was raised and crew mustered.",
@@ -74,8 +74,8 @@
     "date": "16/07/2024",
     "time": "02:30 LT",
     "coordinates": {
-      "latitude": "01░ 05.00' N",
-      "longitude": "103░ 43.20' E"
+      "latitude": "01° 05.00' N",
+      "longitude": "103° 43.20' E"
     },
     "latitude": 1.083333,
     "longitude": 103.72
@@ -84,8 +84,8 @@
     "incident_number": "4",
     "ship_information": "Corinna Bulk carrier Greece 43951 9593842",
     "date_time": "23/07/2024 01:05 LT",
-    "position": "MALACCA STRAIT Approximately 3.19 nm north of Pulau Cula (Indonesia), Eastbound lane of the TSS Indonesia 01░ 05.59' N 103░ 43.09' E",
-    "incident_details": "While underway, five perpetrators with knives were sighted at the entrance of the shipÆs engine room. The alarm was raised and all crew mustered to conduct a search. The crew was not injured. Engine spare parts were stolen from the ship. The incident was reported to Singapore Vessel Traffic Information System (VTIS). Safety navigational broadcast was initiated. The Republic of Singapore Navy's (RSN) Maritime Security Task Force (MSTF) and Singapore Police Coast Guard (PCG) were notified of the incident. The PCG boarded the vessel at Singapore anchorage and reported no abnormalities and no perpetrators found onboard. Information of the incident was shared with the Indonesian authorities.",
+    "position": "MALACCA STRAIT Approximately 3.19 nm north of Pulau Cula (Indonesia), Eastbound lane of the TSS Indonesia 01° 05.59' N 103° 43.09' E",
+    "incident_details": "While underway, five perpetrators with knives were sighted at the entrance of the ship's engine room. The alarm was raised and all crew mustered to conduct a search. The crew was not injured. Engine spare parts were stolen from the ship. The incident was reported to Singapore Vessel Traffic Information System (VTIS). Safety navigational broadcast was initiated. The Republic of Singapore Navy's (RSN) Maritime Security Task Force (MSTF) and Singapore Police Coast Guard (PCG) were notified of the incident. The PCG boarded the vessel at Singapore anchorage and reported no abnormalities and no perpetrators found onboard. Information of the incident was shared with the Indonesian authorities.",
     "consequences": "The crew was not injured. Engine spare parts were stolen.",
     "crew_action": "The alarm was raised and all crew mustered to conduct a search onboard, with no further sighting of the perpetrators.",
     "coastal_authority_report": "Yes The incident was reported to VTIS.",
@@ -101,8 +101,8 @@
     "date": "23/07/2024",
     "time": "01:05 LT",
     "coordinates": {
-      "latitude": "01░ 05.59' N",
-      "longitude": "103░ 43.09' E"
+      "latitude": "01° 05.59' N",
+      "longitude": "103° 43.09' E"
     },
     "latitude": 1.093167,
     "longitude": 103.718167
@@ -111,7 +111,7 @@
     "incident_number": "5",
     "ship_information": "Berge Mauna Loa Bulk carrier Isle of Man (United Kingdom) 108956 9951941",
     "date_time": "29/07/2024 02:15 LT",
-    "position": "MALACCA STRAIT About 3.2 nm north west of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01░ 03.79' N 103░ 40.09' E",
+    "position": "MALACCA STRAIT About 3.2 nm north west of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01° 03.79' N 103° 40.09' E",
     "incident_details": "While underway, three perpetrators were sighted in the steering gear room. The perpetrators escaped upon the activation of the ship's general alarm. A search was conducted with no further sighting of the perpetrators. Nothing was stolen and all crew members were safe. The incident was reported to Singapore Vessel Traffic Information System (VTIS). Safety navigational broadcast was initiated. The Republic of Singapore Navy's (RSN) Maritime Security Task Force (MSTF) and Singapore Police Coast Guard (PCG) were notified of the incident. The PCG boarded the vessel upon her arrival at the Port of Singapore and conducted a thorough search. No perpetrators were found on board. Information of the incident was shared with the Indonesian authorities.",
     "consequences": "All crew members were safe. Nothing was stolen.",
     "crew_action": "The alarm was raised and all crew mustered to conduct a search onboard, with no further sighting of the perpetrators.",
@@ -128,8 +128,8 @@
     "date": "29/07/2024",
     "time": "02:15 LT",
     "coordinates": {
-      "latitude": "01░ 03.79' N",
-      "longitude": "103░ 40.09' E"
+      "latitude": "01° 03.79' N",
+      "longitude": "103° 40.09' E"
     },
     "latitude": 1.063167,
     "longitude": 103.668167
@@ -138,7 +138,7 @@
     "incident_number": "6",
     "ship_information": "Thisseas Bulk carrier Liberia 41101 9493896",
     "date_time": "29/07/2024 05:12 LT",
-    "position": "MALACCA STRAIT Approximately 2.3 nm northwest of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01░ 03.50' N 103░ 40.59' E",
+    "position": "MALACCA STRAIT Approximately 2.3 nm northwest of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01° 03.50' N 103° 40.59' E",
     "incident_details": "While underway, five perpetrators with knives were sighted at the poop deck. The perpetrators escaped upon the activation of the ship's general alarm. A search was conducted with no further sighting of the perpetrators. Nothing was stolen and all crew members were safe. The incident was reported to Singapore Vessel Traffic Information System. Safety navigational broadcast was initiated. The Republic of Singapore Navy's (RSN) Maritime Security Task Force (MSTF) and Singapore Police Coast Guard (PCG) were notified of the incident. The PCG boarded the vessel upon her arrival at the Port of Singapore and conducted a thorough search. No perpetrators were found onboard. Information of the incident was shared with the Indonesian authorities.",
     "consequences": "All crew members were safe. Nothing was stolen.",
     "crew_action": "The alarm was raised and all crew mustered to conduct a search, with no further sighting of the perpetrators.",
@@ -155,8 +155,8 @@
     "date": "29/07/2024",
     "time": "05:12 LT",
     "coordinates": {
-      "latitude": "01░ 03.50' N",
-      "longitude": "103░ 40.59' E"
+      "latitude": "01° 03.50' N",
+      "longitude": "103° 40.59' E"
     },
     "latitude": 1.058333,
     "longitude": 103.6765
@@ -165,7 +165,7 @@
     "incident_number": "1",
     "ship_information": "Earth Harmony Bulk carrier Panama 22664 9832470",
     "date_time": "21/07/2024 03:40 LT",
-    "position": "MALACCA STRAIT Kuala Tanjung Anchorage, Indonesia 03░ 26.00' N 099░ 27.00' E",
+    "position": "MALACCA STRAIT Kuala Tanjung Anchorage, Indonesia 03° 26.00' N 099° 27.00' E",
     "incident_details": "While at anchor, three perpetrators armed with long knives boarded the ship and entered the engine room. The perpetrators tied up the duty engine crew. After stealing the engine spares, the perpetrators released the duty crew and escaped. The alarm was raised and crew mustered. The incident was reported to the Port Facility through the agent. The message was relayed to Indonesian Marine Police HQ.",
     "consequences": "The duty engine crew was tied up. Engine spare parts were stolen.",
     "crew_action": "Alarm raised and crew mustered",
@@ -182,8 +182,8 @@
     "date": "21/07/2024",
     "time": "03:40 LT",
     "coordinates": {
-      "latitude": "03░ 26.00' N",
-      "longitude": "099░ 27.00' E"
+      "latitude": "03° 26.00' N",
+      "longitude": "099° 27.00' E"
     },
     "latitude": 3.433333,
     "longitude": 99.45

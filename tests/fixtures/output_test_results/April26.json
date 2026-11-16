@@ -3,7 +3,7 @@
     "incident_number": "1",
     "ship_information": "Name Withheld General cargo ship Saint Kitts and Nevis 5014",
     "date_time": "26/04/2026",
-    "position": "INDIAN OCEAN Around 20nm NNE of Garacad, Somalia Somalia 07░ 13.00' N 049░ 32.00' E",
+    "position": "INDIAN OCEAN Around 20nm NNE of Garacad, Somalia Somalia 07° 13.00' N 049° 32.00' E",
     "incident_details": "While underway, the cargo ship was boarded and hijacked by armed persons. The incident is ongoing and being monitored by Authorities.",
     "consequences": "Persons took hostage all crew members and hijacked the ship",
     "crew_action": "NA",
@@ -20,8 +20,8 @@
     "date": "26/04/2026",
     "time": null,
     "coordinates": {
-      "latitude": "07░ 13.00' N",
-      "longitude": "049░ 32.00' E"
+      "latitude": "07° 13.00' N",
+      "longitude": "049° 32.00' E"
     },
     "latitude": 7.216667,
     "longitude": 49.533333
@@ -30,7 +30,7 @@
     "incident_number": "1",
     "ship_information": "Lowlands Island Bulk carrier Panama 36140 9984534",
     "date_time": "09/04/2026 03:40 LT",
-    "position": "MALACCA STRAIT Approximately 3 nm off Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01░ 03.00' N 103░ 39.70' E",
+    "position": "MALACCA STRAIT Approximately 3 nm off Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01° 03.00' N 103° 39.70' E",
     "incident_details": "While underway, four perpetrators were sighted in the engine room. One of the perpetrators carried a knife, and another perpetrator carried a gun-like object and a knife. The ship's general alarm was activated and crew mustered. After conducting a search onboard, the master confirmed there was no further sighting of the perpetrators and some engine spares were stolen. All crew members were accounted for, with no injuries reported. The incident was reported to Singapore Vessel Traffic Information System (VTIS). Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the Singapore Strait (SS). The Republic of Singapore Navy (RSN) and Singapore Police Coast Guard (SPCG) were notified of the incident. Information was shared with the Indonesian authority. The SPCG boarded the ship for security checks at Singapore anchorage, with no perpetrators found onboard.",
     "consequences": "Some engine spares were stolen. The crew were not injured.",
     "crew_action": "The ship's general alarm was activated and crew mustered to conduct a search onboard.",
@@ -47,8 +47,8 @@
     "date": "09/04/2026",
     "time": "03:40 LT",
     "coordinates": {
-      "latitude": "01░ 03.00' N",
-      "longitude": "103░ 39.70' E"
+      "latitude": "01° 03.00' N",
+      "longitude": "103° 39.70' E"
     },
     "latitude": 1.05,
     "longitude": 103.661667
@@ -57,7 +57,7 @@
     "incident_number": "2",
     "ship_information": "HK Tug 8/LKH 2882 Tug Singapore 299 9557537",
     "date_time": "13/04/2026 21:44 LT",
-    "position": "MALACCA STRAIT Approx 3 nm from Pulau Nongsa, Indonesia, in the eastbound lane of the TSS Indonesia 01░ 15.32' N",
+    "position": "MALACCA STRAIT Approx 3 nm from Pulau Nongsa, Indonesia, in the eastbound lane of the TSS Indonesia 01° 15.32' N",
     "incident_details": "While underway, the Master observed a sampan alongside the barge, with approximately two perpetrators on board. The perpetrators subsequently escaped from the barge via the sampan. The perpetrators were not armed. The crew were not injured. Some scraped metals were stolen. The incident was reported to Singapore MPA (flag State).",
     "consequences": "Some scraped metals were stolen. The crew were not injured.",
     "crew_action": "Not stated.",
@@ -66,7 +66,7 @@
     "coastal_state_action": "Not stated",
     "incident_type": "committed",
     "waters": "territorial_waters",
-    "ship_name": "HK Tug 8/LKH 2882 Tug",
+    "ship_name": "HK Tug 8/LKH 2882",
     "ship_type": "Tug",
     "flag": "Singapore",
     "gross_tonnage": 299,
@@ -74,7 +74,7 @@
     "date": "13/04/2026",
     "time": "21:44 LT",
     "coordinates": {
-      "latitude": "01░ 15.32' N",
+      "latitude": "01° 15.32' N",
       "longitude": null
     },
     "latitude": 1.255333,
@@ -84,7 +84,7 @@
     "incident_number": "3",
     "ship_information": "MV Baleno 8 Passenger ship Philippines",
     "date_time": "17/04/2026 16:40 LT",
-    "position": "SOUTH CHINA SEA Waters off Barangay Cuta, Batangas City Philippines 13░ 44.38' N 121░ 02.93' E",
+    "position": "SOUTH CHINA SEA Waters off Barangay Cuta, Batangas City Philippines 13° 44.38' N 121° 02.93' E",
     "incident_details": "While grounded, five perpetrators carried knives boarded the vessel. The perpetrators threatened the crew while escaping. Some metal parts and generator wirings were stolen. One crew member promptly reported the incident to Coast Guard Sub-Station (CGSS) Batangas City when the perpetrators had already fled the vicinity. Upon receiving the report, CGSS Batangas City deployed personnel to render necessary assistance. All five perpetrators were arrested and sent to the station for investigation.",
     "consequences": "Some metal parts and generator wirings were stolen. The crew were threatened.",
     "crew_action": "A crew promptly reported the incident to CGGS Batangas City.",
@@ -101,8 +101,8 @@
     "date": "17/04/2026",
     "time": "16:40 LT",
     "coordinates": {
-      "latitude": "13░ 44.38' N",
-      "longitude": "121░ 02.93' E"
+      "latitude": "13° 44.38' N",
+      "longitude": "121° 02.93' E"
     },
     "latitude": 13.739667,
     "longitude": 121.048833
@@ -111,7 +111,7 @@
     "incident_number": "4",
     "ship_information": "MTT Tahan/MTT Tioman Tug Malaysia 192 1149815",
     "date_time": "19/04/2026 02:00 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Singapore 01░ 08.22' N 103░ 28.26' E",
+    "position": "MALACCA STRAIT Singapore Straits Singapore 01° 08.22' N 103° 28.26' E",
     "incident_details": "Two unauthorised persons boarded a barge under tow. Nearby vessels alerted the tug master who boarded the barge for inspection resulting in the persons escaping. It was reported that two containers onboard the barge were broken into and contents stolen. Incident reported to the local authorities.",
     "consequences": "Two containers onboard the barge were broken into and contents stolen",
     "crew_action": "Incident reported to the local authorities",
@@ -120,7 +120,7 @@
     "coastal_state_action": "NA",
     "incident_type": "committed",
     "waters": "territorial_waters",
-    "ship_name": "MTT Tahan/MTT Tioman Tug",
+    "ship_name": "MTT Tahan/MTT Tioman",
     "ship_type": "Tug",
     "flag": "Malaysia",
     "gross_tonnage": 192,
@@ -128,8 +128,8 @@
     "date": "19/04/2026",
     "time": "02:00 UTC",
     "coordinates": {
-      "latitude": "01░ 08.22' N",
-      "longitude": "103░ 28.26' E"
+      "latitude": "01° 08.22' N",
+      "longitude": "103° 28.26' E"
     },
     "latitude": 1.137,
     "longitude": 103.471
@@ -138,10 +138,10 @@
     "incident_number": "5",
     "ship_information": "Aliado Bulk carrier Liberia 89651 9300570",
     "date_time": "20/04/2026 03:58 LT",
-    "position": "MALACCA STRAIT Approximately 6.3 nm off Pulau Cula, Indonesia, in the eastbound lane of the TSS Indonesia 01░ 04.19' N 103░ 36.66' E",
-    "incident_details": "While underway, one perpetrator was sighted in the engine room. The shipÆs general alarm was activated. All crew mustered and accounted for. A search was conducted with no further sighting of the perpetrators. The crew were not injured and nothing was stolen. The incident was reported to Singapore Vessel Traffic Information System (VTIS). Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the Singapore Strait (SS). The Republic of Singapore Navy (RSN) and Singapore Police Coast Guard (SPCG) were notified of the incident. Information was shared with the Indonesian authority.",
+    "position": "MALACCA STRAIT Approximately 6.3 nm off Pulau Cula, Indonesia, in the eastbound lane of the TSS Indonesia 01° 04.19' N 103° 36.66' E",
+    "incident_details": "While underway, one perpetrator was sighted in the engine room. The ship's general alarm was activated. All crew mustered and accounted for. A search was conducted with no further sighting of the perpetrators. The crew were not injured and nothing was stolen. The incident was reported to Singapore Vessel Traffic Information System (VTIS). Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the Singapore Strait (SS). The Republic of Singapore Navy (RSN) and Singapore Police Coast Guard (SPCG) were notified of the incident. Information was shared with the Indonesian authority.",
     "consequences": "Nothing was stolen. The crew were not injured.",
-    "crew_action": "The shipÆs general alarm was activated. All crew mustered and accounted for. A search was conducted with no further sighting of the perpetrators.",
+    "crew_action": "The ship's general alarm was activated. All crew mustered and accounted for. A search was conducted with no further sighting of the perpetrators.",
     "coastal_authority_report": "Yes The incident was reported to Singapore VTIS.",
     "reporting_state_or_organization": "ReCAAP-ISC",
     "coastal_state_action": "Safety broadcast on anti-piracy watch was initiated to warn all vessels to maintain a vigilant watch at all times in the SS. The RSN and SPCG were notified of the incident. Information was shared with the Indonesian authority.",
@@ -155,8 +155,8 @@
     "date": "20/04/2026",
     "time": "03:58 LT",
     "coordinates": {
-      "latitude": "01░ 04.19' N",
-      "longitude": "103░ 36.66' E"
+      "latitude": "01° 04.19' N",
+      "longitude": "103° 36.66' E"
     },
     "latitude": 1.069833,
     "longitude": 103.611
@@ -165,16 +165,16 @@
     "incident_number": "6",
     "ship_information": "HK Tug 3/LKH 9889 Tug Singapore 253 9399686",
     "date_time": "20/04/2026 16:30 LT",
-    "position": "MALACCA STRAIT In the precautionary area of the Traffic Separation Scheme (TSS) Malaysia 01░ 17.45' N 104░ 09.37' E",
+    "position": "MALACCA STRAIT In the precautionary area of the Traffic Separation Scheme (TSS) Malaysia 01° 17.45' N 104° 09.37' E",
     "incident_details": "While the tug boat towing barge was underway, the Chief Officer noticed a sampan and two perpetrators sighted onboard the barge. The perpetrators subsequently left the barge and escaped in the sampan. Some scrap metal were stolen. The crew were not injured. The vessels continued their voyage, with the master declaring that no assistance was required. The incident was reported to Maritime and Port Authority of Singapore (MPA) (flag State). Singapore Port Operations Control Centre (POCC) confirmed that this information has been shared with the Republic of Singapore Navy's (RSN) Maritime Security Task Force (MSTF), Singapore Police Coast Guard (PCG) and Indonesian authority.",
     "consequences": "Some scrap metal were stolen. The crew were not injured.",
     "crew_action": "Nil",
     "coastal_authority_report": "Yes The incident was reported to Singapore MPA (flag State).",
     "reporting_state_or_organization": "ReCAAP-ISC",
-    "coastal_state_action": "Singapore POCC confirmed that this information has been shared with RSNÆs MSTF, Singapore PCG and Indonesian authority.",
+    "coastal_state_action": "Singapore POCC confirmed that this information has been shared with RSN's MSTF, Singapore PCG and Indonesian authority.",
     "incident_type": "committed",
     "waters": "territorial_waters",
-    "ship_name": "HK Tug 3/LKH 9889 Tug",
+    "ship_name": "HK Tug 3/LKH 9889",
     "ship_type": "Tug",
     "flag": "Singapore",
     "gross_tonnage": 253,
@@ -182,8 +182,8 @@
     "date": "20/04/2026",
     "time": "16:30 LT",
     "coordinates": {
-      "latitude": "01░ 17.45' N",
-      "longitude": "104░ 09.37' E"
+      "latitude": "01° 17.45' N",
+      "longitude": "104° 09.37' E"
     },
     "latitude": 1.290833,
     "longitude": 104.156167
@@ -192,7 +192,7 @@
     "incident_number": "7",
     "ship_information": "Honour 25 Product tanker Palau 1988 1099735",
     "date_time": "21/04/2026 11:40 UTC",
-    "position": "INDIAN OCEAN Around 6nm SSW of Durdura, Somalia Somalia 08░ 56.31' N 050░ 32.84' E",
+    "position": "INDIAN OCEAN Around 6nm SSW of Durdura, Somalia Somalia 08° 56.31' N 050° 32.84' E",
     "incident_details": "While underway, the tanker was boarded and hijacked by 30 persons armed with RPG and AK47s. The incident is ongoing and being monitored by Authorities.",
     "consequences": "Persons took hostage all crew members and hijacked the tanker",
     "crew_action": "NA",
@@ -209,8 +209,8 @@
     "date": "21/04/2026",
     "time": "11:40 UTC",
     "coordinates": {
-      "latitude": "08░ 56.31' N",
-      "longitude": "050░ 32.84' E"
+      "latitude": "08° 56.31' N",
+      "longitude": "050° 32.84' E"
     },
     "latitude": 8.9385,
     "longitude": 50.547333
@@ -219,13 +219,13 @@
     "incident_number": "8",
     "ship_information": "Taipan Tanker Marshall Islands 86505 9996393",
     "date_time": "22/04/2026 00:10 LT",
-    "position": "MALACCA STRAIT Approximately 3.6 nm west off Pulau Cula, Indonesia, in the eastbound lane of the TSS Indonesia 01░ 03.40' N 103░ 37.50' E",
-    "incident_details": "While underway, a crew member sighted four perpetrators with knives in the engine room. The general alarm was activated and all crew mustered and accounted for. A search was conducted with no further sighting of perpetrators. The crew were not injured and some engine spares were stolen. The incident was reported to Singapore Vessel Traffic Information System (VTIS). Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the Singapore Strait (SS). The Republic of Singapore NavyÆs (RSN) Maritime Security Task Force (MSTF) and Singapore Police Coast Guard (SPCG) were notified of the incident. Information was shared with the Indonesian authority.",
+    "position": "MALACCA STRAIT Approximately 3.6 nm west off Pulau Cula, Indonesia, in the eastbound lane of the TSS Indonesia 01° 03.40' N 103° 37.50' E",
+    "incident_details": "While underway, a crew member sighted four perpetrators with knives in the engine room. The general alarm was activated and all crew mustered and accounted for. A search was conducted with no further sighting of perpetrators. The crew were not injured and some engine spares were stolen. The incident was reported to Singapore Vessel Traffic Information System (VTIS). Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the Singapore Strait (SS). The Republic of Singapore Navy's (RSN) Maritime Security Task Force (MSTF) and Singapore Police Coast Guard (SPCG) were notified of the incident. Information was shared with the Indonesian authority.",
     "consequences": "Some engine spares were stolen. The crew were not injured.",
     "crew_action": "The general alarm was activated and all crew mustered and accounted for. A search was conducted with no further sighting of perpetrators onboard.",
     "coastal_authority_report": "Yes The incident was reported to Singapore VTIS.",
     "reporting_state_or_organization": "ReCAAP-ISC",
-    "coastal_state_action": "Safety broadcast on anti-piracy watch was initiated to warn all vessels to maintain a vigilant watch at all times in the SS. The RSNÆs MSTF and SPCG were notified of the incident. Information was shared with the Indonesian authority.",
+    "coastal_state_action": "Safety broadcast on anti-piracy watch was initiated to warn all vessels to maintain a vigilant watch at all times in the SS. The RSN's MSTF and SPCG were notified of the incident. Information was shared with the Indonesian authority.",
     "incident_type": "committed",
     "waters": "territorial_waters",
     "ship_name": "Taipan",
@@ -236,8 +236,8 @@
     "date": "22/04/2026",
     "time": "00:10 LT",
     "coordinates": {
-      "latitude": "01░ 03.40' N",
-      "longitude": "103░ 37.50' E"
+      "latitude": "01° 03.40' N",
+      "longitude": "103° 37.50' E"
     },
     "latitude": 1.056667,
     "longitude": 103.625
@@ -246,9 +246,9 @@
     "incident_number": "1",
     "ship_information": "King Milo Bulk carrier Panama 40850 9609512",
     "date_time": "15/04/2026 LT",
-    "position": "MALACCA STRAIT Bahodopi, Indonesia Anchorage. Indonesia 02░ 47.20' S 122░ 09.39' E",
-    "incident_details": "While at anchor, the ship was boarded by the perpetrators. Some brass items such as fire hose coupling, nozzles, cargo light wires, shipÆs bell and butterfly nuts inside the Bosun Store were stolen. The crew were not injured. The incident was reported to the National Search and Rescue Agency of the coastal States.",
-    "consequences": "Some brass items such as fire hose coupling, nozzles, cargo light wires, shipÆs bell and butterfly nuts inside the Bosun Store were stolen. The crew were not injured.",
+    "position": "MALACCA STRAIT Bahodopi, Indonesia Anchorage. Indonesia 02° 47.20' S 122° 09.39' E",
+    "incident_details": "While at anchor, the ship was boarded by the perpetrators. Some brass items such as fire hose coupling, nozzles, cargo light wires, ship's bell and butterfly nuts inside the Bosun Store were stolen. The crew were not injured. The incident was reported to the National Search and Rescue Agency of the coastal States.",
+    "consequences": "Some brass items such as fire hose coupling, nozzles, cargo light wires, ship's bell and butterfly nuts inside the Bosun Store were stolen. The crew were not injured.",
     "crew_action": "Not stated.",
     "coastal_authority_report": "Yes The incident was reported to the National Search and Rescue Agency of Indonesia.",
     "reporting_state_or_organization": "ReCAAP-ISC",
@@ -263,8 +263,8 @@
     "date": "15/04/2026",
     "time": null,
     "coordinates": {
-      "latitude": "02░ 47.20' S",
-      "longitude": "122░ 09.39' E"
+      "latitude": "02° 47.20' S",
+      "longitude": "122° 09.39' E"
     },
     "latitude": -2.786667,
     "longitude": 122.1565
@@ -273,7 +273,7 @@
     "incident_number": "2",
     "ship_information": "Posh Eagle Tug Singapore 3513 9658252",
     "date_time": "20/04/2026 20:15 LT",
-    "position": "INDIAN OCEAN Outer Anchorage B, near beaching area of Chittagong, Bangladesh Bangladesh 22░ 21.34' N 091░ 41.86' E",
+    "position": "INDIAN OCEAN Outer Anchorage B, near beaching area of Chittagong, Bangladesh Bangladesh 22° 21.34' N 091° 41.86' E",
     "incident_details": "While at anchor, the crew observed unauthorised persons on deck and alerted the bridge. The general alarm was sounded and all crew mustered. Upon detection, the perpetrators fled and jumped into a small boat. A thorough search was conducted. The paint store lock was damaged and 10 cans of paint were stolen. The crew were not injured. The incident was reported to Singapore MPA (flag State).",
     "consequences": "The paint store lock was damaged and 10 cans of paint were stolen. The crew were not injured.",
     "crew_action": "The general alarm was sounded and all crew mustered. A thorough search was conducted.",
@@ -290,8 +290,8 @@
     "date": "20/04/2026",
     "time": "20:15 LT",
     "coordinates": {
-      "latitude": "22░ 21.34' N",
-      "longitude": "091░ 41.86' E"
+      "latitude": "22° 21.34' N",
+      "longitude": "091° 41.86' E"
     },
     "latitude": 22.355667,
     "longitude": 91.697667
@@ -300,9 +300,9 @@
     "incident_number": "3",
     "ship_information": "CS Saker Product tanker Singapore 30038 1046647",
     "date_time": "25/04/2026 20:00 UTC",
-    "position": "MALACCA STRAIT Sandakan Anchorage, Malaysia Singapore 05░ 49.10' N 118░ 08.10' E",
-    "incident_details": "During routine rounds, duty crew onboard an anchored tanker noticed shipÆs properties missing. On reporting the theft to local authorities, the coastguard and marine police boarded the tanker for inspection.",
-    "consequences": "ShipÆs properties were stolen",
+    "position": "MALACCA STRAIT Sandakan Anchorage, Malaysia Singapore 05° 49.10' N 118° 08.10' E",
+    "incident_details": "During routine rounds, duty crew onboard an anchored tanker noticed ship's properties missing. On reporting the theft to local authorities, the coastguard and marine police boarded the tanker for inspection.",
+    "consequences": "Ship's properties were stolen",
     "crew_action": "A search was carried out",
     "coastal_authority_report": "Yes Local authorities",
     "reporting_state_or_organization": "IMBKL",
@@ -317,8 +317,8 @@
     "date": "25/04/2026",
     "time": "20:00 UTC",
     "coordinates": {
-      "latitude": "05░ 49.10' N",
-      "longitude": "118░ 08.10' E"
+      "latitude": "05° 49.10' N",
+      "longitude": "118° 08.10' E"
     },
     "latitude": 5.818333,
     "longitude": 118.135
@@ -327,7 +327,7 @@
     "incident_number": "1",
     "ship_information": "Elfriede General cargo ship Barbados 6395 9300946",
     "date_time": "23/04/2026 07:20 UTC",
-    "position": "INDIAN OCEAN Around 43nm SE of Garacad, Somalia Somalia 06░ 23.80' N 049░ 49.10' E",
+    "position": "INDIAN OCEAN Around 43nm SE of Garacad, Somalia Somalia 06° 23.80' N 049° 49.10' E",
     "incident_details": "Members of an armed security team onboard a ship underway noticed a skiff approaching rapidly. Alarm raised, speed increased, crew mustered in a safe place and the armed team took their positions. At a distance of around 600m meters there was an exchange of fire between the four pirates on the skiff and the armed team, resulting in the pirates aborting and moving away. All crew members are reported safe and unharmed.",
     "consequences": "NA",
     "crew_action": "Armed security team onboard",
@@ -344,8 +344,8 @@
     "date": "23/04/2026",
     "time": "07:20 UTC",
     "coordinates": {
-      "latitude": "06░ 23.80' N",
-      "longitude": "049░ 49.10' E"
+      "latitude": "06° 23.80' N",
+      "longitude": "049° 49.10' E"
     },
     "latitude": 6.396667,
     "longitude": 49.818333

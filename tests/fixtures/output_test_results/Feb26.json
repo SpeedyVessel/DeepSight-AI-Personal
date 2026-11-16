@@ -3,8 +3,8 @@
     "incident_number": "1",
     "ship_information": "Nord Auriga Bulk carrier Singapore 44397 9865556",
     "date_time": "27/02/2026 18:40 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Singapore 01░ 05.70' N 103░ 33.00' E",
-    "incident_details": "Duty engine crew onboard the ship underway noticed three robbers, armed with a knife in the engine room. Alarm raised, PA announcement made and crew mustered. On searching the ship, no robbers were found and all shipÆs items accounted for. The incident was reported to VTIS and the ship was instructed to proceed to the designated anchorage for further investigations. All crew reported safe.",
+    "position": "MALACCA STRAIT Singapore Straits Singapore 01° 05.70' N 103° 33.00' E",
+    "incident_details": "Duty engine crew onboard the ship underway noticed three robbers, armed with a knife in the engine room. Alarm raised, PA announcement made and crew mustered. On searching the ship, no robbers were found and all ship's items accounted for. The incident was reported to VTIS and the ship was instructed to proceed to the designated anchorage for further investigations. All crew reported safe.",
     "consequences": "Nil",
     "crew_action": "Alarm raised, PA announcement made, crew mustered and a search was conducted",
     "coastal_authority_report": "Yes VTIS",
@@ -20,8 +20,8 @@
     "date": "27/02/2026",
     "time": "18:40 UTC",
     "coordinates": {
-      "latitude": "01░ 05.70' N",
-      "longitude": "103░ 33.00' E"
+      "latitude": "01° 05.70' N",
+      "longitude": "103° 33.00' E"
     },
     "latitude": 1.095,
     "longitude": 103.55
@@ -30,7 +30,7 @@
     "incident_number": "1",
     "ship_information": "Sevillia Container ship Portugal 21018 9362712",
     "date_time": "02/02/2026 15:30 UTC",
-    "position": "SOUTH AMERICA (P) Port Rabaul Anchorage, Papua New Guinea Papua New Guinea 04░ 15.10' S 152░ 11.00' E",
+    "position": "SOUTH AMERICA (P) Port Rabaul Anchorage, Papua New Guinea Papua New Guinea 04° 15.10' S 152° 11.00' E",
     "incident_details": "Robbers in a canoe, armed with machetes approached an anchored container ship. Duty crew spotted one robber on deck and immediately raised the alarm. All crew members were instructed to remain inside the accommodation area and secure all access doors. Port authorities contacted but no response received. The incident was also reported to the local agent to notify the authorities. Two life rafts were stolen. The following morning, patrol boats arrived and recovered one of the life rafts, which was opened and unusable. Upon docking, Customs Border Protection officials boarded the ship for further investigations",
     "consequences": "Two life rafts were stolen",
     "crew_action": "Alarm raised and all crew members were instructed to remain inside the accommodation area and secure all access doors",
@@ -47,8 +47,8 @@
     "date": "02/02/2026",
     "time": "15:30 UTC",
     "coordinates": {
-      "latitude": "04░ 15.10' S",
-      "longitude": "152░ 11.00' E"
+      "latitude": "04° 15.10' S",
+      "longitude": "152° 11.00' E"
     },
     "latitude": -4.251667,
     "longitude": 152.183333
@@ -57,7 +57,7 @@
     "incident_number": "2",
     "ship_information": "AS Nora Container ship Marshall Islands 9565340",
     "date_time": "20/02/2026 03:54 LT",
-    "position": "SOUTH CHINA SEA At Manila International Container Terminal (MICT) Anchorage area, Philippines. Philippines 14░ 33.77' N 120░ 49.65' E",
+    "position": "SOUTH CHINA SEA At Manila International Container Terminal (MICT) Anchorage area, Philippines. Philippines 14° 33.77' N 120° 49.65' E",
     "incident_details": "While at anchor, the duty crew noted that the cover of the hawse pipe of the starboard anchor was opened. After informing the 2nd officer, the general alarm, including the typhoon alarm was raised. A search was conducted with no perpetrators found on board. Subsequently, the master ordered an inventory and inspection of the deck equipment. The crew were not injured. Some ship property/stores were stolen. The incident was reported to VTMS Corregidor and Coast Guard Station (CGS) Manila. CGS Manila immediately directed the duty MARPAT team to verify the incident, and advised the Master to strengthen onboard security measures and increase roving duties to prevent similar incidents.",
     "consequences": "Some ship property/stores were stolen. The crew were not injured.",
     "crew_action": "After informing the 2nd officer, the general alarm, including the typhoon alarm was raised. A search was conducted with no perpetrators found on board. Subsequently, the master ordered an inventory and inspection of the deck equipment.",
@@ -74,8 +74,8 @@
     "date": "20/02/2026",
     "time": "03:54 LT",
     "coordinates": {
-      "latitude": "14░ 33.77' N",
-      "longitude": "120░ 49.65' E"
+      "latitude": "14° 33.77' N",
+      "longitude": "120° 49.65' E"
     },
     "latitude": 14.562833,
     "longitude": 120.8275
@@ -84,9 +84,9 @@
     "incident_number": "3",
     "ship_information": "Maersk Vilnius Container ship India 9408956",
     "date_time": "25/02/2026 12:15 LT",
-    "position": "SOUTH CHINA SEA Anchorage waters off Cavite City, Philippines Philippines 14░ 31.08' N 120░ 47.43' E",
-    "incident_details": "While at anchor, the crew noticed that several items, namely cable wires and parts of the shipÆs beam were missing from the ship. The master subsequently confirmed that no other losses or damages were sustained, and that no further assistance was required. The crew were not injured. Upon receipt of the report, Coast Guard Station (CGS) Manila immediately directed Coast Guard Sub-Station (CGSS) Cavite City to conduct maritime patrol (MARPAT) operations and establish contact with the ship. Thereafter, all CGSS within the Cavite area were directed to conduct shore patrols and maintain heightened vigilance, particularly for possible sightings or recovery of the above-mentioned items.",
-    "consequences": "Some cable wires and parts of the shipÆs beam were stolen. The crew were not injured.",
+    "position": "SOUTH CHINA SEA Anchorage waters off Cavite City, Philippines Philippines 14° 31.08' N 120° 47.43' E",
+    "incident_details": "While at anchor, the crew noticed that several items, namely cable wires and parts of the ship's beam were missing from the ship. The master subsequently confirmed that no other losses or damages were sustained, and that no further assistance was required. The crew were not injured. Upon receipt of the report, Coast Guard Station (CGS) Manila immediately directed Coast Guard Sub-Station (CGSS) Cavite City to conduct maritime patrol (MARPAT) operations and establish contact with the ship. Thereafter, all CGSS within the Cavite area were directed to conduct shore patrols and maintain heightened vigilance, particularly for possible sightings or recovery of the above-mentioned items.",
+    "consequences": "Some cable wires and parts of the ship's beam were stolen. The crew were not injured.",
     "crew_action": "The master subsequently confirmed that no other losses or damages were sustained, and that no further assistance was required.",
     "coastal_authority_report": "Yes The incident was reported to Coast Guard Station Manila and Philippine Ports Authority.",
     "reporting_state_or_organization": "ReCAAP ISC via ReCAAP Focal Point (Philippines) (ReCAAP)",
@@ -101,8 +101,8 @@
     "date": "25/02/2026",
     "time": "12:15 LT",
     "coordinates": {
-      "latitude": "14░ 31.08' N",
-      "longitude": "120░ 47.43' E"
+      "latitude": "14° 31.08' N",
+      "longitude": "120° 47.43' E"
     },
     "latitude": 14.518,
     "longitude": 120.7905
@@ -111,8 +111,8 @@
     "incident_number": "4",
     "ship_information": "Maersk Cap Jackson Container ship Singapore 47877 9484560",
     "date_time": "26/02/2026 21:00 LT",
-    "position": "SOUTH CHINA SEA Manila Bay Anchorage, Philippines Philippines 14░ 33.09' N",
-    "incident_details": "While at anchor, a crew member was confronted by six perpetrators, reportedly armed with knives at Bay 02 on the forward part of the ship. The crew was threatened, ordered to remain silent and confined in the bosun store located beneath the forward mooring station. The crew member later freed himself and activated the fire alarm. The perpetrators briefly returned but were unable to gain entry, and subsequently escaped from the ship via the deck leading overboard. An immediate search was conducted onboard, with no perpetrators found onboard. The crew was not injured. Some unsecured items were stolen. Subsequent investigation by ship crew revealed that the padlock and securing arrangement of the bosun store door had been tampered with, indicating forced entry. The stern access to the engineerÆs passageway was also found to have been tampered with. The incident was reported to local Coast Guard and customs authorities.",
+    "position": "SOUTH CHINA SEA Manila Bay Anchorage, Philippines Philippines 14° 33.09' N",
+    "incident_details": "While at anchor, a crew member was confronted by six perpetrators, reportedly armed with knives at Bay 02 on the forward part of the ship. The crew was threatened, ordered to remain silent and confined in the bosun store located beneath the forward mooring station. The crew member later freed himself and activated the fire alarm. The perpetrators briefly returned but were unable to gain entry, and subsequently escaped from the ship via the deck leading overboard. An immediate search was conducted onboard, with no perpetrators found onboard. The crew was not injured. Some unsecured items were stolen. Subsequent investigation by ship crew revealed that the padlock and securing arrangement of the bosun store door had been tampered with, indicating forced entry. The stern access to the engineer's passageway was also found to have been tampered with. The incident was reported to local Coast Guard and customs authorities.",
     "consequences": "Some unsecured items were stolen",
     "crew_action": "An immediate search was conducted onboard without any perpetrators been found.",
     "coastal_authority_report": "Yes An immediate search was conducted onboard without any perpetrators been found.",
@@ -128,7 +128,7 @@
     "date": "26/02/2026",
     "time": "21:00 LT",
     "coordinates": {
-      "latitude": "14░ 33.09' N",
+      "latitude": "14° 33.09' N",
       "longitude": null
     },
     "latitude": 14.5515,

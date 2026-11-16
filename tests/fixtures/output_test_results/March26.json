@@ -30,7 +30,7 @@
     "incident_number": "1",
     "ship_information": "Ocean Radiance Gas carrier - LPG Palau 46021 9194969",
     "date_time": "06/03/2026 19:00 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Singapore 01░ 02.30' N 103░ 40.20' E",
+    "position": "MALACCA STRAIT Singapore Straits Singapore 01° 02.30' N 103° 40.20' E",
     "incident_details": "Seven unauthorised persons armed with knives boarded the tanker underway and entered the engine room. Alarm raised, public address announcement made, crew mustered, and a search was conducted. Incident reported to VTIS and Singapore Coast Guard who then escorted the tanker. All crew safe and nothing reported stolen.",
     "consequences": "Nil",
     "crew_action": "Alarm raised, public address announcement made, crew mustered, and a search was conducted",
@@ -47,8 +47,8 @@
     "date": "06/03/2026",
     "time": "19:00 UTC",
     "coordinates": {
-      "latitude": "01░ 02.30' N",
-      "longitude": "103░ 40.20' E"
+      "latitude": "01° 02.30' N",
+      "longitude": "103° 40.20' E"
     },
     "latitude": 1.038333,
     "longitude": 103.67
@@ -57,7 +57,7 @@
     "incident_number": "2",
     "ship_information": "Darya Tiana Bulk carrier Hong Kong, China 36353 9720316",
     "date_time": "17/03/2026 17:40 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Singapore 01░ 04.00' N 103░ 36.30' E",
+    "position": "MALACCA STRAIT Singapore Straits Singapore 01° 04.00' N 103° 36.30' E",
     "incident_details": "Duty crew onboard a bulk carrier underway identified one unauthorised person boarding via the starboard quarter. Alarm raised and crew mustered. Seeing the crew alertness, four unauthorised persons were seen escaping. Incident reported to VTIS West and Singapore Police Coast Guard boarded the vessel for inspection.",
     "consequences": "Nil",
     "crew_action": "Alarm raised, crew mustered, and a search was carried out",
@@ -74,8 +74,8 @@
     "date": "17/03/2026",
     "time": "17:40 UTC",
     "coordinates": {
-      "latitude": "01░ 04.00' N",
-      "longitude": "103░ 36.30' E"
+      "latitude": "01° 04.00' N",
+      "longitude": "103° 36.30' E"
     },
     "latitude": 1.066667,
     "longitude": 103.605
@@ -84,9 +84,9 @@
     "incident_number": "3",
     "ship_information": "Aristoteles Graecia Bulk carrier Cyprus 44095 9843766",
     "date_time": "18/03/2026 19:45 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Singapore 01░ 02.90' N 103░ 37.70' E",
-    "incident_details": "Duty crew onboard the ship underway noticed four persons armed with knives in the engine room. Alarm raised and crew mustered. Seeing the crew alertness, the persons escaped with stolen shipÆs engine spares and properties. The incident was reported to VTIS, who instructed the ship to proceed to the anchorage for inspection by the Coast Guard.",
-    "consequences": "ShipÆs engine spares and properties were stolen",
+    "position": "MALACCA STRAIT Singapore Straits Singapore 01° 02.90' N 103° 37.70' E",
+    "incident_details": "Duty crew onboard the ship underway noticed four persons armed with knives in the engine room. Alarm raised and crew mustered. Seeing the crew alertness, the persons escaped with stolen ship's engine spares and properties. The incident was reported to VTIS, who instructed the ship to proceed to the anchorage for inspection by the Coast Guard.",
+    "consequences": "Ship's engine spares and properties were stolen",
     "crew_action": "Alarm raised, crew mustered, and a search was carried out",
     "coastal_authority_report": "Yes VTIS",
     "reporting_state_or_organization": "IMBKL",
@@ -101,8 +101,8 @@
     "date": "18/03/2026",
     "time": "19:45 UTC",
     "coordinates": {
-      "latitude": "01░ 02.90' N",
-      "longitude": "103░ 37.70' E"
+      "latitude": "01° 02.90' N",
+      "longitude": "103° 37.70' E"
     },
     "latitude": 1.048333,
     "longitude": 103.628333
@@ -111,13 +111,13 @@
     "incident_number": "4",
     "ship_information": "Hellasship Bulk carrier Liberia 92752 9574236",
     "date_time": "19/03/2026 01:55 LT",
-    "position": "MALACCA STRAIT Approximately 5.7 nm off Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01░ 03.61' N 103░ 37.66' E",
-    "incident_details": "While underway, four perpetrators armed with long knives were sighted in the steering gear room. The ship's general alarm was activated and crew mustered. After conducting a search onboard, master confirmed there was no further sighting of the perpetrators and nothing was stolen. A crew member was slightly injured when running away from the perpetrators with a minor laceration to his head, and the agent arranged for shore medical follow up. The incident was reported to Singapore VTIS. Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the SS. The RSN and SPCG were notified of the incident. Information was shared with the Indonesian authority. The SPCG boarded the ship at Eastern Boarding Ground ôBö (PEBGB) and conducted a search and investigation.",
+    "position": "MALACCA STRAIT Approximately 5.7 nm off Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01° 03.61' N 103° 37.66' E",
+    "incident_details": "While underway, four perpetrators armed with long knives were sighted in the steering gear room. The ship's general alarm was activated and crew mustered. After conducting a search onboard, master confirmed there was no further sighting of the perpetrators and nothing was stolen. A crew member was slightly injured when running away from the perpetrators with a minor laceration to his head, and the agent arranged for shore medical follow up. The incident was reported to Singapore VTIS. Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the SS. The RSN and SPCG were notified of the incident. Information was shared with the Indonesian authority. The SPCG boarded the ship at Eastern Boarding Ground “B” (PEBGB) and conducted a search and investigation.",
     "consequences": "Nothing was stolen. A crew member was slightly injured when running away from the perpetrators with a minor laceration to his head",
     "crew_action": "The ship's general alarm was activated and crew mustered to conduct a search onboard.",
     "coastal_authority_report": "Yes The incident was reported to Singapore VTIS.",
     "reporting_state_or_organization": "ReCAAP-ISC",
-    "coastal_state_action": "Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the SS. The RSN and SPCG were notified of the incident. The SPCG boarded the ship at Eastern Boarding Ground ôBö (PEBGB) and conducted a search and investigation.",
+    "coastal_state_action": "Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the SS. The RSN and SPCG were notified of the incident. The SPCG boarded the ship at Eastern Boarding Ground “B” (PEBGB) and conducted a search and investigation.",
     "incident_type": "committed",
     "waters": "territorial_waters",
     "ship_name": "Hellasship",
@@ -128,8 +128,8 @@
     "date": "19/03/2026",
     "time": "01:55 LT",
     "coordinates": {
-      "latitude": "01░ 03.61' N",
-      "longitude": "103░ 37.66' E"
+      "latitude": "01° 03.61' N",
+      "longitude": "103° 37.66' E"
     },
     "latitude": 1.060167,
     "longitude": 103.627667
@@ -138,7 +138,7 @@
     "incident_number": "5",
     "ship_information": "Taz Bulk carrier Marshall Islands 24184 9703825",
     "date_time": "26/03/2026 18:30 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Singapore 01░ 02.70' N 103░ 38.59' E",
+    "position": "MALACCA STRAIT Singapore Straits Singapore 01° 02.70' N 103° 38.59' E",
     "incident_details": "Five robbers in a small wooden boat approached and boarded the ship underway. They went into the engine room and held the duty oiler hostage, threatening him with a gun and a machete. They demanded to know the location of the engine workshop and took the oiler's flashlight and phone. The robbers told the oiler to stay in the workshop while they searched for valuable items. When an engine alarm went off, the oiler ran to the Engine Control Room, locked himself in, and alerted the OOW. Alarm raised, public announcement made, VTIS informed, and a distress message broadcast. A Singapore navy vessel arrived and conducted a search of the ship with the crew. No robbers were found",
     "consequences": "Oiler taken as hostage",
     "crew_action": "Alarm raised, public announcement made, VTIS informed, and a distress message broadcast",
@@ -155,8 +155,8 @@
     "date": "26/03/2026",
     "time": "18:30 UTC",
     "coordinates": {
-      "latitude": "01░ 02.70' N",
-      "longitude": "103░ 38.59' E"
+      "latitude": "01° 02.70' N",
+      "longitude": "103° 38.59' E"
     },
     "latitude": 1.045,
     "longitude": 103.643167
@@ -165,7 +165,7 @@
     "incident_number": "1",
     "ship_information": "ALS Vesta Container ship Singapore 26374 9525950",
     "date_time": "28/03/2026 07:00 UTC",
-    "position": "SOUTH CHINA SEA Manila anchorage, Philippines Philippines 14░ 35.65' N 120░ 51.70' E",
+    "position": "SOUTH CHINA SEA Manila anchorage, Philippines Philippines 14° 35.65' N 120° 51.70' E",
     "incident_details": "The duty crew on an anchored ship noticed three unauthorized individuals on board. They promptly informed the master. The master instructed more crew members to go to the deck to help. Upon noticing the crew's vigilance, the individuals quickly jumped into the water and escaped. No theft was reported.",
     "consequences": "N/A",
     "crew_action": "The master instructed more crew members to go to the deck to help",
@@ -182,8 +182,8 @@
     "date": "28/03/2026",
     "time": "07:00 UTC",
     "coordinates": {
-      "latitude": "14░ 35.65' N",
-      "longitude": "120░ 51.70' E"
+      "latitude": "14° 35.65' N",
+      "longitude": "120° 51.70' E"
     },
     "latitude": 14.594167,
     "longitude": 120.861667

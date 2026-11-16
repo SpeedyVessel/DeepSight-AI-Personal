@@ -79,6 +79,13 @@ class IMOScraper(BaseScraper):
         "Zanzibar (United Republic of Tanzania)",
     ]
 
+    SHIP_TYPES = [
+        "Fishing vessel", "General cargo ship", "Tug", "Bulk carrier", "Tanker", 
+        "Product tanker", "Passenger ship", "Container ship", "Chemical tanker", "Supply ship", "Oil tanker", 
+        "Ro-ro-cargo ship", "Ore/bulk/oil Carrier", "Ore carrier", "Oil carrier", "Gas carrier - LPG", 
+        "Gas carrier", "Dhow", "Refrigerated cargo carrier"
+    ]
+
     def __init__(self, publisher):
         super().__init__(
             url=(
@@ -250,23 +257,71 @@ class IMOScraper(BaseScraper):
 
         # Camelot fallback is useful on PDFs where pdfplumber's inferred
         # table boundaries are poor. It is optional, not a hard dependency.
+        # if not incidents and camelot is not None:
+        #     camelot_tables = []
+        #     for flavor in ("stream", "lattice"):
+        #         try:
+        #             extracted = camelot.read_pdf(
+        #                 str(pdf_path), pages="all", flavor=flavor
+        #             )
+        #             for table in extracted:
+        #                 rows = table.df.values.tolist()
+        #                 if rows:
+        #                     camelot_tables.append(rows)
+        #             self.logger.info(
+        #                 "Camelot %s found %d tables", flavor, len(extracted)
+        #             )
+        #         except Exception as exc:
+        #             self.logger.warning("Camelot %s extraction failed: %s", flavor, exc)
+        #     incidents = self._tables_to_incidents(camelot_tables)
+
+        # Camelot fallback is useful when pdfplumber fails.
         if not incidents and camelot is not None:
-            camelot_tables = []
+            best_incidents = []
+            best_score = -1
+
             for flavor in ("stream", "lattice"):
                 try:
                     extracted = camelot.read_pdf(
                         str(pdf_path), pages="all", flavor=flavor
                     )
-                    for table in extracted:
-                        rows = table.df.values.tolist()
-                        if rows:
-                            camelot_tables.append(rows)
-                    self.logger.info(
-                        "Camelot %s found %d tables", flavor, len(extracted)
+
+                    camelot_tables = [
+                        table.df.values.tolist()
+                        for table in extracted
+                        if not table.df.empty
+                    ]
+
+                    candidate_incidents = self._tables_to_incidents(camelot_tables)
+
+                    # Prefer the extraction with the most complete ship information.
+                    score = sum(
+                        sum(bool(incident.get(field)) for field in (
+                            "ship_name",
+                            "ship_type",
+                            "flag",
+                            "gross_tonnage",
+                            "imo_number",
+                        ))
+                        for incident in candidate_incidents
                     )
+
+                    self.logger.info(
+                        "Camelot %s found %d incidents (score: %d)",
+                        flavor, len(candidate_incidents), score
+                    )
+
+                    if score > best_score:
+                        best_score = score
+                        best_incidents = candidate_incidents
+
                 except Exception as exc:
-                    self.logger.warning("Camelot %s extraction failed: %s", flavor, exc)
-            incidents = self._tables_to_incidents(camelot_tables)
+                    self.logger.warning(
+                        "Camelot %s extraction failed: %s", flavor, exc
+                    )
+
+            incidents = best_incidents
+
 
         if text_chars == 0:
             raise ValueError(
@@ -370,9 +425,13 @@ class IMOScraper(BaseScraper):
                 coordinates = cls.extract_coordinates(position)
                 ship_data = cls.parse_ship_information(ship_info)
 
+
+
+
                 # Prefer exact values when a report has separate ship columns.
                 if mapped.get("ship_name_part"):
-                    ship_data["ship_name"] = mapped.get("ship_name_part") or None
+                    name_data = cls.parse_ship_information(mapped["ship_name_part"])
+                    ship_data["ship_name"] = name_data["ship_name"]
                 if mapped.get("ship_type_part"):
                     ship_data["ship_type"] = mapped.get("ship_type_part") or None
                 if mapped.get("flag_part"):
@@ -600,8 +659,7 @@ class IMOScraper(BaseScraper):
         if not value:
             return result
 
-        # IMO numbers are seven digits, normally at the end. A few older
-        # entries omit the IMO number, so tonnage can be the final number.
+        # IMO numbers are seven digits, normally at the end, unless ommited (older reports).
         imo_match = re.search(r"(?<!\d)(\d{7})\s*$", value)
         if imo_match:
             result["imo_number"] = imo_match.group(1)
@@ -632,20 +690,30 @@ class IMOScraper(BaseScraper):
         else:
             ship_and_type = text_part
 
-        # When the extractor preserves cell line breaks, ship/type/flag are
-        # sometimes separated by clear spaces. The casing boundary is a fallback.
-        parts = [part.strip() for part in re.split(r"\s{2,}", ship_and_type) if part.strip()]
-        if len(parts) >= 2:
-            result["ship_name"], result["ship_type"] = parts[0], " ".join(parts[1:])
-        else:
-            boundaries = list(re.finditer(r"(?<=[a-z])(?=[A-Z])", ship_and_type))
-            if boundaries:
-                boundary = boundaries[-1]
-                result["ship_name"] = ship_and_type[:boundary.start()].strip() or None
-                result["ship_type"] = ship_and_type[boundary.start():].strip() or None
-            else:
-                result["ship_name"] = ship_and_type or None
+        
+
+        ship_type_match = None
+        # Find all recognised ship types in the extracted text.
+        for ship_type in sorted(cls.SHIP_TYPES, key=len, reverse=True):
+
+            matches = list(re.finditer(
+                r"(?<=\s)" + re.escape(ship_type) + r"(?=\s|$)",
+                ship_and_type,
+                re.IGNORECASE
+            ))
+
+            if matches:
+                ship_type_match = matches[-1]
+                break
+
+        if ship_type_match:
+            result["ship_type"] = ship_type_match.group(0).strip()
+            ship_and_type = ship_and_type[:ship_type_match.start()].strip()
+
+
+        result["ship_name"] = ship_and_type or None
         return result
+        
 
     @staticmethod
     def _safe_int(value: str) -> int | None:

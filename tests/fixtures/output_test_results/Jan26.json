@@ -3,9 +3,9 @@
     "incident_number": "1",
     "ship_information": "Name Withheld Bulk carrier Liberia 107879",
     "date_time": "14/01/2026 19:14 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Singapore 01░ 04.40' N 103░ 41.10' E",
-    "incident_details": "Four robbers armed with knives boarded the ship underway and escaped with stolen shipÆs engine spares. Incident reported to VTIS. Upon arrival at the anchorage, under escort, the Singapore Coast Guard boarded the ship for investigation. All crew members reported safe.",
-    "consequences": "ShipÆs engine spares were stolen",
+    "position": "MALACCA STRAIT Singapore Straits Singapore 01° 04.40' N 103° 41.10' E",
+    "incident_details": "Four robbers armed with knives boarded the ship underway and escaped with stolen ship's engine spares. Incident reported to VTIS. Upon arrival at the anchorage, under escort, the Singapore Coast Guard boarded the ship for investigation. All crew members reported safe.",
+    "consequences": "Ship's engine spares were stolen",
     "crew_action": "SSAS activated",
     "coastal_authority_report": "Yes VTIS Singapore",
     "reporting_state_or_organization": "Singapore PRC relayed the message to Singapore Police Coast Guard & Indonesian Marine Police HQ (IMBKL)",
@@ -20,8 +20,8 @@
     "date": "14/01/2026",
     "time": "19:14 UTC",
     "coordinates": {
-      "latitude": "01░ 04.40' N",
-      "longitude": "103░ 41.10' E"
+      "latitude": "01° 04.40' N",
+      "longitude": "103° 41.10' E"
     },
     "latitude": 1.073333,
     "longitude": 103.685
@@ -30,9 +30,9 @@
     "incident_number": "2",
     "ship_information": "Empress Zonda Bulk carrier Panama 93575 9871787",
     "date_time": "16/01/2026 19:54 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Indonesia 01░ 04.19' N 103░ 40.70' E",
-    "incident_details": "Duty crew onboard a bulk carrier noticed six robbers armed with knives in the engine room. Alarm raised and crew mustered. Seeing the crew alertness, the robbers escaped with the stolen shipÆs engine spares. The incident was reported to VTIS, who then instructed the vessel to proceed to the anchorage for inspection by the Coast Guard.",
-    "consequences": "ShipÆs engine spares were stolen",
+    "position": "MALACCA STRAIT Singapore Straits Indonesia 01° 04.19' N 103° 40.70' E",
+    "incident_details": "Duty crew onboard a bulk carrier noticed six robbers armed with knives in the engine room. Alarm raised and crew mustered. Seeing the crew alertness, the robbers escaped with the stolen ship's engine spares. The incident was reported to VTIS, who then instructed the vessel to proceed to the anchorage for inspection by the Coast Guard.",
+    "consequences": "Ship's engine spares were stolen",
     "crew_action": "Alarm raised and crew mustered",
     "coastal_authority_report": "Yes Yes. VTIS and Singapore Police Coast Guard",
     "reporting_state_or_organization": "PRC relayed the message to Indonesian Marine Police HQ & Singapore Police Coast Guard (IMBKL)",
@@ -47,8 +47,8 @@
     "date": "16/01/2026",
     "time": "19:54 UTC",
     "coordinates": {
-      "latitude": "01░ 04.19' N",
-      "longitude": "103░ 40.70' E"
+      "latitude": "01° 04.19' N",
+      "longitude": "103° 40.70' E"
     },
     "latitude": 1.069833,
     "longitude": 103.678333
@@ -57,7 +57,7 @@
     "incident_number": "3",
     "ship_information": "Hub 21/Manyplus 5 Tug Malaysia 296 9616333",
     "date_time": "19/01/2026 14:55 LT",
-    "position": "MALACCA STRAIT Approximately 6 nm from Pulau Nongsa Beacon, Indonesia Indonesia 01░ 15.98' N 104░ 09.22' E",
+    "position": "MALACCA STRAIT Approximately 6 nm from Pulau Nongsa Beacon, Indonesia Indonesia 01° 15.98' N 104° 09.22' E",
     "incident_details": "While underway, the master of the tug boat observed 3 sampans around the barge and 3 perpetrators on the barge taking scarp metals from the barge. About half an hour later, the perpetrators were sighted left in the sampans. The tug boat and barge continued their voyage and no assistance was required. All crew members were accounted for and without injury. Some scrap metals were stolen. The master reported the incident to Singapore VTIS. Safety broadcasts on anti-piracy watch were initiated to remind all vessels to maintain vigilant watch at all times in the Singapore Strait. Republic of Singapore Navy (RSN) and Singapore Police Coast Guard (PCG) were notified of the incident. Information of the incident was also shared with Indonesian Authority.",
     "consequences": "The crew were not injured. Some scrap metals were stolen.",
     "crew_action": "The master reported the incident to Singapore VTIS.",
@@ -74,8 +74,8 @@
     "date": "19/01/2026",
     "time": "14:55 LT",
     "coordinates": {
-      "latitude": "01░ 15.98' N",
-      "longitude": "104░ 09.22' E"
+      "latitude": "01° 15.98' N",
+      "longitude": "104° 09.22' E"
     },
     "latitude": 1.266333,
     "longitude": 104.153667
@@ -84,9 +84,9 @@
     "incident_number": "4",
     "ship_information": "Penelope Oldendorff Bulk carrier Liberia 63993 9464596",
     "date_time": "27/01/2026 21:40 UTC",
-    "position": "WEST AFRICA Takoradi Anchorage, Ghana Ghana 04░ 53.10' N 001░ 39.70' W",
-    "incident_details": "Duty crew on routine rounds onboard an anchored ship heard voices from the paint store and immediately informed the bridge. Fog horn sounded and port control notified. Seeing the alerted crews, the persons escaped with stolen shipÆs stores in a small boat. Port control dispatched a patrol boat to the vessel for investigation.",
-    "consequences": "ShipÆs stores were stolen",
+    "position": "WEST AFRICA Takoradi Anchorage, Ghana Ghana 04° 53.10' N 001° 39.70' W",
+    "incident_details": "Duty crew on routine rounds onboard an anchored ship heard voices from the paint store and immediately informed the bridge. Fog horn sounded and port control notified. Seeing the alerted crews, the persons escaped with stolen ship's stores in a small boat. Port control dispatched a patrol boat to the vessel for investigation.",
+    "consequences": "Ship's stores were stolen",
     "crew_action": "Alarm raised and crew mustered",
     "coastal_authority_report": "Yes Port Control",
     "reporting_state_or_organization": "PRC relayed the message to the Ghana Navy (IMBKL)",
@@ -101,8 +101,8 @@
     "date": "27/01/2026",
     "time": "21:40 UTC",
     "coordinates": {
-      "latitude": "04░ 53.10' N",
-      "longitude": "001░ 39.70' W"
+      "latitude": "04° 53.10' N",
+      "longitude": "001° 39.70' W"
     },
     "latitude": 4.885,
     "longitude": -1.661667
@@ -111,7 +111,7 @@
     "incident_number": "1",
     "ship_information": "Super Shuttle RoRo 9 Ro-ro-cargo ship Panama 17884 7902647",
     "date_time": "03/01/2026 23:50 LT",
-    "position": "SOUTH CHINA SEA Batangas Anchorage, Philippines Philippines 13░ 46.00' N 120░ 59.00' E",
+    "position": "SOUTH CHINA SEA Batangas Anchorage, Philippines Philippines 13° 46.00' N 120° 59.00' E",
     "incident_details": "While at anchor, perpetrators from one motor banca boarded the ship and stole some cables. The incident was reported to Philippine Coast Guard (PCG) Substation Bauan. The PCG apprehended one perpetrator onboard the motor banca and conducted comprehensive search onboard and apprehended another four perpetrators. The perpetrators were charged under Violation of Article 122 of the revised Penal Code as Amended by R.A 7659- Piracy in General and Mutiny on the High Seas or in Philippine waters.",
     "consequences": "Some cables were stolen.",
     "crew_action": "The incident was reported to PCG Substation Bauan.",
@@ -120,7 +120,7 @@
     "coastal_state_action": "The PCG apprehended one perpetrator onboard the motor banca and conducted comprehensive search onboard the RoRo cargo ship, and apprehended another four perpetrators who were charged.",
     "incident_type": "committed",
     "waters": "port_area",
-    "ship_name": "Super Shuttle Ro 9",
+    "ship_name": "Super Shuttle RoRo 9",
     "ship_type": "Ro-ro-cargo ship",
     "flag": "Panama",
     "gross_tonnage": 17884,
@@ -128,8 +128,8 @@
     "date": "03/01/2026",
     "time": "23:50 LT",
     "coordinates": {
-      "latitude": "13░ 46.00' N",
-      "longitude": "120░ 59.00' E"
+      "latitude": "13° 46.00' N",
+      "longitude": "120° 59.00' E"
     },
     "latitude": 13.766667,
     "longitude": 120.983333
@@ -138,9 +138,9 @@
     "incident_number": "2",
     "ship_information": "Sakizaya Wisdom Bulk carrier Panama 40034 9460590",
     "date_time": "15/01/2026 21:30 UTC",
-    "position": "SOUTH CHINA SEA Bauan Anchorage, Batangas Bay, Philippines Philippines 13░ 45.70' N 120░ 58.40' E",
-    "incident_details": "Unauthorized individuals boarded an anchored ship and escaped with shipÆs properties. The theft was discovered by the duty crew on routine rounds. The coast guard was informed, and they boarded the ship for inspection.",
-    "consequences": "ShipÆs properties were stolen",
+    "position": "SOUTH CHINA SEA Bauan Anchorage, Batangas Bay, Philippines Philippines 13° 45.70' N 120° 58.40' E",
+    "incident_details": "Unauthorized individuals boarded an anchored ship and escaped with ship's properties. The theft was discovered by the duty crew on routine rounds. The coast guard was informed, and they boarded the ship for inspection.",
+    "consequences": "Ship's properties were stolen",
     "crew_action": "Crew mustered and a search was carried out",
     "coastal_authority_report": "Yes Philippines Coast Guard",
     "reporting_state_or_organization": "PRC relayed the message to the Philippines Coast Guard (IMBKL)",
@@ -155,8 +155,8 @@
     "date": "15/01/2026",
     "time": "21:30 UTC",
     "coordinates": {
-      "latitude": "13░ 45.70' N",
-      "longitude": "120░ 58.40' E"
+      "latitude": "13° 45.70' N",
+      "longitude": "120° 58.40' E"
     },
     "latitude": 13.761667,
     "longitude": 120.973333

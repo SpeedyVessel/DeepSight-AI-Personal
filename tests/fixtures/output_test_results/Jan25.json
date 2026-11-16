@@ -3,9 +3,9 @@
     "incident_number": "1",
     "ship_information": "Name Withheld Oil tanker Saudi Arabia 156336",
     "date_time": "07/01/2025 19:30 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Singapore 01░ 07.09' N 103░ 43.09' E",
+    "position": "MALACCA STRAIT Singapore Straits Singapore 01° 07.09' N 103° 43.09' E",
     "incident_details": "Engine room crew noticed footprints and auxiliary engine spare parts missing during routine rounds onboard a tanker underway.",
-    "consequences": "Engine spareÆs stolen",
+    "consequences": "Engine spare's stolen",
     "crew_action": "PA announcement made and crew mustered. A search was carried out.",
     "coastal_authority_report": "No",
     "reporting_state_or_organization": "Singapore PRC relayed the message to Singapore Police Coast Guard.",
@@ -20,8 +20,8 @@
     "date": "07/01/2025",
     "time": "19:30 UTC",
     "coordinates": {
-      "latitude": "01░ 07.09' N",
-      "longitude": "103░ 43.09' E"
+      "latitude": "01° 07.09' N",
+      "longitude": "103° 43.09' E"
     },
     "latitude": 1.118167,
     "longitude": 103.718167
@@ -30,13 +30,13 @@
     "incident_number": "2",
     "ship_information": "Anabela Bulk carrier Liberia 92053 9587350",
     "date_time": "08/01/2025 04:00 LT",
-    "position": "MALACCA STRAIT Approx. 6nm west of Pulau Cula (Indonesia), in the eastbound lane of the Traffic Separation Scheme Indonesia 01░ 03.95' N 103░ 36.83' E",
-    "incident_details": "While underway, four perpetrators armed with a gun were sighted in the engine room. The master raised the alarm and mustered crew to conduct a search onboard, but with no sighting of the perpetrators. Nothing was stolen. All crew members were accounted for, and no injury to the crew was reported. The master reported the incident to Singapore Vessel Traffic Information System (VTIS) West. A safety navigational broadcast was initiated. The Republic of Singapore Navy (RSN)Æs Maritime Security Task Force (MSTF) and Singapore Police Coast Guard (PCG) were notified of the incident. The PCG boarded the ship upon her arrival at Singapore, conducted a search, and no perpetrators were found onboard. Information of the incident was shared with the Indonesian authorities.",
+    "position": "MALACCA STRAIT Approx. 6nm west of Pulau Cula (Indonesia), in the eastbound lane of the Traffic Separation Scheme Indonesia 01° 03.95' N 103° 36.83' E",
+    "incident_details": "While underway, four perpetrators armed with a gun were sighted in the engine room. The master raised the alarm and mustered crew to conduct a search onboard, but with no sighting of the perpetrators. Nothing was stolen. All crew members were accounted for, and no injury to the crew was reported. The master reported the incident to Singapore Vessel Traffic Information System (VTIS) West. A safety navigational broadcast was initiated. The Republic of Singapore Navy (RSN)'s Maritime Security Task Force (MSTF) and Singapore Police Coast Guard (PCG) were notified of the incident. The PCG boarded the ship upon her arrival at Singapore, conducted a search, and no perpetrators were found onboard. Information of the incident was shared with the Indonesian authorities.",
     "consequences": "The crew members were safe. Nothing was stolen.",
     "crew_action": "The master raised the alarm and mustered crew to conduct a search onboard.",
     "coastal_authority_report": "Yes The incident was reported to VTIS West.",
     "reporting_state_or_organization": "Singapore ReCAAP ISC via ReCAAP Focal Point (Singapore) (ReCAAP)",
-    "coastal_state_action": "A safety navigational broadcast was initiated. The RSNÆs MSTF and Singapore PCG were notified of the incident. The PCG boarded the ship upon her arrival at Singapore, conducted a search, and no perpetrators were found onboard. Information of the incident was shared with the Indonesian authorities.",
+    "coastal_state_action": "A safety navigational broadcast was initiated. The RSN's MSTF and Singapore PCG were notified of the incident. The PCG boarded the ship upon her arrival at Singapore, conducted a search, and no perpetrators were found onboard. Information of the incident was shared with the Indonesian authorities.",
     "incident_type": "committed",
     "waters": "territorial_waters",
     "ship_name": "Anabela",
@@ -47,8 +47,8 @@
     "date": "08/01/2025",
     "time": "04:00 LT",
     "coordinates": {
-      "latitude": "01░ 03.95' N",
-      "longitude": "103░ 36.83' E"
+      "latitude": "01° 03.95' N",
+      "longitude": "103° 36.83' E"
     },
     "latitude": 1.065833,
     "longitude": 103.613833
@@ -57,13 +57,13 @@
     "incident_number": "3",
     "ship_information": "Trinity Island Bulk carrier Hong Kong, China 43655 9971903",
     "date_time": "09/01/2025 05:44 LT",
-    "position": "MALACCA STRAIT Approx. 6.4 nm northeast of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01░ 08.10' N 103░ 45.81' E",
-    "incident_details": "(ReCAAP) While underway, six perpetrators armed with knives were sighted in the engine room. The alarm was raised and all ship crew mustered at the bridge. A security search was carried out but no perpetrators were found. Some engine spares were stolen. The crew was not injured. The master reported the incident to Singapore VTIS. A safety navigational broadcast was initiated. The RSNÆs MSTF and Singapore PCG were notified of the incident. The PCG boarded the ship at the anchorage after arrival at Singapore, conducted a search, but no perpetrators were found onboard. Information of the incident was shared with the Indonesian authorities. (IMBKL) Six robbers armed with guns and long knives boarded the ship underway. Duty oiler was taken hostage, tied up and guarded by one robber while the others stole engine spares. Before escaping, the robbers released the oiler, who then informed the Master. General alarm raised, PA announcement made, and crew mustered. Incident reported to VTIS.",
+    "position": "MALACCA STRAIT Approx. 6.4 nm northeast of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01° 08.10' N 103° 45.81' E",
+    "incident_details": "(ReCAAP) While underway, six perpetrators armed with knives were sighted in the engine room. The alarm was raised and all ship crew mustered at the bridge. A security search was carried out but no perpetrators were found. Some engine spares were stolen. The crew was not injured. The master reported the incident to Singapore VTIS. A safety navigational broadcast was initiated. The RSN's MSTF and Singapore PCG were notified of the incident. The PCG boarded the ship at the anchorage after arrival at Singapore, conducted a search, but no perpetrators were found onboard. Information of the incident was shared with the Indonesian authorities. (IMBKL) Six robbers armed with guns and long knives boarded the ship underway. Duty oiler was taken hostage, tied up and guarded by one robber while the others stole engine spares. Before escaping, the robbers released the oiler, who then informed the Master. General alarm raised, PA announcement made, and crew mustered. Incident reported to VTIS.",
     "consequences": "The crew was not injured. Some engine spares were stolen.",
     "crew_action": "The alarm was raised and all ship crew mustered at the bridge and carried out a security search.",
     "coastal_authority_report": "Yes The incident was reported to VTIS.",
     "reporting_state_or_organization": "Singapore ReCAAP ISC via ReCAAP Focal Point (Singapore) (ReCAAP) PRC relayed the message to Singapore Police Coast Guard & Indonesian Marine Police HQ (IMBKL)",
-    "coastal_state_action": "A safety navigational broadcast was initiated. The RSNÆs MSTF and Singapore PCG were notified of the incident. The PCG boarded the ship upon her arrival at Singapore, conducted a search, but no perpetrators were found onboard. Information of the incident was shared with the Indonesian authorities.",
+    "coastal_state_action": "A safety navigational broadcast was initiated. The RSN's MSTF and Singapore PCG were notified of the incident. The PCG boarded the ship upon her arrival at Singapore, conducted a search, but no perpetrators were found onboard. Information of the incident was shared with the Indonesian authorities.",
     "incident_type": "committed",
     "waters": "territorial_waters",
     "ship_name": "Trinity Island",
@@ -74,8 +74,8 @@
     "date": "09/01/2025",
     "time": "05:44 LT",
     "coordinates": {
-      "latitude": "01░ 08.10' N",
-      "longitude": "103░ 45.81' E"
+      "latitude": "01° 08.10' N",
+      "longitude": "103° 45.81' E"
     },
     "latitude": 1.135,
     "longitude": 103.7635
@@ -84,13 +84,13 @@
     "incident_number": "4",
     "ship_information": "Jolanda Bulk carrier Liberia 93742 9724867",
     "date_time": "16/01/2025 02:37 LT",
-    "position": "MALACCA STRAIT Approx. 2.96 nm north of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01░ 05.32' N 103░ 43.25' E",
+    "position": "MALACCA STRAIT Approx. 2.96 nm north of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01° 05.32' N 103° 43.25' E",
     "incident_details": "While underway, the 2nd Engineer saw two perpetrators armed with gun-like objects in the engine room. The master raised the alarm and crew mustered to conduct a search onboard with no sighting of the perpetrators. All crew members were accounted for, and there were no reported injuries. Nothing was stolen. The master reported to Singapore Vessel Traffic Information System (VTIS) West. Safety broadcasts on anti-piracy watch were initiated to warn all ships to maintain a vigilant watch at all times in the Singapore Strait. The Republic of Singapore Navy's (RSN) Maritime Security Task Force (MSTF) and Singapore Police Coast Guard (PCG) were notified of the incident. Information of the incident was shared with the Indonesian authorities.",
     "consequences": "The crew was not injured. Nothing was stolen.",
     "crew_action": "The master raised the alarm and crew mustered to conduct a search onboard with no sighting of the perpetrators.",
     "coastal_authority_report": "Yes The incident was reported to Singapore VTIS West.",
     "reporting_state_or_organization": "Singapore ReCAAP ISC via ReCAAP Focal Point (Singapore) (ReCAAP)",
-    "coastal_state_action": "Safety broadcasts on anti-piracy watch were initiated to warn all ships to maintain a vigilant watch at all times in the Singapore Strait. The RSNÆs MSTF and PCG were notified of the incident. Information of the incident was shared with the Indonesian authorities.",
+    "coastal_state_action": "Safety broadcasts on anti-piracy watch were initiated to warn all ships to maintain a vigilant watch at all times in the Singapore Strait. The RSN's MSTF and PCG were notified of the incident. Information of the incident was shared with the Indonesian authorities.",
     "incident_type": "committed",
     "waters": "territorial_waters",
     "ship_name": "Jolanda",
@@ -101,8 +101,8 @@
     "date": "16/01/2025",
     "time": "02:37 LT",
     "coordinates": {
-      "latitude": "01░ 05.32' N",
-      "longitude": "103░ 43.25' E"
+      "latitude": "01° 05.32' N",
+      "longitude": "103° 43.25' E"
     },
     "latitude": 1.088667,
     "longitude": 103.720833
@@ -111,13 +111,13 @@
     "incident_number": "5",
     "ship_information": "Golden Calvus Bulk carrier Marshall Islands 94185 9743174",
     "date_time": "19/01/2025 05:05 LT",
-    "position": "MALACCA STRAIT Approx. 3.7 nm northwest of Batu Berhanti, (Indonesia), in the eastbound lane of the TSS Indonesia 01░ 10.64' N 103░ 49.31' E",
-    "incident_details": "While underway, six perpetrators armed with parangs were sighted in the engine room. The master raised alarm and all crew mustered to conduct a search with no sighting of the perpetrators. The Chief EngineerÆs hands were tied with rubber tubing and therefore experienced pain in the wrists. Some engine spares were stolen. The master reported the incident to Singapore VTIS. Safety broadcasts on anti-piracy watch were initiated to warn all ships to maintain a vigilant watch at all times in the Singapore Strait. The RSNÆs MSTF and Singapore PCG were notified of the incident. The PCG boarded the ship at the anchorage upon her arrival at Singapore, conducted a search, but no perpetrators were found onboard. Information of the incident was shared with the Indonesian authorities.",
-    "consequences": "The Chief EngineerÆs hands were tied with rubber tubing and experienced pain in the wrists. Some engine spares were stolen.",
+    "position": "MALACCA STRAIT Approx. 3.7 nm northwest of Batu Berhanti, (Indonesia), in the eastbound lane of the TSS Indonesia 01° 10.64' N 103° 49.31' E",
+    "incident_details": "While underway, six perpetrators armed with parangs were sighted in the engine room. The master raised alarm and all crew mustered to conduct a search with no sighting of the perpetrators. The Chief Engineer's hands were tied with rubber tubing and therefore experienced pain in the wrists. Some engine spares were stolen. The master reported the incident to Singapore VTIS. Safety broadcasts on anti-piracy watch were initiated to warn all ships to maintain a vigilant watch at all times in the Singapore Strait. The RSN's MSTF and Singapore PCG were notified of the incident. The PCG boarded the ship at the anchorage upon her arrival at Singapore, conducted a search, but no perpetrators were found onboard. Information of the incident was shared with the Indonesian authorities.",
+    "consequences": "The Chief Engineer's hands were tied with rubber tubing and experienced pain in the wrists. Some engine spares were stolen.",
     "crew_action": "The alarm was raised and all ship crew mustered to conduct a search.",
     "coastal_authority_report": "Yes The incident was reported to VTIS.",
     "reporting_state_or_organization": "Singapore ReCAAP ISC via ReCAAP Focal Point (Singapore (ReCAAP)",
-    "coastal_state_action": "Safety broadcasts on anti-piracy watch were initiated to warn all ships to maintain a vigilant watch at all times in the Singapore Strait. The RSNÆs MSTF and Singapore PCG were notified of the incident. The PCG boarded the ship at the anchorage upon her arrival at Singapore, conducted a search, but no perpetrators were found onboard. Information of the incident was shared with the Indonesian authorities.",
+    "coastal_state_action": "Safety broadcasts on anti-piracy watch were initiated to warn all ships to maintain a vigilant watch at all times in the Singapore Strait. The RSN's MSTF and Singapore PCG were notified of the incident. The PCG boarded the ship at the anchorage upon her arrival at Singapore, conducted a search, but no perpetrators were found onboard. Information of the incident was shared with the Indonesian authorities.",
     "incident_type": "committed",
     "waters": "territorial_waters",
     "ship_name": "Golden Calvus",
@@ -128,8 +128,8 @@
     "date": "19/01/2025",
     "time": "05:05 LT",
     "coordinates": {
-      "latitude": "01░ 10.64' N",
-      "longitude": "103░ 49.31' E"
+      "latitude": "01° 10.64' N",
+      "longitude": "103° 49.31' E"
     },
     "latitude": 1.177333,
     "longitude": 103.821833
@@ -138,7 +138,7 @@
     "incident_number": "6",
     "ship_information": "Delfin Bulk carrier Portugal 44425 9749867",
     "date_time": "22/01/2025 02:30 LT",
-    "position": "MALACCA STRAIT Approx. 6.8 nm west of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01░ 03.90' N 103░ 36.70' E",
+    "position": "MALACCA STRAIT Approx. 6.8 nm west of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01° 03.90' N 103° 36.70' E",
     "incident_details": "(ReCAAP) While underway, five to six perpetrators armed with gun-like objects and knives were sighted in the engine room. The alarm was raised and a search was conducted. No perpetrator was found onboard. All crew members were accounted for with no injuries. Some generator parts were found missing. The incident was reported to Singapore Vessel Traffic Information System (VTIS) West. Safety broadcast was initiated. The Republic of Singapore Navy (RSN) and Singapore Police Coast Guard (PCG) were notified of the incident. PCG boarded the ship upon her arrival at the anchorage. No perpetrator was found. Information of the incident was shared with the Indonesian authorities. (IMBKL) Six robbers armed with a gun and long knives boarded a bulk carrier underway. They entered the engine room and took the 2/E and a wiper hostage and tied them up in the engine room workshop. One of the robbers stood guard over the crew while the others stole spare parts prior to escaping. The 2/E managed to free himself and informed the Master, who then contacted the VTIS. The C/E, Bosun and an AB were tasked with searching the vessel, but no robbers were found. The vessel was escorted to the anchorage area by a warship and two coast guard vessels, where the coast guard conducted an inspection.",
     "consequences": "The crew was not injured. Some generator parts were found missing.",
     "crew_action": "The alarm was raised and a search was conducted with no sighting of perpetrators.",
@@ -155,8 +155,8 @@
     "date": "22/01/2025",
     "time": "02:30 LT",
     "coordinates": {
-      "latitude": "01░ 03.90' N",
-      "longitude": "103░ 36.70' E"
+      "latitude": "01° 03.90' N",
+      "longitude": "103° 36.70' E"
     },
     "latitude": 1.065,
     "longitude": 103.611667
@@ -165,7 +165,7 @@
     "incident_number": "7",
     "ship_information": "Shidai 9 Bulk carrier China 40913 9591703",
     "date_time": "26/01/2025 01:35 LT",
-    "position": "MALACCA STRAIT Approximately 3.2 nm west of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01░ 03.20' N 103░ 39.70' E",
+    "position": "MALACCA STRAIT Approximately 3.2 nm west of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01° 03.20' N 103° 39.70' E",
     "incident_details": "While underway, five perpetrators were sighted on the poop deck. The alarm was raised and all crew mustered to conduct a search. No perpetrator was found onboard. All crew members were accounted for with no injuries. Nothing was stolen. The incident was reported to Singapore VTIS West. Safety broadcast was initiated. RSN and PCG were notified of the incident. PCG boarded the ship upon her arrival at the anchorage. A search was conducted and no perpetrator was found. Information of the incident was shared with the Indonesian authorities.",
     "consequences": "The crew was not injured. Nothing was stolen.",
     "crew_action": "The alarm was raised and crew mustered to conduct a search onboard with no sighting of perpetrators.",
@@ -182,8 +182,8 @@
     "date": "26/01/2025",
     "time": "01:35 LT",
     "coordinates": {
-      "latitude": "01░ 03.20' N",
-      "longitude": "103░ 39.70' E"
+      "latitude": "01° 03.20' N",
+      "longitude": "103° 39.70' E"
     },
     "latitude": 1.053333,
     "longitude": 103.661667
@@ -192,7 +192,7 @@
     "incident_number": "8",
     "ship_information": "Asian Enterprise General cargo ship Saint Kitts and Nevis 25676 9074822",
     "date_time": "26/01/2025 02:15 LT",
-    "position": "MALACCA STRAIT Approx. 2.7 nm west of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01░ 03.29' N 103░ 40.20' E",
+    "position": "MALACCA STRAIT Approx. 2.7 nm west of Pulau Cula (Indonesia), in the eastbound lane of the TSS Indonesia 01° 03.29' N 103° 40.20' E",
     "incident_details": "While underway, two perpetrators armed with a gun-like object were sighted on the poop deck. The general alarm was raised and all crew mustered to conduct a search. No perpetrator was found onboard. All crew members were accounted for with no injuries. Some engine spares were stolen. The incident was reported to Singapore VTIS West. Safety broadcast was initiated. RSN and PCG were notified of the incident. PCG boarded the ship upon her arrival at the anchorage. A search was conducted and no perpetrator was found. Information of the incident was shared with the Indonesian authorities.",
     "consequences": "The crew was not injured. Some engine spares were stolen.",
     "crew_action": "The general alarm was raised and crew mustered to conduct a search onboard with no sighting of perpetrators.",
@@ -209,8 +209,8 @@
     "date": "26/01/2025",
     "time": "02:15 LT",
     "coordinates": {
-      "latitude": "01░ 03.29' N",
-      "longitude": "103░ 40.20' E"
+      "latitude": "01° 03.29' N",
+      "longitude": "103° 40.20' E"
     },
     "latitude": 1.054833,
     "longitude": 103.67
@@ -219,7 +219,7 @@
     "incident_number": "9",
     "ship_information": "Bristol Tanker Greece 80222 9941879",
     "date_time": "28/01/2025 15:49 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Indonesia 01░ 07.00' N 103░ 44.59' E",
+    "position": "MALACCA STRAIT Singapore Straits Indonesia 01° 07.00' N 103° 44.59' E",
     "incident_details": "Duty crew onboard the tanker underway noticed a wooden boat approaching, hooking on a ladder and three unauthorised individuals armed with long knives boarding. Alarm raised, all lights switched on and crew mustered. Hearing the alerted crew the individuals escaped. Incident reported to VTIS Central. Crew conducted a search, nothing was reported missing.",
     "consequences": "NIL",
     "crew_action": "Alarm raised, all lights switched on and crew mustered.",
@@ -236,8 +236,8 @@
     "date": "28/01/2025",
     "time": "15:49 UTC",
     "coordinates": {
-      "latitude": "01░ 07.00' N",
-      "longitude": "103░ 44.59' E"
+      "latitude": "01° 07.00' N",
+      "longitude": "103° 44.59' E"
     },
     "latitude": 1.116667,
     "longitude": 103.743167
@@ -246,7 +246,7 @@
     "incident_number": "1",
     "ship_information": "Nord Maverick Product tanker Marshall Islands 29723 9877559",
     "date_time": "02/01/2025 21:42 UTC",
-    "position": "WEST AFRICA Lagos Port, Nigeria Nigeria 06░ 26.10' N 003░ 18.89' E",
+    "position": "WEST AFRICA Lagos Port, Nigeria Nigeria 06° 26.10' N 003° 18.89' E",
     "incident_details": "Duty crew onboard a berthed tanker spotted four unauthorised persons onboard the vessel. Seeing the alerted crew, the persons escaped without stealing anything. The incident was reported to Port Authorities.",
     "consequences": "Nil",
     "crew_action": "Nil",
@@ -263,8 +263,8 @@
     "date": "02/01/2025",
     "time": "21:42 UTC",
     "coordinates": {
-      "latitude": "06░ 26.10' N",
-      "longitude": "003░ 18.89' E"
+      "latitude": "06° 26.10' N",
+      "longitude": "003° 18.89' E"
     },
     "latitude": 6.435,
     "longitude": 3.314833
@@ -273,9 +273,9 @@
     "incident_number": "2",
     "ship_information": "Ceylon Breeze Bulk carrier Sri Lanka 36432 9734563",
     "date_time": "12/01/2025 18:50 UTC",
-    "position": "INDIAN OCEAN Payra Outer Anchorage, Bangladesh Bangladesh 21░ 19.20' N 090░ 04.28' E",
+    "position": "INDIAN OCEAN Payra Outer Anchorage, Bangladesh Bangladesh 21° 19.20' N 090° 04.28' E",
     "incident_details": "Eight robbers, in a wooden boat, armed with knives and steel bars boarded an anchored ship using hooks attached with ropes. They overpowered the duty AB on rounds, tied him up and broke into the forecastle and paint lockers. Another duty crew noticed the robbers and informed the bridge. Alarm raised, PA announcement made, and crew mustered. Upon hearing the alarm and seeing the crew's alertness, the robbers escaped with stolen ship's properties and stores. Port control and the navy were informed.",
-    "consequences": "Robbers overpowered the duty AB on rounds, tied him up and broke into the forecastle and paint lockers. ShipÆs properties and stores were stolen.",
+    "consequences": "Robbers overpowered the duty AB on rounds, tied him up and broke into the forecastle and paint lockers. Ship's properties and stores were stolen.",
     "crew_action": "Alarm raised, PA announcement made, and crew mustered.",
     "coastal_authority_report": "Yes Port Control and Bangladesh Navy",
     "reporting_state_or_organization": "Bangladesh PRC relayed the message to Bangladesh Coast Guard. (IMBKL)",
@@ -290,8 +290,8 @@
     "date": "12/01/2025",
     "time": "18:50 UTC",
     "coordinates": {
-      "latitude": "21░ 19.20' N",
-      "longitude": "090░ 04.28' E"
+      "latitude": "21° 19.20' N",
+      "longitude": "090° 04.28' E"
     },
     "latitude": 21.32,
     "longitude": 90.071333
@@ -300,12 +300,12 @@
     "incident_number": "3",
     "ship_information": "Ametrine Valor Supply ship Vanuatu 1733 9562374",
     "date_time": "13/01/2025 19:10 UTC",
-    "position": "WEST AFRICA Abidjan Inner Anchorage, Ivory Coast C⌠te d'Ivoire 05░ 16.21' N 004░ 02.05' W",
+    "position": "WEST AFRICA Abidjan Inner Anchorage, Ivory Coast Côte d'Ivoire 05° 16.21' N 004° 02.05' W",
     "incident_details": "A robber armed with a knife boarded an anchored vessel and escaped with a stolen mobile phone. Crew are reported safe.",
     "consequences": "Mobile phone was stolen.",
     "crew_action": "NA",
     "coastal_authority_report": "Yes -",
-    "reporting_state_or_organization": "C⌠te d'Ivoire PRC received the incident report from the Authorities. (IMBKL)",
+    "reporting_state_or_organization": "Côte d'Ivoire PRC received the incident report from the Authorities. (IMBKL)",
     "coastal_state_action": "NA",
     "incident_type": "committed",
     "waters": "port_area",
@@ -317,8 +317,8 @@
     "date": "13/01/2025",
     "time": "19:10 UTC",
     "coordinates": {
-      "latitude": "05░ 16.21' N",
-      "longitude": "004░ 02.05' W"
+      "latitude": "05° 16.21' N",
+      "longitude": "004° 02.05' W"
     },
     "latitude": 5.270167,
     "longitude": -4.034167
@@ -327,7 +327,7 @@
     "incident_number": "4",
     "ship_information": "Golden Curl Chemical tanker Singapore 11254 9348522",
     "date_time": "17/01/2025 17:36 LT",
-    "position": "MALACCA STRAIT Belawan Anchorage Area No. 6, Indonesia Indonesia 03░ 55.79' N 098░ 44.50' E",
+    "position": "MALACCA STRAIT Belawan Anchorage Area No. 6, Indonesia Indonesia 03° 55.79' N 098° 44.50' E",
     "incident_details": "While at anchor, a crew member spotted two perpetrators on port side main deck near accommodation area. The crew member immediately alerted the bridge of the incident and general alarm was sounded. The two perpetrators immediately jumped onto a boat waiting along the ship. Ropes with hook were used to board the ship. A search was conducted onboard. The crew was not injured. Some unsecured items onboard were stolen. The incident was reported to Belawan VTS.",
     "consequences": "The crew was not injured. Some unsecured items onboard were stolen.",
     "crew_action": "The general alarm was sounded and a search was conducted onboard.",
@@ -344,8 +344,8 @@
     "date": "17/01/2025",
     "time": "17:36 LT",
     "coordinates": {
-      "latitude": "03░ 55.79' N",
-      "longitude": "098░ 44.50' E"
+      "latitude": "03° 55.79' N",
+      "longitude": "098° 44.50' E"
     },
     "latitude": 3.929833,
     "longitude": 98.741667
@@ -354,7 +354,7 @@
     "incident_number": "5",
     "ship_information": "Chinook Bulk carrier Panama 51265 9476537",
     "date_time": "23/01/2025 18:54 UTC",
-    "position": "MALACCA STRAIT Balikpapan Anchorage, Singapore Singapore 01░ 21.89' S 116░ 58.70' E",
+    "position": "MALACCA STRAIT Balikpapan Anchorage, Singapore Singapore 01° 21.89' S 116° 58.70' E",
     "incident_details": "Six robbers armed with hammers boarded an anchored ship. Duty crew on routine rounds spotted the robbers and informed the bridge. Alarm raised and crew mustered. Seeing the crew's alertness, the robbers escaped empty- handed. The incident was reported to Balikpapan VTS, who then dispatched a patrol boat to the vessel.",
     "consequences": "Nil",
     "crew_action": "Alarmed raised, crew mustered, and informed VTS.",
@@ -371,8 +371,8 @@
     "date": "23/01/2025",
     "time": "18:54 UTC",
     "coordinates": {
-      "latitude": "01░ 21.89' S",
-      "longitude": "116░ 58.70' E"
+      "latitude": "01° 21.89' S",
+      "longitude": "116° 58.70' E"
     },
     "latitude": -1.364833,
     "longitude": 116.978333
@@ -381,10 +381,10 @@
     "incident_number": "6",
     "ship_information": "Success Tanker India 29335 9285718",
     "date_time": "27/01/2025 16:20 UTC",
-    "position": "MALACCA STRAIT OPL Kakinada, India India 16░ 54.54' N 082░ 25.27' E",
-    "incident_details": "Duty AB on routine rounds onboard an anchored tanker noticed two unlit boats near the bow and an unauthorised person on the forecastle deck. Alarm raised, shipÆs horn sounded, crew mustered and moved towards the forecastle. Seeing the alerted crew, the person escaped with stolen stores.",
-    "consequences": "ShipÆs stores stolen",
-    "crew_action": "Alarm raised, shipÆs horn sounded, crew mustered and moved towards the forecastle.",
+    "position": "MALACCA STRAIT OPL Kakinada, India India 16° 54.54' N 082° 25.27' E",
+    "incident_details": "Duty AB on routine rounds onboard an anchored tanker noticed two unlit boats near the bow and an unauthorised person on the forecastle deck. Alarm raised, ship's horn sounded, crew mustered and moved towards the forecastle. Seeing the alerted crew, the person escaped with stolen stores.",
+    "consequences": "Ship's stores stolen",
+    "crew_action": "Alarm raised, ship's horn sounded, crew mustered and moved towards the forecastle.",
     "coastal_authority_report": "Yes Port Control",
     "reporting_state_or_organization": "India PRC relayed the message to Indian Coast Guard HQ & Coast Guard Chennai, India.",
     "coastal_state_action": "NA",
@@ -398,8 +398,8 @@
     "date": "27/01/2025",
     "time": "16:20 UTC",
     "coordinates": {
-      "latitude": "16░ 54.54' N",
-      "longitude": "082░ 25.27' E"
+      "latitude": "16° 54.54' N",
+      "longitude": "082° 25.27' E"
     },
     "latitude": 16.909,
     "longitude": 82.421167

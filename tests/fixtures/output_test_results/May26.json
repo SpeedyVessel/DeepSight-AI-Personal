@@ -3,7 +3,7 @@
     "incident_number": "1",
     "ship_information": "Name Withheld Product tanker Togo 1986",
     "date_time": "02/05/2026 05:00 UTC",
-    "position": "INDIAN OCEAN Around 12nm South of Qana Port Terminal, Shabwa, Yemen Yemen 13░ 49.00' N 048░ 28.00' E",
+    "position": "INDIAN OCEAN Around 12nm South of Qana Port Terminal, Shabwa, Yemen Yemen 13° 49.00' N 048° 28.00' E",
     "incident_details": "Nine-armed persons boarded, hijacked, and took hostage the crew on an anchored tanker. Reports indicate the tanker to be heading towards the Somali Coast. Local and international Authorities are investigating.",
     "consequences": "Armed persons took hostage 12 crew members and hijacked the tanker",
     "crew_action": "NA",
@@ -20,8 +20,8 @@
     "date": "02/05/2026",
     "time": "05:00 UTC",
     "coordinates": {
-      "latitude": "13░ 49.00' N",
-      "longitude": "048░ 28.00' E"
+      "latitude": "13° 49.00' N",
+      "longitude": "048° 28.00' E"
     },
     "latitude": 13.816667,
     "longitude": 48.466667
@@ -30,7 +30,7 @@
     "incident_number": "2",
     "ship_information": "CNC Neptune Container ship Singapore 18652 9836658",
     "date_time": "07/05/2026 23:35 LT",
-    "position": "IINDIAN OCEAN Chittagong Outer Anchorage, Bangladesh Bangladesh 21░ 50.07' N 091░ 44.51' E",
+    "position": "IINDIAN OCEAN Chittagong Outer Anchorage, Bangladesh Bangladesh 21° 50.07' N 091° 44.51' E",
     "incident_details": "While at anchor, the deck watchmen observed eight to ten perpetrators armed with long knives boarding the starboard aft deck. One of the perpetrators advanced aggressively, forcing the watchmen to retreat to the port quarter who then raised the alarm. The officer of the Watch (OOW) immediately notified the Master and crew. The ship attempted to contact the Bangladesh Navy and Port Control but with no response. The OOW then observed the perpetrators fleeing from the starboard quarter in two long wooden boats. A subsequent search confirmed no perpetrators remained onboard, but 2900 litres of assorted paint were stolen. The crew were not injured. The incident has been reported to local authorities as well as Maritime and Port Authority of Singapore (MPA) (flag State).",
     "consequences": "2900 litres of assorted paint were stolen. T he crew were not injured",
     "crew_action": "The ship attempted to contact the Bangladesh Navy and Port Control but with no response. A subsequent search confirmed no perpetrators remained onboard, but 2900 litres of assorted paint were stolen.",
@@ -47,8 +47,8 @@
     "date": "07/05/2026",
     "time": "23:35 LT",
     "coordinates": {
-      "latitude": "21░ 50.07' N",
-      "longitude": "091░ 44.51' E"
+      "latitude": "21° 50.07' N",
+      "longitude": "091° 44.51' E"
     },
     "latitude": 21.8345,
     "longitude": 91.741833
@@ -57,7 +57,7 @@
     "incident_number": "3",
     "ship_information": "Broompark Bulk carrier United Kingdom 25171 9989247",
     "date_time": "12/05/2026 17:30 UTC",
-    "position": "MALACCA STRAIT Singapore Straits Singapore 01░ 03.05' N 103░ 38.06' E",
+    "position": "MALACCA STRAIT Singapore Straits Singapore 01° 03.05' N 103° 38.06' E",
     "incident_details": "While underway, a perpetrator armed with a knife was sighted in the engine room workshop. The perpetrator attempted to threaten the engine room watchkeeping staff, who ran away and secured himself in the engine control room. The master was informed and the general alarm was activated. T he agent of vessel reported to Maritime and Port Authority of Singapore (MPA). Safety broadcast on anti-piracy watch was carried out to warn all vessels to maintain a vigilant watch at all times in the Singapore Strait (SS).",
     "consequences": "Nothing was stolen T he crew members were not injured.",
     "crew_action": "All crew mustered and a search was conducted, with no further sighting of the perpetrators.",
@@ -74,8 +74,8 @@
     "date": "12/05/2026",
     "time": "17:30 UTC",
     "coordinates": {
-      "latitude": "01░ 03.05' N",
-      "longitude": "103░ 38.06' E"
+      "latitude": "01° 03.05' N",
+      "longitude": "103° 38.06' E"
     },
     "latitude": 1.050833,
     "longitude": 103.634333
