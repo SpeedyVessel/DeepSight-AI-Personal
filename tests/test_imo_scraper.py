@@ -1,5 +1,9 @@
 # Tests the IMO scraper against 10 saved PDF reports.
 # Uses real PDF parsing, but a fake publisher so RabbitMQ and Docker do not need to be running.
+#pytest -v test_imo_scraper.py  to run the tests
+#pytest -vv test_imo_scraper.py -k "test_imo_report[Mmyy]" to run a single test (e.g. May26).  
+#to add new test cases, add the PDF to the imo_pdfs folder and the expected output to the output_test_results folder. json must me manually verified as the expected output.
+
 from unittest.mock import MagicMock
 import sys
 import json
@@ -15,7 +19,7 @@ from data_collector.src.core.imo.imo_scraper import IMOScraper
 TEST_DIR = Path(__file__).resolve().parent / "fixtures"
 PDF_DIR = TEST_DIR / "imo_pdfs"
 EXPECTED_DIR = TEST_DIR / "output_test_results"
-# Get all PDF files.
+# Get all PDF files in the directory.
 PDF_FILES = sorted(PDF_DIR.glob("*.pdf"))
 
 # Create the scraper with a fake RabbitMQ publisher.
@@ -40,6 +44,7 @@ def load_expected_output(pdf_name):
 # Compare actual and expected results.
 def test_expected_number_of_pdfs():
 
+    #10 PDFs expected, if test cases are added, this number must be updated.
     assert len(PDF_FILES) == 10, (
         f"Expected 10 IMO PDFs, found {len(PDF_FILES)}"
     )
@@ -54,6 +59,7 @@ def test_imo_report(scraper, pdf_file):
         f"{report_name} did not return a list"
     )
 
+    #Necessary fields are incident_number, date, and ship_name. If any of these are missing, the test fails.
     for index, incident in enumerate(actual_output):
         assert incident.get("incident_number"), (
             f"{report_name} incident {index} is missing incident_number"
@@ -69,6 +75,8 @@ def test_imo_report(scraper, pdf_file):
     assert normalise_text(actual_output) == normalise_text(expected_output), (
         f"{report_name}: Parsed output does not match expected output"
     )
+
+# Normalize text for comparison, replacing special characters with standard ones.
 def normalise_text(value):
 
     if isinstance(value, str):
