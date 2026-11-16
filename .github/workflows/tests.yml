@@ -58,6 +58,7 @@ jobs:
           pip install -r fastapi_server/requirements.txt
           pip install -r data_processor/requirements.txt
           pip install -r rag_sqlite_app/requirements.txt
+          pip install -r data_collector/requirements.txt
 
           pip install requests pika mgrs pandas
 
