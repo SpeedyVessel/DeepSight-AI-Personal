@@ -600,7 +600,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                             marginTop: 6,
                         }}
                     >
-                        Severity is based on violence level including number 
+                        Severity is based on violence level, including number 
                         of injuries and deaths.
                     </div>
                 </div>
