@@ -10,6 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from contextlib import asynccontextmanager
+import time
+from fastapi import Request
+from concurrent.futures import ProcessPoolExecutor
 
 logging.basicConfig(
     level=logging.INFO,
@@ -28,6 +31,36 @@ rmq_host = os.getenv('RMQ_HOST', 'rmq_broker')
 
 max_retries = 10
 retry_delay = 3
+
+# Create one shared pool of worker processes when the server starts
+# Splits work amongst multiple cores for slightly faster efficiency
+cpu_executor = ProcessPoolExecutor(max_workers=4)
+
+def process_incident_chunk(chunk_data):
+    """Top-level helper to convert MGRS coordinates in a separate CPU process."""
+    columns, rows = chunk_data
+    converter = mgrs.MGRS()
+    valid_incidents = []
+
+    for row in rows:
+        incident = dict(zip(columns, row))
+        lat = incident.get("latitude")
+        lon = incident.get("longitude")
+        grid = incident.get("grid")
+
+        if (lat is None or lon is None) and grid:
+            try:
+                clean_grid = "".join(grid.split()).upper()
+                lat, lon = converter.toLatLon(clean_grid.encode())
+                incident["latitude"] = lat
+                incident["longitude"] = lon
+            except Exception:
+                continue
+
+        if lat is not None and lon is not None:
+            valid_incidents.append(incident)
+
+    return valid_incidents
 
 publisher = None
 for attempt in range(max_retries):
@@ -280,6 +313,19 @@ app.add_middleware(
     CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
 )
 
+@app.middleware("http")
+async def add_process_time_header(request: Request, call_next):
+    start_time = time.perf_counter()
+    response = await call_next(request)
+    process_time = time.perf_counter() - start_time
+    
+    # Logs the exact milliseconds it took the web server to process the request
+    logger.info(f"Endpoint {request.url.path} responded in {process_time * 1000:.2f} ms")
+    
+    # Injects the time into the HTTP response header
+    response.headers["X-Process-Time"] = str(process_time)
+    return response
+
 @app.on_event("startup")
 async def _capture_loop():
     global _loop
@@ -332,7 +378,7 @@ async def analyze(body: AnalyzeRequest):
 
         if not published:
             publisher.ensure_connection()
-            time.sleep(3)
+            await asyncio.sleep(3)
             published = publisher.publish("user.input", msg)      
 
         if not published:
