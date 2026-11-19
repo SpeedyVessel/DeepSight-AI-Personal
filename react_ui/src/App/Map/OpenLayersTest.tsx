@@ -544,12 +544,13 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
             {showHeatIncidents && (
                 <div
                     style={{
-                        {/*Sets position on the map*/}
+                        //Sets position on the map
                         position: "absolute",
                         right: 20,
                         bottom: 20,
-                        {/*Keeps it above the map*/}
+                        //Keeps it above the map
                         zIndex: 1000,
+
                         width: 220,
                         padding: "12px 14px",
                         borderRadius: 8,
@@ -558,7 +559,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                         border: "1px solid rgba(255,255,255,0.2)",
                         boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
                         fontSize: 13,
-                        {/*Makes it so this doesn't intercept mouse clicks or dragging on the map*/}
+                        //Makes it so this doesn't intercept mouse clicks or dragging on the map
                         pointerEvents: "none",
                     }}
                 >
