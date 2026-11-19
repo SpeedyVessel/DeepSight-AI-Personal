@@ -731,14 +731,18 @@ def get_piracy_incidents_near_route(body: RouteIncidentRequest):
 
     return nearby_incidents
 
+#Creates a FastAPI endpoint that gets called when the frontend tries a regular map marker search
 @app.post("/piracy/incidents/near")
 def get_piracy_incidents_near_marker(body: MarkerIncidentRequest):
+    #Loads all usable piracy incidents from PostgreSQL
     incidents = get_piracy_incidents()
 
+    #Pulls the markers location and search radius
     marker_lat = body.latitude
     marker_lon = body.longitude
     radius_km = body.radius_km
 
+    #Creates a helper function that calculates the real-world distance between two latitude/longitude points
     def haversine_km(
         lat1: float,
         lon1: float,
@@ -747,12 +751,15 @@ def get_piracy_incidents_near_marker(body: MarkerIncidentRequest):
     ) -> float:
         earth_radius_km = 6371.0088
 
+        #Converts both latitudes from degrees into radians
         lat1_rad = math.radians(lat1)
         lat2_rad = math.radians(lat2)
 
+        #Calculates the difference between the two locations in latitude and longitude
         delta_lat = math.radians(lat2 - lat1)
         delta_lon = math.radians(lon2 - lon1)
 
+        #Determines how far apart the two points are across the curved surface of the Earth
         a = (
             math.sin(delta_lat / 2) ** 2
             + math.cos(lat1_rad)
@@ -760,22 +767,27 @@ def get_piracy_incidents_near_marker(body: MarkerIncidentRequest):
             * math.sin(delta_lon / 2) ** 2
         )
 
+        #Calculates the angular distance between the two points
         c = 2 * math.atan2(
             math.sqrt(a),
             math.sqrt(1 - a)
         )
 
+        #Converts that angular distance into actual kilometers
         return earth_radius_km * c
 
     nearby_incidents = []
 
     for incident in incidents:
+        #Gets each incident's latitude and longitude
         incident_lat = incident.get("latitude")
         incident_lon = incident.get("longitude")
 
+        #If an incident has no usable coordinaes, skip it
         if incident_lat is None or incident_lon is None:
             continue
 
+        #Calculates the distance between the selected marker and the current piracy incident
         distance_km = haversine_km(
             marker_lat,
             marker_lon,
@@ -783,6 +795,7 @@ def get_piracy_incidents_near_marker(body: MarkerIncidentRequest):
             float(incident_lon)
         )
 
+        #If the incident is inside the search radius, the incident is added to the marker
         if distance_km <= radius_km:
             nearby_incidents.append(incident)
 
@@ -792,4 +805,5 @@ def get_piracy_incidents_near_marker(body: MarkerIncidentRequest):
         f"within {radius_km} km"
     )
 
+    #Sends the matching piracy incidents back to the frontend
     return nearby_incidents

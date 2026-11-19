@@ -416,17 +416,21 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
     }, [incidents]);
 
     useEffect(() => {
+        //Gets the current OpenLayers map
         const map = mapRef.current;
-
         if (!map) {
             return;
         }
 
+        //Gets the OpenLayers View, which contains information such as zoom level
         const view = map.getView();
-
+        
+        //Creates a function that recalculates how large/blurry the heatmap should be
         const updateHeatmapScale = () => {
+            //Gets current map zoom
             const zoom = view.getZoom() ?? 0;
 
+            //Sets starting values
             let radius = 16;
             let blur = 8;
 
@@ -444,21 +448,29 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                 blur = 20;
             }
 
+            //Applies the newly selected values to the OpenLayers heatmap layer
             heatLayerRef.current.setRadius(radius);
             heatLayerRef.current.setBlur(blur);
 
+            //Prints current values in the browser. Only enable if adjustable scaling
+            /*
             console.log(
                 `Heatmap zoom ${zoom.toFixed(1)}: radius=${radius}, blur=${blur}`
             );
+            */
         };
 
+        //Runs immediately once so heatmap starts with correct values for current zoom
         updateHeatmapScale();
 
+        //OpenLayers uses change:resolution when the user zooms, so every time the zoom changes,
+        //updateHeatmapScale() runs again
         view.on(
             "change:resolution",
             updateHeatmapScale
         );
 
+        //Removes event listener when component is disabled so old listeners aren't left running
         return () => {
             view.un(
                 "change:resolution",
@@ -528,12 +540,15 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         <div style={{ width: "100%", height: "100%", position: "relative" }}>
 
             <div ref={mapDivRef} style={{ width: "100%", height: "100%" }} />
+            {/*Means legend will only appear while the heatmap is turned on*/}
             {showHeatIncidents && (
                 <div
                     style={{
+                        {/*Sets position on the map*/}
                         position: "absolute",
                         right: 20,
                         bottom: 20,
+                        {/*Keeps it above the map*/}
                         zIndex: 1000,
                         width: 220,
                         padding: "12px 14px",
@@ -543,6 +558,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
                         border: "1px solid rgba(255,255,255,0.2)",
                         boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
                         fontSize: 13,
+                        {/*Makes it so this doesn't intercept mouse clicks or dragging on the map*/}
                         pointerEvents: "none",
                     }}
                 >

@@ -647,6 +647,10 @@ def build_piracy_rag_dataset(incident_id):
         return []
     return [dict(zip(columns, convert_decimals(row))) for row in results]
 
+#This function was needed because adding piracy support to RAG did not automatically
+#index incidents that were already in the database. It retrieves every
+#existing piracy incident and republishes it through the rag.index RabbitMQ route
+#so the RAG/vector database can be rebuilt with the complete piracy dataset.
 def reindex_all_piracy_incidents():
     logger.info("Starting piracy RAG re-index...")
 
@@ -660,28 +664,36 @@ def reindex_all_piracy_incidents():
             ORDER BY incident_date;
         """)
 
+        #Gets the ID of every piracy incident currently stored in PostgreSQL
         incident_ids = [
             row[0]
             for row in cur.fetchall()
         ]
 
+        #Prints how many incidents were found
         logger.info(
             f"Found {len(incident_ids)} piracy incidents to re-index"
         )
 
+        #Creates a counter so you can keep track of how many incidents were actually published
         indexed_count = 0
 
         for incident_id in incident_ids:
+            #For each ID call existing helper
             rag_data = build_piracy_rag_dataset(incident_id)
 
+            #If that incident can't produce usable RAG data, skip it instead of publishing an empty message
             if not rag_data:
                 continue
 
+            #Sends the incident through RabbitMQ using the routing key "rag.index"
+            #The RAG consumer listening can then take that piracy record and add/update it in the vector database
             publisher.publish(
                 "rag.index",
                 rag_data
             )
 
+            #If incident was successfully published, increase the counter
             indexed_count += 1
 
         logger.info(
@@ -689,6 +701,7 @@ def reindex_all_piracy_incidents():
             f"{indexed_count} incidents published"
         )
 
+    #Closes the PostgreSQL cursor and connection so database resources aren't left unused
     finally:
         cur.close()
         conn.close()
@@ -718,6 +731,9 @@ def main():
         rmq_host,
         exchange_name
     )
+    
+    #When data processor starts, the line below will take all existing piracy incidents are republish them to RAG.
+    #After it is filled once, re-comment so you don't unnecessarily re-index thousands of incidents each time Docker restarts.
     # reindex_all_piracy_incidents()
 
     # Dictionaries of routing keys : handlers

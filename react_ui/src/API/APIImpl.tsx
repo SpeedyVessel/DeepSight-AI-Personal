@@ -389,24 +389,30 @@ export default function Initialize() {
                 coordinates: number[][]
             ): Promise<any[]> {
                 try {
+                    //Sends a request to the FastAPI endpoint
                     const res = await fetch(`${API_BASE}/piracy/incidents/route`, {
                         method: "POST",
                         headers: {
                             "Content-Type": "application/json",
                         },
 
+                        //The data sent to the backend
                         body: JSON.stringify({
                             coordinates,
+                            //Adjustable search radius
                             radius_km: 25
                         }),
                     });
 
+                    //Checks is FastAPI returned a successful HTTP response
                     if (!res.ok) {
                         throw new Error(
                             `Route piracy incident request failed: ${res.status}`
                         );
                     }
 
+                    //If request succeeds, it converts FastAPI's JSON response into a JavaSccript
+                    //array and returns those incidents
                     return await res.json();
 
                 } catch (error) {
@@ -417,32 +423,36 @@ export default function Initialize() {
                     return [];
                 }
             }
-            public async getPiracyIncidentsNearMarker(
-                latitude: number,
-                longitude: number
-            ): Promise<any[]> {
+            public async getPiracyIncidentsNearMarker(latitude: number, longitude: number): Promise<any[]> {
                 try {
+                    //Sends a request to the FastAPI endpoint
                     const res = await fetch(`${API_BASE}/piracy/incidents/near`, {
                         method: "POST",
                         headers: {
                             "Content-Type": "application/json",
                         },
 
+                        //Builds the data sent to FastAPI
                         body: JSON.stringify({
                             latitude,
                             longitude,
+                            //An adjustable search radius
                             radius_km: 25
                         }),
                     });
 
+                    //Checks if FastAPI successfully handled the request
                     if (!res.ok) {
                         throw new Error(
                             `Marker piracy incident request failed: ${res.status}`
                         );
                     }
 
+                    //If request succeeded, convert the JSON response from FastAPI into a JavaScript array and returns it
                     return await res.json();
 
+                //If anything breaks; connection issue, invalid response, etc. Prints error to the consolse
+                //and returns an empty array instead of crashing the application
                 } catch (error) {
                     console.error(
                         "Marker piracy incident API error:",
