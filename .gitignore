@@ -29,6 +29,7 @@ _book
 # eBook build output
 *.epub
 *.mobi
+#*.pdf was commented out because pdfs are necessary for test_imo_scraper
 #*.pdf
 
 # Docker
