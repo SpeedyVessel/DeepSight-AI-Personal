@@ -49,10 +49,12 @@ export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncide
                             }}
                         >
                             <TextField
+                                {/*Displays HTML date selectors*/}
                                 type="date"
                                 size="small"
                                 label="Start Date"
                                 value={incidentStartDate}
+                                {/*When data changes, the selected date is saved into the global map state*/}
                                 onChange={(e) =>
                                     AppState.MapData.setIncidentStartDate(
                                         e.target.value
@@ -81,6 +83,7 @@ export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncide
                             />
                         </Box>
 
+                        {/*Only displays if user left end date blank*/}
                         {!incidentEndDate && (
                             <Typography
                                 variant="caption"
@@ -115,18 +118,23 @@ export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncide
                                 "threatened",
                                 "minor",
                                 "serious"
+                            {/*Loops through those four values and automatically creates a checkbox for each*/}
                             ].map((level) => (
                                 <FormControlLabel
                                     key={level}
                                     control={
                                         <Checkbox
+                                            {/*If a value is checked, its stored in incidentViolenceLevels*/}
                                             checked={incidentViolenceLevels.includes(level)}
                                             onChange={(e) => {
                                                 let nextLevels =
                                                     [...incidentViolenceLevels];
-
+                                                
+                                                {/*If the user checks a box, that severity level is added to the selected list*/}
                                                 if (e.target.checked) {
                                                     nextLevels.push(level);
+
+                                                {/*If the user unchecks a severity, it is removed from the list*/}
                                                 } else {
                                                     nextLevels =
                                                         nextLevels.filter(
@@ -134,6 +142,7 @@ export default function NavigationSidebar({ showHeatIncidents, setShowHeatIncide
                                                         );
                                                 }
 
+                                                {/*Mapdata then saves the updated selection back into the shared state*/}
                                                 AppState.MapData
                                                     .setIncidentViolenceLevels(
                                                         nextLevels

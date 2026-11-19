@@ -603,6 +603,7 @@ export default function MarkerPopup(props: MarkerPopupProps) {
                                     {markerIncidents.length !== 1 ? "s" : ""}
                                 </Typography>
 
+                                {/*Loops through each incident and creates one display section for it*/}
                                 {markerIncidents.map((incident, index) => (
                                     <Box
                                         key={incident.id ?? incident.incident_id ?? index}

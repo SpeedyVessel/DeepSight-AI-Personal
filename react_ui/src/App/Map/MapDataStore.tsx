@@ -156,9 +156,11 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
         this.updateState(state => ({ ...state, incidents: EMPTY_INCIDENTS }));
     };
 
+    //Removes only incidents that belong to a specific route
     clearIncidentsByRouteId = (routeId: string) => {
         this.updateState(state => ({
             ...state,
+            //Keeps every incident whose ownerRouteId does not match the route being cleared
             incidents: state.incidents.filter(
                 incident => incident.ownerRouteId !== routeId
             ),
@@ -193,8 +195,10 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             incidentViolenceLevels
         } = this.getState();
 
+        //Starts with no lower date boundary
         let startDate: Date | null = null;
 
+        //If user selects a start date, that date becomes the beginning of the allowed range
         if (incidentStartDate) {
             startDate = new Date(
                 `${incidentStartDate}T00:00:00Z`
@@ -211,13 +215,14 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
             endDate = new Date();
         }
 
+        //Loops through each incident and decides if it should stay on the map
         return incidents.filter((incident) => {
             if (!incident.incident_date) {
                 return false;
             }
 
-            const incidentDate =
-                new Date(incident.incident_date);
+            //Converts the database date into JavaScript Date
+            const incidentDate = new Date(incident.incident_date);
 
             if (Number.isNaN(incidentDate.getTime())) {
                 return false;
@@ -234,12 +239,10 @@ export class MapDataStore extends DataStoreBase<MapDataState, MapDataEventMap> {
                 return false;
             }
 
-            const violenceLevel =
-                String(incident.violence_level ?? "")
-                    .toLowerCase();
-
-            return incidentViolenceLevels.includes(
-                violenceLevel
+            //Takes incident's violence level, safely converts it to text, and normalizes it to lowercase
+            const violenceLevel = String(incident.violence_level ?? "").toLowerCase();
+            //Keeps the incidents only if its severity is currently selected
+            return incidentViolenceLevels.includes(violenceLevel
             );
         });
     };
