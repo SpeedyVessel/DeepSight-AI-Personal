@@ -6,6 +6,7 @@
 - The piracy scrapers are set up to run every 24 hours.
   - The NGA scraper, upon initial set up, scrapes a collection of 9000+ piracy incidents (1978-present).
   - The Maritime Exec scraper collects data from the 10 most recent articles on the Piracy News page.
+  - The International Maritime Orginazion (IMO) scraper, scrapes IMO monthly report PDFs from the IMO website. It cannot scraper PDFs with no visible borders (older than July 2021). Individual testing for this scraper exists in \DeepSight-AI\tests\test_imo_scraper.py. To run tests, activate a venv, and run  pytest -v test_imo_scraper.py; to run against a specific PDF in fixtures, run pytest -vv test_imo_scraper.py -k "test_imo_report[Mmyy]"  
 - Scrapers that were started but not finished can be found in `data_collector/src/core/unfinished_piracy_scrapers`.
   - There is also a file (`gdb.json`) that contains the output of the NGA scraper in case you need to see how it's formatted.
 

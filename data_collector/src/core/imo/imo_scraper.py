@@ -52,6 +52,7 @@ class IMOScraper(BaseScraper):
         "coastal_state_action": ("coastal state action taken",),
     }
 
+    #Country list to match IMO report flags, wording can differ slightly across PDFs.
     COUNTRIES = [
         "Antigua and Barbuda", "Saint Vincent and the Grenadines",
         "Trinidad and Tobago", "United Arab Emirates", "United Kingdom",
@@ -77,6 +78,14 @@ class IMOScraper(BaseScraper):
         "Thailand", "Togo", "Tonga", "Tunisia", "Turkey", "Tuvalu",
         "Ukraine", "Uruguay", "Vanuatu", "Venezuela", "Vietnam",
         "Zanzibar (United Republic of Tanzania)",
+    ]
+
+    #Ship types to match IMO report ship types, wording can differ slightly across PDFs.
+    SHIP_TYPES = [
+        "Fishing vessel", "General cargo ship", "Tug", "Bulk carrier", "Tanker", 
+        "Product tanker", "Passenger ship", "Container ship", "Chemical tanker", "Supply ship", "Oil tanker", 
+        "Ro-ro-cargo ship", "Ore/bulk/oil Carrier", "Ore carrier", "Oil carrier", "Gas carrier - LPG", 
+        "Gas carrier", "Dhow", "Refrigerated cargo carrier"
     ]
 
     def __init__(self, publisher):
@@ -190,8 +199,7 @@ class IMOScraper(BaseScraper):
         extraction_methods: list[str] = []
         text_chars = 0
 
-        # pdfplumber first: its strategies can handle tables with and without
-        # visible grid lines. Run more than one strategy because layouts vary.
+        # pdfplumber first.
         settings_to_try = [
             {
                 "vertical_strategy": "lines",
@@ -248,30 +256,57 @@ class IMOScraper(BaseScraper):
             len(tables), len(incidents),
         )
 
-        # Camelot fallback is useful on PDFs where pdfplumber's inferred
-        # table boundaries are poor. It is optional, not a hard dependency.
+        #If pdfplumber extracts 0 incidents, Camelot is run as a fallback.
         if not incidents and camelot is not None:
-            camelot_tables = []
+            best_incidents = []
+            best_score = -1
+
             for flavor in ("stream", "lattice"):
                 try:
                     extracted = camelot.read_pdf(
                         str(pdf_path), pages="all", flavor=flavor
                     )
-                    for table in extracted:
-                        rows = table.df.values.tolist()
-                        if rows:
-                            camelot_tables.append(rows)
-                    self.logger.info(
-                        "Camelot %s found %d tables", flavor, len(extracted)
+
+                    camelot_tables = [
+                        table.df.values.tolist()
+                        for table in extracted
+                        if not table.df.empty
+                    ]
+
+                    candidate_incidents = self._tables_to_incidents(camelot_tables)
+
+                    # Camelot runs both flavors (stream and lattice); prefer the extraction with the most complete ship information.
+                    score = sum(
+                        sum(bool(incident.get(field)) for field in (
+                            "ship_name",
+                            "ship_type",
+                            "flag",
+                            "gross_tonnage",
+                            "imo_number",
+                        ))
+                        for incident in candidate_incidents
                     )
+
+                    self.logger.info(
+                        "Camelot %s found %d incidents (score: %d)",
+                        flavor, len(candidate_incidents), score
+                    )
+
+                    if score > best_score:
+                        best_score = score
+                        best_incidents = candidate_incidents
+
                 except Exception as exc:
-                    self.logger.warning("Camelot %s extraction failed: %s", flavor, exc)
-            incidents = self._tables_to_incidents(camelot_tables)
+                    self.logger.warning(
+                        "Camelot %s extraction failed: %s", flavor, exc
+                    )
+
+            incidents = best_incidents
+
 
         if text_chars == 0:
             raise ValueError(
-                "This PDF has no extractable text layer. It may be scanned; "
-                "OCR must be run before table parsing."
+                "This PDF has no extractable text layer, it may be scanned."
             )
 
         if not incidents:
@@ -280,7 +315,7 @@ class IMOScraper(BaseScraper):
                 "Inspect extracted table rows; the PDF may use a new layout.",
                 pdf_path, text_chars,
             )
-            # Do not invent incidents or return malformed partial records.
+            #Often due to lack of table borders.
             return []
 
         # De-duplicate repeated tables and page-boundary overlaps.
@@ -302,6 +337,7 @@ class IMOScraper(BaseScraper):
         self.logger.info("Parsed %d unique IMO incidents", len(unique))
         return unique
 
+    #Check if a table has any non-empty cells.
     @staticmethod
     def _table_has_content(table: list[list[Any]]) -> bool:
         return any(
@@ -370,9 +406,13 @@ class IMOScraper(BaseScraper):
                 coordinates = cls.extract_coordinates(position)
                 ship_data = cls.parse_ship_information(ship_info)
 
+
+
+
                 # Prefer exact values when a report has separate ship columns.
                 if mapped.get("ship_name_part"):
-                    ship_data["ship_name"] = mapped.get("ship_name_part") or None
+                    name_data = cls.parse_ship_information(mapped["ship_name_part"])
+                    ship_data["ship_name"] = name_data["ship_name"]
                 if mapped.get("ship_type_part"):
                     ship_data["ship_type"] = mapped.get("ship_type_part") or None
                 if mapped.get("flag_part"):
@@ -384,8 +424,7 @@ class IMOScraper(BaseScraper):
                 if mapped.get("imo_number_part"):
                     ship_data["imo_number"] = mapped.get("imo_number_part") or None
 
-                # Avoid false positives from fragmented text-strategy tables,
-                # page numbers, tonnage values, and other numeric page furniture.
+                # Avoid false positives from fragmented text-strategy tables, page numbers, tonnage values, and other numeric page furniture.
                 if not ship_info or not date_time_data["date"] or not position:
                     continue
 
@@ -420,8 +459,7 @@ class IMOScraper(BaseScraper):
             if not text:
                 continue
 
-            # Some reports put all five vessel fields in one cell; others
-            # give each vessel attribute its own column.
+            # Some reports put all five vessel fields in one cell; others give each vessel attribute its own column.
             if (
                 "ship name" in text
                 and ("type of ship" in text or "gross tonnage" in text or "imo number" in text)
@@ -513,8 +551,7 @@ class IMOScraper(BaseScraper):
 
     @staticmethod
     def _find_incident_number(row: list[str]) -> tuple[str | None, int]:
-        # Incident IDs are usually in the first cell. Look only in the first
-        # three non-empty columns so IMO/tonnage numbers aren't misidentified.
+        # Incident IDs are usually in the first cell. Look only in the first three non-empty columns so IMO/tonnage numbers aren't misidentified.
         for index, value in enumerate(row[:3]):
             if re.fullmatch(r"\s*\d{1,3}\s*", value or ""):
                 return value.strip(), index
@@ -562,8 +599,7 @@ class IMOScraper(BaseScraper):
                 old = incident.get(field)
                 incident[field] = f"{old} {row[index]}".strip() if old else row[index]
         elif len(row) >= 9:
-            # Continuation rows from a table extractor usually retain the
-            # same column count, with an empty incident-number cell.
+            # Continuation rows from a table extractor usually retain the same column count, with an empty incident-number cell.
             for index, field in enumerate(fields[1:], start=1):
                 if index < len(row) and row[index]:
                     old = incident.get(field)
@@ -578,10 +614,9 @@ class IMOScraper(BaseScraper):
         text = re.sub(r"[ \t]+", " ", text)
         text = re.sub(r"\s*\n\s*", " ", text)
         return re.sub(r"\s+", " ", text).strip()
-
-    # ------------------------------------------------------------------
-    # FIELD PARSERS (compatible names with the previous implementation)
-    # ------------------------------------------------------------------
+    
+    
+    #Field-specific parsing helpers for ship information, date/time, and coordinates. 
 
     @staticmethod
     def clean_pdf_text(value: Any) -> str:
@@ -600,8 +635,7 @@ class IMOScraper(BaseScraper):
         if not value:
             return result
 
-        # IMO numbers are seven digits, normally at the end. A few older
-        # entries omit the IMO number, so tonnage can be the final number.
+        # IMO numbers are seven digits, normally at the end, unless ommited (older reports).
         imo_match = re.search(r"(?<!\d)(\d{7})\s*$", value)
         if imo_match:
             result["imo_number"] = imo_match.group(1)
@@ -620,6 +654,7 @@ class IMOScraper(BaseScraper):
             else:
                 text_part = value
 
+        #Flag is usually a country name; match the longest country name first to avoid partial matches.
         flag_match = None
         for country in sorted(cls.COUNTRIES, key=len, reverse=True):
             match = re.search(re.escape(country), text_part, re.IGNORECASE)
@@ -632,20 +667,32 @@ class IMOScraper(BaseScraper):
         else:
             ship_and_type = text_part
 
-        # When the extractor preserves cell line breaks, ship/type/flag are
-        # sometimes separated by clear spaces. The casing boundary is a fallback.
-        parts = [part.strip() for part in re.split(r"\s{2,}", ship_and_type) if part.strip()]
-        if len(parts) >= 2:
-            result["ship_name"], result["ship_type"] = parts[0], " ".join(parts[1:])
-        else:
-            boundaries = list(re.finditer(r"(?<=[a-z])(?=[A-Z])", ship_and_type))
-            if boundaries:
-                boundary = boundaries[-1]
-                result["ship_name"] = ship_and_type[:boundary.start()].strip() or None
-                result["ship_type"] = ship_and_type[boundary.start():].strip() or None
-            else:
-                result["ship_name"] = ship_and_type or None
+        
+
+        ship_type_match = None
+        # Find all recognised ship types in the extracted text (See SHIP_TYPES).
+        for ship_type in sorted(cls.SHIP_TYPES, key=len, reverse=True):
+
+            matches = list(re.finditer(
+                r"(?<=\s)" + re.escape(ship_type) + r"(?=\s|$)",
+                ship_and_type,
+                re.IGNORECASE
+            ))
+
+            #Takes the last match found, incase ship type is in ship name.
+            if matches:
+                ship_type_match = matches[-1]
+                break
+
+        # If a ship type is found, extract it and remove it from the remaining text to isolate the ship name.
+        if ship_type_match:
+            result["ship_type"] = ship_type_match.group(0).strip()
+            ship_and_type = ship_and_type[:ship_type_match.start()].strip()
+
+        #Ship name is whatevers next
+        result["ship_name"] = ship_and_type or None
         return result
+        
 
     @staticmethod
     def _safe_int(value: str) -> int | None:
@@ -654,6 +701,7 @@ class IMOScraper(BaseScraper):
         except (TypeError, ValueError):
             return None
 
+    # Field-specific parsing helpers for date/time and coordinates.
     @staticmethod
     def parse_date_time(value: str) -> dict[str, str | None]:
         value = IMOScraper.clean_pdf_text(value or "")
@@ -685,6 +733,7 @@ class IMOScraper(BaseScraper):
                 result["longitude"] = coordinate
         return result
 
+    #Convert a coordinate string in degrees and minutes to decimal degrees.
     @staticmethod
     def coordinate_to_decimal(coordinate: str | None) -> float | None:
         if not coordinate:
