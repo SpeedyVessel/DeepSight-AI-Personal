@@ -9,6 +9,8 @@ services:
       dockerfile: fastapi_server/Dockerfile
     container_name: fastapi_server
     environment:
+      - OFFLINE_TILE_DIR=/app/offline_tiles
+
       - RMQ_HOST=rmq_broker
       - RMQ_PORT=5672
       - RMQ_USER=${RABBITMQ_USER:-guest}
@@ -21,6 +23,7 @@ services:
       - DB_PORT=${DB_PORT}
     volumes:
       - ./fastapi_server:/app
+      - ./offline_tiles:/app/offline_tiles:ro
     # ports:
     #   - "8000:8000"
     restart: unless-stopped
