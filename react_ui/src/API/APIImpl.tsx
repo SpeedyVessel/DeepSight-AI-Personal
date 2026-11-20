@@ -305,7 +305,7 @@ export default function Initialize() {
                             lon: inc.longitude || inc.lon
                         }));
                         AppState.MapData.setIncidents(mappedIncidents);
-                    }
+                    }}
                 } catch (error) {
                     console.error("[DEBUG] API Error:", error);
                 }
