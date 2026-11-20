@@ -200,7 +200,9 @@ export default function Initialize() {
                 const markers = AppState.MapData.getMarkersByRouteId(options.route_id);
                 if(!markers || markers.length === 0) throw new Error(`No markers found for ids ${options.marker_ids.join(', ')}`);
                 
-                // --- NEW: Fetch exact incident coordinates directly from the database ---
+                // --- QUANTITATIVE MEASUREMENT: Start Timer ---
+                console.time(`RouteAnalysis-${options.route_id}`);
+
                 try {
                     const routeCoordinates = markers.map(m => {
                         const [lon, lat] = mgrs.toPoint(m.mgrs);
@@ -294,14 +296,23 @@ export default function Initialize() {
                         console.warn(
                             "[DEBUG] Backend returned 0 incidents for this route."
                         );
+                    const exactIncidents = await this.getPiracyIncidentsInGeofence(routeCoordinates);
+                    
+                    if (exactIncidents && exactIncidents.length > 0) {
+                        const mappedIncidents = exactIncidents.map(inc => ({
+                            id: inc.incident_id || inc.id || Math.random().toString(),
+                            lat: inc.latitude || inc.lat,
+                            lon: inc.longitude || inc.lon
+                        }));
+                        AppState.MapData.setIncidents(mappedIncidents);
                     }
                 } catch (error) {
                     console.error("[DEBUG] API Error:", error);
                 }
 
-                // 2. Initialize counters and output.
+                // 2. Initialize counters and output
                 let count = 0;
-                let summary = `# Analysis of Route: ${route.routeName}`
+                let summary = `# Analysis of Route: ${route.routeName}`;
                 options.on_update?.(count, options.marker_ids.length);
 
                 // 3. Sequentially analyze markers for the text summary.
@@ -325,6 +336,29 @@ export default function Initialize() {
                     summary += "\n---\n" + result.summary;
                     options.on_update?.(++count, options.marker_ids.length);
                 }
+                // --- PARALLEL PROCESSING ---
+                // 3. Instead of a sequential 'for' loop, map all markers to an array of Promises
+                const analysisPromises = markers.map(marker =>
+                    this.analyze({
+                        grid: marker.mgrs,
+                        query: "Provide weather and piracy data for this location...",
+                        marker_name: marker.name
+                    }, init).then(result => {
+                        options.on_update?.(++count, options.marker_ids.length);
+                        return result.summary;
+                    })
+                );
+
+                const summaries = await Promise.all(analysisPromises);
+                
+                // Assemble the final text
+                summaries.forEach(text => {
+                    summary += "\n---\n" + text;
+                });
+
+                // --- QUANTITATIVE MEASUREMENT: End Timer ---
+                // This will print the total execution time (in ms) to your browser's F12 console
+                console.timeEnd(`RouteAnalysis-${options.route_id}`);
 
                 // 4. Return results.
                 return { summary, route_id: options.route_id };

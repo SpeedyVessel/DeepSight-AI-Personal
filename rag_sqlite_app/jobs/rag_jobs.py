@@ -8,6 +8,9 @@ from vector_store import (
     preprocess_timeseries_data,
     safe_str_cast  # Import the normalization function
 )
+
+# from concurrent.futures import ThreadPoolExecutor (used for parallel processing, unfinished)
+
 #TODO: specify output format for minstral
 
 ### Prompt template ###
@@ -134,6 +137,58 @@ def process_rag_query(message: dict, llm, publisher) -> None:
 
             logging.info(f"RAG Step 2B (Piracy): Search retrieved {len(retrieved_piracy_docs)} documents.")
 
+        """ unfinished code for parallel processing
+            replaces all of step 2 code, both A and B
+            
+        retrieval_start = time.perf_counter()
+
+        def fetch_weather_docs():
+            weather_filter = f'mgrs == "{mgrs_query}" and record_type == "weather"'
+            weather_retriever = vector_store.as_retriever(search_kwargs={"k": 5, "expr": weather_filter})
+            docs = weather_retriever.invoke(question)
+            logging.info(f"RAG Step 2A (Weather): Retrieved {len(docs)} documents.")
+            return docs
+
+        def fetch_piracy_docs():
+            logging.info(f"RAG Step 2B (Piracy): Starting search for grid {mgrs_query}...")
+            docs = []
+
+            if len(mgrs_query) >= 7:
+                prefix = mgrs_query[:5]
+                digits = mgrs_query[5:]
+                half = len(digits) // 2
+                e10k = digits[0]
+                n10k = digits[half]
+                fill = "_" * (half - 1)
+
+                piracy_filter_10km = f'mgrs like "{prefix}{e10k}{fill}{n10k}{fill}" and record_type == "piracy"'
+                logging.info(f"RAG Step 2B (Piracy): Attempting 10km search with filter: {piracy_filter_10km}")
+                piracy_retriever = vector_store.as_retriever(search_kwargs={"k": 6, "expr": piracy_filter_10km})
+                docs = piracy_retriever.invoke(question)
+
+            if not docs:
+                broad_grid = mgrs_query[:5]
+                piracy_filter_100km = f'mgrs like "{broad_grid}%" and record_type == "piracy"'
+                logging.info(f"RAG Step 2B (Piracy): Falling back to 100km: {piracy_filter_100km}")
+                piracy_retriever = vector_store.as_retriever(search_kwargs={"k": 6, "expr": piracy_filter_100km})
+                docs = piracy_retriever.invoke(question)
+
+            logging.info(f"RAG Step 2B (Piracy): Search retrieved {len(docs)} documents.")
+            return docs
+
+        retrieved_weather_docs = []
+        retrieved_piracy_docs = []
+
+        if mgrs_query and mgrs_query != "UNKNOWN":
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                weather_future = executor.submit(fetch_weather_docs)
+                piracy_future = executor.submit(fetch_piracy_docs)
+                retrieved_weather_docs = weather_future.result()
+                retrieved_piracy_docs = piracy_future.result()
+
+        retrieval_ms = (time.perf_counter() - retrieval_start) * 1000
+        logging.info(f"[PERF] Parallel vector retrieval took {retrieval_ms:.2f} ms") """
+
         combined_docs = retrieved_weather_docs + retrieved_piracy_docs
 
         # Step 3: Format prompt
@@ -148,7 +203,9 @@ def process_rag_query(message: dict, llm, publisher) -> None:
 
         # Step 4: Invoke LLM
         logging.info("RAG Step 4 (LLM): Generating response...")
+        # llm_start = time.perf_counter() used in tandem with logging.info to show time taken with Milvus lookup to quantitatively measure time spent
         llm_response_text = llm.invoke(formatted_prompt)
+        # logging.info(f"[PERF] LLM generation took {time.perf_counter() - llm_start:.2f} s")
         logging.info("RAG Step 4 (LLM): Response generated successfully.")
 
        # Build structured incident data and prevent duplicate chunks
