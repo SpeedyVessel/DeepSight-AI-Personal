@@ -295,17 +295,7 @@ export default function Initialize() {
                     } else {
                         console.warn(
                             "[DEBUG] Backend returned 0 incidents for this route."
-                        );
-                    const exactIncidents = await this.getPiracyIncidentsInGeofence(routeCoordinates);
-                    
-                    if (exactIncidents && exactIncidents.length > 0) {
-                        const mappedIncidents = exactIncidents.map(inc => ({
-                            id: inc.incident_id || inc.id || Math.random().toString(),
-                            lat: inc.latitude || inc.lat,
-                            lon: inc.longitude || inc.lon
-                        }));
-                        AppState.MapData.setIncidents(mappedIncidents);
-                    }}
+                        )};
                 } catch (error) {
                     console.error("[DEBUG] API Error:", error);
                 }
@@ -315,41 +305,33 @@ export default function Initialize() {
                 let summary = `# Analysis of Route: ${route.routeName}`;
                 options.on_update?.(count, options.marker_ids.length);
 
-                // 3. Sequentially analyze markers for the text summary.
-                for(const marker of markers) {
-                    console.log(
-                        `[ROUTE] Starting analysis for ${marker.name || marker.mgrs} (${marker.id})`
-                    );
-                    const result = await this.analyze({
-                        grid: marker.mgrs,
-                        query: "Provide weather and piracy data for this location, if available. If no data is available, return an empty string. The top level header should start with '##'. ",
-                        marker_name: marker.name,
-                        marker_id: marker.id,
-                        owner_route_id: marker.ownerRouteId
-                    }, init);
-
-                    console.log(
-                        `[ROUTE] Finished analysis for ${marker.name || marker.mgrs} (${marker.id})`,
-                        result
-                    );
-
-                    summary += "\n---\n" + result.summary;
-                    options.on_update?.(++count, options.marker_ids.length);
-                }
                 // --- PARALLEL PROCESSING ---
                 // 3. Instead of a sequential 'for' loop, map all markers to an array of Promises
                 const analysisPromises = markers.map(marker =>
                     this.analyze({
                         grid: marker.mgrs,
                         query: "Provide weather and piracy data for this location...",
-                        marker_name: marker.name
-                    }, init).then(result => {
-                        options.on_update?.(++count, options.marker_ids.length);
-                        return result.summary;
-                    })
+                        marker_name: marker.name,
+                        marker_id: marker.id,
+                        owner_route_id: marker.ownerRouteId
+                    }, init)
                 );
 
-                const summaries = await Promise.all(analysisPromises);
+                const summaries: string[] = [];
+
+                for(let i=0; i < analysisPromises.length; i++) {
+                    const result = await analysisPromises[i];
+
+                    console.log(
+                        `[ROUTE] Finished analysis for ${markers[i].name || markers[i].mgrs} (${markers[i].id})`,
+                        result
+                    );
+
+                    summaries.push(result.summary);
+
+                    count = i + 1;
+                    options.on_update?.(count, options.marker_ids.length);
+                }
                 
                 // Assemble the final text
                 summaries.forEach(text => {
