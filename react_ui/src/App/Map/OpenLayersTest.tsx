@@ -259,7 +259,6 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         markerPopupHostRef,
         markerPopupOverlayRef,
         seedZones,
-        seedHeatPoints,
         onInfoRef,
         onLastClickRef,
         onMapEventRef,
@@ -386,6 +385,14 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
         >();
 
         for (const inc of incidents) {
+            // Find the marker this incident belongs to
+            const parentMarker = markers.get(inc.parentMarkerId);
+
+            // Do not render incidents belonging to a hidden/deactivated route marker
+            if (parentMarker?.hidden) {
+                continue;
+            }
+
             const key = `${inc.lon},${inc.lat}`;
 
             const existing = grouped.get(key);
@@ -413,7 +420,7 @@ export default function OpenLayersTest(props: OpenLayersTestProps) {
 
         source.addFeatures(features);
         incidentsClusterSourceRef.current.refresh();
-    }, [incidents]);
+    }, [incidents, markers]);
 
     useEffect(() => {
         //Gets the current OpenLayers map
