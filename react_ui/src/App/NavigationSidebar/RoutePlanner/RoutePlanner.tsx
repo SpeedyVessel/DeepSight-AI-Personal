@@ -74,6 +74,7 @@ export default function RoutePlanner() {
             console.log("No markers in route, skipping evaluation");
             return;
         }
+        AppState.Navigation.setActiveRoute(routeId);
         AppState.Chat.newRouteChat(route.routeId, route.routeName);
     }, [sortedMarkers, routes]);
 
