@@ -39,15 +39,13 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
  2. **Map**: OpenLayers-driven map that also handles rendering markers, lines, zones, and marker popups. All other components are overlaid on top of the Map.
      * Component file: [MapView.tsx](./src/App/Map/MapView.tsx)
      * [More Info](#map)
- 3. **Navigation Sidebar**: A vertical sidebar that comes in from the left side of the screen; it contains the Route Planner, which lets users plot a route that's composed of markers connected by lines.
-     * Component file: [NavigationSidebar.tsx](./src/App/NavigationSidebar/NavigationSidebar.tsx)
+3. **Navigation Sidebar**: Contains route planning, geofence planning, date and severity filters, and heatmap visibility controls.     * Component file: [NavigationSidebar.tsx](./src/App/NavigationSidebar/NavigationSidebar.tsx)
      * [More Info](#navigation-sidebar)
  4. **Onboarding Snackbar**: A snackbar (closeable popover) that includes basic usage information.
      * Component file: [OnboardingSnackbar.tsx](./src/App/Onboarding/OnboardingSnackbar.tsx)
      * [More Info](#onboarding-snackbar)
  5. **Overlay**: Includes buttons to open/close the sidebars, as well as inputs to enter MGRS coordinates to pan to and ask questions about. It also includes an `Autocomplete` (dropdown with search capability) for switching between routes.
-     * Component file: [Overlay.tsx](./src/App/Overlay/Overlay.tsx)
-     * [More Info](#overlay)
+5. **Overlay**: Contains sidebar controls, route selection, MGRS and region/location searches, and user queries.     * [More Info](#overlay)
 
  Rather than using React State, these components are backed by data stores. [Read More Here](#data-stores)
 
@@ -67,11 +65,10 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
    * Draw lines between markers
    * Render zone/heatmap overlays
    * Consume camera commands (`goTo`, `goToFeatureGroup`)
-* This module also contains a marker popup with weather/chat integration
-* Map module renders the interactive map and keeps the map features (markers, lines, and zones) synchronized with app state
+   * Render geofences, piracy heatmaps, and incident clusters* Map module renders the interactive map and keeps the map features (markers, lines, and zones) synchronized with app state
 * MapDataStore is the source of truth for the map domain state
-* Core files:
-   * [MapView.tsx](./src/App/Map/MapView.tsx): top-level map wrapper
+* * Contains a draggable marker popup with Weather, Piracy, and Chat tabs.
+* Keeps markers, lines, geofences, and piracy incidents synchronized with app state.
    * [OpenLayersTest.tsx](./src/App/Map/OpenLayersTest.tsx): orchestration component for map lifecycle + wiring
    * [MapDataStore.tsx](./src/App/Map/MapDataStore.tsx): map state, commands, and map events
    * [types.ts](./src/App/Map/types.ts): map-specific feature/event/type contracts
@@ -85,9 +82,21 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
   * [MarkerPopup.tsx](./src/App/Map/components/MarkerPopup.tsx): marker popup UI (weather/chat tabs and marker-scoped actions)
 * Utilities:
   * [openLayersHelpers.ts](./src/App/Map/utils/openLayersHelpers.ts): shared map constants, style builders, and helper utilities
-
+    marker popup UI (weather, piracy, and chat tabs)
 ### Navigation Sidebar
 * Utilizes the custom [Sidebar](./src/MiscElements/Sidebar.tsx) component to add [RoutePlanner](./src/App/NavigationSidebar/RoutePlanner/RoutePlanner.tsx) functionality, which is currently the only subcomponent, and exporting route/marker data.
+#### Piracy Heatmap and Incident Clusters
+* Heatmap intensity is based on incident density and severity.
+* Heatmap radius and blur adjust based on zoom level.
+* The heatmap is disabled by default.
+* Route and marker searches retrieve incidents within a 25 km radius.
+* Incident clustering reduces overcrowding on the map.
+* Route incident visibility is synchronized with route visibility.
+
+#### Piracy Incident Popup
+* Displays detailed piracy incident information.
+* Incidents are sorted from newest to oldest.
+* The popup can be dragged and the incident list can be scrolled.
 * The [RoutePlanner](./src/App/NavigationSidebar/RoutePlanner/RoutePlanner.tsx) renders a list of [Routes](./src/App/NavigationSidebar/NavigationDataStore.tsx#L6), and facilitates:
     * Renaming routes (by double clicking the name, which is an [EditableTypography](./src/MiscElements/EditableTypography.tsx))
     * Removing routes
@@ -100,6 +109,17 @@ However, changes made outside of the container (as in, in your IDE) aren't refle
     * [RPMarker](./src/App/NavigationSidebar/RoutePlanner/RPMarker.tsx): A single [Route](./src/App/NavigationSidebar/NavigationDataStore.tsx#L6) is rendered in the sidebar as a list of these components. They effectively render a [MarkerData](./src/App/types.ts#L25) as a list item, and facilitate panning to the marker's location, renaming the marker (by double clicking the name, which is an [EditableTypography](./src/MiscElements/EditableTypography.tsx)), and deleting the marker.
 * Component file: [NavigationSidebar.tsx](./src/App/NavigationSidebar/NavigationSidebar.tsx)
 * Data Store file: [NavigationDataStore.tsx](./src/App/NavigationSidebar/NavigationDataStore.tsx)
+#### Geofence Planner
+* Create and name custom geofences.
+* Evaluate piracy incidents within a drawn boundary.
+* Calculate and display geographic risk scores.
+* Activate, deactivate, locate, and delete geofences.
+
+#### Incident Filters
+* Filter piracy incidents by start and end date.
+* An empty end date defaults to the present day.
+* Filter incidents by violence severity.
+* Filters are shared across piracy analysis and visualization features.
 
 ### Onboarding Snackbar
 * Currently, it's a very simple MUI `Snackbar` that renders markdown describing how to use the app.
